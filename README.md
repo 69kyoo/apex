@@ -1,1 +1,63 @@
-# apex
+# Apex
+
+Munkautasítás-nézet és csapatchat gyártósorra. Statikus weboldal (GitHub Pages) + Supabase backend.
+
+**Élő oldal:** https://apex.richardatkari.hu
+
+## Mi van benne?
+
+| Oldal | Mit csinál |
+|---|---|
+| `index.html` | Belépés és regisztráció. Kurzorra reagáló, animált NYÁK-háttér. |
+| `app.html` | Munkautasítás-nézet (Cover, 100 FA, 91 SELECTIVE fülek), csapatchat a bal oldalon, MVR jegyzőkönyv. |
+
+**Funkciók**
+- Regisztráció névvel, felhasználónévvel, törzsszámmal, beosztással és e-maillel; belépés felhasználónévvel, törzsszámmal vagy e-maillel.
+- Beosztások: Operátor, Technikus, Minőségellenőr, Folyamatmérnök, Csoportvezető, Műszakvezető (+ Adminisztrátor, ezt csak az adatbázisban lehet kiosztani).
+- Valós idejű chat csatornákkal (#általános, #91-szelektív, #100-fa, #minőség, #műszakátadás, és egy csak vezetőknek látható #vezetői csatorna), reakciókkal, @említésekkel, „ír…” jelzéssel, online-listával.
+- Az üzenetekben az alkatrész-azonosítók (pl. `C951`, `U12`, `J2`) kattinthatók: a rajzon kiemelődnek. A munkaszámok (pl. `LF003638117`) betöltik a munkát.
+- Munkautasítás-rajz: nagyítás, forgatás, húzással mozgatás, rétegek ki-be kapcsolása (jelmagyarázatra kattintva), jelölő toll visszavonással, SVG letöltés, nyomtatás.
+- MVR (gépellenőrzési jegyzőkönyv): kitöltés után a #műszakátadás csatornára kerül.
+- Éjszakai mód, billentyűparancsok (`?` a titkokhoz, `/` a chathez, `Ctrl+K` a kereséshez).
+
+**Chat parancsok:** `/help`, `/me`, `/roll`, `/flip`, `/kave`, `/party`, `/shrug`, `/muszak`, `/buzz @név`, `/clear`
+
+**Titkok:** 12 elrejtett titok van az oldalon (köztük egy játék, ranglistával). A `?` billentyűvel láthatod, hányat találtál meg, és tippeket is kapsz. 🤫
+
+## Felépítés
+
+```
+index.html          belépő / regisztráció
+app.html            fő alkalmazás
+css/app.css         az app stílusa
+js/config.js        Supabase URL + publikus kulcs
+js/backend.js       adatréteg (Supabase, vagy helyi demó mód, ha nincs beállítva)
+js/app.js           az app logikája
+js/board.js         munkautasítás-rajz generátor
+js/game.js          rejtett játék
+js/eggs.js          titkok, értesítések, konfetti
+js/data.js          minta munkaszámok
+supabase/schema.sql adatbázis séma, jogosultságok, realtime
+```
+
+## Supabase beállítás (ha újra kellene)
+
+1. supabase.com → New project (ingyenes csomag).
+2. SQL Editor → New query → másold be a `supabase/schema.sql` tartalmát → **Run**.
+3. Authentication → Sign In / Providers → Email → **Confirm email** kikapcsolása (az ingyenes beépített levélküldő csak a projekt tagjainak küld levelet, így a megerősítő e-mail mások számára nem érkezne meg).
+4. Project Settings → API Keys: a **Project URL** és a **publishable** (vagy `anon`) kulcs kerüljön a `js/config.js` fájlba.
+5. Authentication → URL Configuration → Site URL: `https://apex.richardatkari.hu`
+
+A publikus kulcs nyugodtan lehet a kódban: a jogosultságokat az adatbázis Row Level Security szabályai védik. A `service_role` / secret kulcsot **soha** ne tedd a kódba.
+
+**Admin kinevezése:** SQL Editorban:
+```sql
+update public.profiles set role = 'admin' where username = 'felhasznalonev';
+```
+
+## Helyi futtatás
+
+```
+python -m http.server 5500
+```
+majd http://localhost:5500. Ha a `js/config.js` üres, az oldal demó módban fut (az adatok a böngészőben maradnak).

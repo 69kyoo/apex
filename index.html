@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Apex · Belépés</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --mask:#0A3427; --deep:#051C15; --copper:#E3A15E; --copper-d:#B9773A;
+    --tin:#AEB8B2; --silk:#E9ECE2; --signal:#5BF0E0; --err:#FF6B5B;
+    --field:#06261C; --line:rgba(233,236,226,.16);
+  }
+  *{box-sizing:border-box;margin:0}
+  html,body{height:100%}
+  body{
+    font:400 15px/1.5 "IBM Plex Sans",system-ui,sans-serif;color:var(--silk);
+    background:var(--deep);overflow-x:hidden;
+  }
+  #board{position:fixed;inset:0;width:100%;height:100%;display:block}
+  .vignette{position:fixed;inset:0;pointer-events:none;
+    background:radial-gradient(120% 90% at 50% 50%,transparent 55%,rgba(2,12,9,.75) 100%)}
+
+  .shell{position:relative;z-index:2;min-height:100%;display:grid;
+    grid-template-columns:minmax(0,1.15fr) minmax(360px,440px);gap:clamp(24px,6vw,110px);
+    align-items:center;padding:clamp(20px,5vw,72px) clamp(20px,7vw,120px);pointer-events:none}
+  .shell > *{pointer-events:auto}
+
+  /* ---------- brand ---------- */
+  .brand{align-self:stretch;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none}
+  .stage{padding:28px 0}
+  .mark{display:flex;align-items:center;gap:12px;font:600 15px "Chakra Petch";letter-spacing:.04em;color:var(--tin)}
+  .mark svg{width:34px;height:34px}
+  .wordmark{
+    font:700 clamp(96px,15vw,236px)/.82 "Chakra Petch",sans-serif;letter-spacing:-.045em;
+    color:transparent;-webkit-text-stroke:1.5px rgba(233,236,226,.85);
+    text-shadow:0 0 40px rgba(227,161,94,.0);
+    position:relative;user-select:none
+  }
+  .wordmark span{position:absolute;inset:0;color:var(--silk);-webkit-text-stroke:0;
+    clip-path:circle(var(--wr,0px) at var(--wx,50%) var(--wy,50%));
+    background:linear-gradient(180deg,#fff,var(--copper) 140%);-webkit-background-clip:text;background-clip:text;color:transparent;
+    transition:clip-path .08s linear}
+  .lede{max-width:34ch;margin-top:28px;font-size:17px;line-height:1.55;color:rgba(233,236,226,.78)}
+  .legend{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:22px;font-size:13px;color:rgba(233,236,226,.7)}
+  .legend i{display:inline-block;width:9px;height:9px;margin-right:8px;vertical-align:1px}
+  .foot{font-size:12px;color:rgba(233,236,226,.42)}
+
+  /* ---------- card ---------- */
+  .stage{perspective:1200px}
+  .card{
+    position:relative;padding:34px 34px 28px;border-radius:6px;
+    background:linear-gradient(160deg,rgba(10,52,39,.92),rgba(5,28,21,.94));
+    box-shadow:0 30px 80px -20px rgba(0,0,0,.7),inset 0 0 0 1px var(--line);
+    backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+    transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transform-style:preserve-3d;
+    transition:transform .25s cubic-bezier(.2,.7,.2,1);
+  }
+  .card::before{ /* copper sheen on the outline, follows the cursor */
+    content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;
+    background:radial-gradient(260px circle at var(--gx,50%) var(--gy,0%),rgba(227,161,94,.95),transparent 60%);
+    -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+    mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);
+  }
+  .card::after{ /* soft inner glow under the cursor */
+    content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+    background:radial-gradient(340px circle at var(--gx,50%) var(--gy,0%),rgba(227,161,94,.07),transparent 70%)}
+  /* silkscreen footprint marks */
+  .corner{position:absolute;width:14px;height:14px;border:1.5px solid rgba(233,236,226,.55)}
+  .corner.tl{top:-7px;left:-7px;border-right:0;border-bottom:0}
+  .corner.tr{top:-7px;right:-7px;border-left:0;border-bottom:0}
+  .corner.bl{bottom:-7px;left:-7px;border-right:0;border-top:0}
+  .corner.br{bottom:-7px;right:-7px;border-left:0;border-top:0}
+  .pin1{position:absolute;top:14px;left:14px;width:6px;height:6px;border-radius:50%;background:rgba(233,236,226,.6)}
+  .ref{position:absolute;top:-24px;left:0;font:600 12px "Chakra Petch";color:rgba(233,236,226,.55);letter-spacing:.06em}
+
+  /* segmented switch */
+  .switch{position:relative;display:grid;grid-template-columns:1fr 1fr;padding:4px;margin-bottom:26px;
+    background:var(--field);border-radius:5px;box-shadow:inset 0 0 0 1px var(--line)}
+  .switch button{position:relative;z-index:1;border:0;background:none;color:rgba(233,236,226,.6);
+    font:600 15px "Chakra Petch";letter-spacing:.02em;padding:10px 0;cursor:pointer;border-radius:3px;transition:color .3s}
+  .switch button[aria-selected="true"]{color:var(--deep)}
+  .switch .thumb{position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:3px;
+    background:linear-gradient(180deg,#F0B87A,var(--copper));box-shadow:0 4px 18px -4px rgba(227,161,94,.7);
+    transition:transform .5s cubic-bezier(.65,0,.2,1)}
+  .switch[data-tab="register"] .thumb{transform:translateX(100%)}
+
+  .panes{position:relative;transition:height .5s cubic-bezier(.65,0,.2,1)}
+  .pane{position:absolute;inset:0 0 auto 0;transition:opacity .35s ease,transform .5s cubic-bezier(.65,0,.2,1),visibility 0s}
+  .pane[hidden]{display:block;visibility:hidden;opacity:0;pointer-events:none;transition:opacity .25s ease,transform .5s cubic-bezier(.65,0,.2,1),visibility 0s .5s}
+  #login[hidden]{transform:translateX(-24px)}
+  #register[hidden]{transform:translateX(24px)}
+  #success[hidden]{transform:translateY(12px)}
+
+  h1{font:600 26px/1.15 "Chakra Petch";letter-spacing:-.01em;margin-bottom:6px}
+  .sub{color:rgba(233,236,226,.62);font-size:14px;margin-bottom:22px}
+
+  .field{margin-bottom:16px}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  label{display:block;font-size:13px;font-weight:500;color:rgba(233,236,226,.8);margin-bottom:6px}
+  .ctrl{position:relative}
+  input,select{
+    width:100%;height:46px;padding:0 14px;border-radius:4px;border:1px solid var(--line);
+    background:var(--field);color:var(--silk);font:inherit;outline:none;
+    transition:border-color .2s,box-shadow .25s,background .2s
+  }
+  select{appearance:none;cursor:pointer;
+    background-image:linear-gradient(45deg,transparent 50%,var(--tin) 50%),linear-gradient(135deg,var(--tin) 50%,transparent 50%);
+    background-position:calc(100% - 20px) 20px,calc(100% - 15px) 20px;background-size:5px 5px;background-repeat:no-repeat}
+  select option{background:#06261C}
+  input::placeholder{color:rgba(233,236,226,.3)}
+  input:hover,select:hover{border-color:rgba(233,236,226,.3)}
+  input:focus,select:focus{border-color:var(--copper);box-shadow:0 0 0 3px rgba(227,161,94,.18),0 0 24px -6px rgba(227,161,94,.6)}
+  .field.bad input,.field.bad select{border-color:var(--err);box-shadow:0 0 0 3px rgba(255,107,91,.14)}
+  .msg{min-height:0;font-size:12.5px;color:var(--err);margin-top:5px;display:none}
+  .field.bad .msg{display:block;animation:nudge .35s}
+  @keyframes nudge{0%,100%{transform:none}25%{transform:translateX(-4px)}75%{transform:translateX(3px)}}
+  .peek{position:absolute;right:6px;top:7px;height:32px;padding:0 10px;border:0;border-radius:3px;background:none;
+    color:var(--tin);font:500 12.5px "IBM Plex Sans";cursor:pointer}
+  .peek:hover{color:var(--silk);background:rgba(233,236,226,.06)}
+  input.has-peek{padding-right:78px}
+
+  .leds{display:flex;gap:5px;margin-top:8px;align-items:center}
+  .leds b{flex:1;height:4px;border-radius:2px;background:rgba(233,236,226,.1);transition:background .3s,box-shadow .3s}
+  .leds span{margin-left:8px;font-size:12px;color:rgba(233,236,226,.55);min-width:82px;text-align:right}
+
+  .between{display:flex;justify-content:space-between;align-items:center;margin:4px 0 22px;font-size:13.5px}
+  .check{display:flex;align-items:center;gap:9px;cursor:pointer;color:rgba(233,236,226,.78);margin:0;font-weight:400;font-size:13.5px}
+  .check input{appearance:none;width:17px;height:17px;padding:0;border-radius:3px;cursor:pointer;display:grid;place-items:center}
+  .check input:checked{background:var(--copper);border-color:var(--copper)}
+  .check input:checked::after{content:"";width:8px;height:4px;border:2px solid var(--deep);border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg)}
+  a{color:var(--copper);text-decoration:none}
+  a:hover{text-decoration:underline;text-underline-offset:3px}
+
+  .go{position:relative;overflow:hidden;width:100%;height:50px;border:0;border-radius:4px;cursor:pointer;
+    font:600 16px "Chakra Petch";letter-spacing:.02em;color:var(--deep);
+    background:linear-gradient(180deg,#F3BF85,var(--copper) 60%,var(--copper-d));
+    box-shadow:0 10px 30px -10px rgba(227,161,94,.8),inset 0 1px 0 rgba(255,255,255,.4);
+    transition:transform .15s,box-shadow .25s,filter .2s}
+  .go:hover{filter:brightness(1.06);box-shadow:0 14px 36px -10px rgba(227,161,94,.95),inset 0 1px 0 rgba(255,255,255,.4)}
+  .go:active{transform:translateY(1px) scale(.995)}
+  .go::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:0;background:var(--deep);opacity:.55}
+  .go.busy{pointer-events:none}
+  .go.busy::after{animation:solder 1.3s cubic-bezier(.5,0,.2,1) forwards}
+  @keyframes solder{to{width:100%}}
+  .formerr{margin-top:12px;font-size:13.5px;color:var(--err);text-align:center;min-height:0}
+  .formerr:empty{display:none}
+  .ghost{display:inline-flex;align-items:center;text-decoration:none}
+  .ghost:hover{text-decoration:none}
+  .demo-badge{display:inline-block;margin-top:6px;padding:3px 9px;border-radius:3px;background:rgba(227,161,94,.14);color:var(--copper);font-size:12px}
+  .pin1{cursor:pointer;transition:transform .2s,background .2s}
+  .pin1:hover{transform:scale(1.6);background:var(--copper)}
+  .alt{margin-top:18px;text-align:center;font-size:13.5px;color:rgba(233,236,226,.6)}
+  .alt button{border:0;background:none;color:var(--copper);font:inherit;font-weight:500;cursor:pointer;padding:0}
+  .alt button:hover{text-decoration:underline;text-underline-offset:3px}
+
+  #success{text-align:center;padding:18px 0 6px}
+  #success svg{width:84px;height:84px;margin:0 auto 18px;display:block}
+  #success circle{stroke-dasharray:240;stroke-dashoffset:240}
+  #success path{stroke-dasharray:60;stroke-dashoffset:60}
+  #success.play circle{animation:draw .7s cubic-bezier(.65,0,.2,1) forwards}
+  #success.play path{animation:draw .45s .55s cubic-bezier(.65,0,.2,1) forwards}
+  @keyframes draw{to{stroke-dashoffset:0}}
+  #success .sub{margin:6px auto 22px;max-width:32ch}
+  .ghost{height:44px;padding:0 20px;border-radius:4px;border:1px solid var(--line);background:none;color:var(--silk);font:500 14px "IBM Plex Sans";cursor:pointer}
+  .ghost:hover{border-color:var(--copper)}
+
+  :focus-visible{outline:2px solid var(--signal);outline-offset:2px}
+  input:focus-visible,select:focus-visible{outline:none}
+
+  @media (max-width:900px){
+    body{overflow:auto}
+    .shell{grid-template-columns:1fr;gap:28px;height:auto;min-height:100%;padding-top:28px}
+    .brand{gap:16px}
+    .wordmark{font-size:clamp(72px,22vw,120px)}
+    .lede,.legend,.foot{display:none}
+  }
+  @media (max-width:420px){ .card{padding:26px 20px 22px} .row2{grid-template-columns:1fr} }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}
+  }
+</style>
+</head>
+<body>
+<canvas id="board" aria-hidden="true"></canvas>
+<div class="vignette"></div>
+
+<main class="shell">
+  <section class="brand">
+    <div class="mark">
+      <svg viewBox="0 0 34 34" fill="none" aria-hidden="true">
+        <path d="M5 29 L17 6 L29 29" stroke="#E3A15E" stroke-width="2.4" stroke-linejoin="round"/>
+        <path d="M10.5 20 H23.5" stroke="#E9ECE2" stroke-width="2.4"/>
+        <circle cx="17" cy="6" r="3.4" fill="#051C15" stroke="#E9ECE2" stroke-width="2"/>
+        <circle cx="5" cy="29" r="2.6" fill="#AEB8B2"/><circle cx="29" cy="29" r="2.6" fill="#AEB8B2"/>
+      </svg>
+      Apex munkautasítás-rendszer
+    </div>
+    <div>
+      <div class="wordmark" id="wordmark" aria-label="Apex">Apex<span aria-hidden="true">Apex</span></div>
+      <p class="lede">Munkautasítások, MVR és ellenőrzési lépések egy helyen, közvetlenül a gyártósoron.</p>
+      <div class="legend" aria-label="Ellenőrzési rétegek">
+        <span><i style="background:#2FE6F0"></i>Vizuális ellenőrzés</span>
+        <span><i style="background:#34D058"></i>Összeszerelés</span>
+        <span><i style="background:#FF4D4D"></i>Polaritás ellenőrzés</span>
+        <span><i style="background:#F2994A"></i>Minőség</span>
+      </div>
+    </div>
+    <div class="foot" id="foot">Mozgasd az egeret a panel fölött, kattints egy impulzushoz.</div>
+  </section>
+
+  <div class="stage">
+    <div class="card" id="card">
+      <span class="ref">U1</span>
+      <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+      <i class="pin1"></i>
+
+      <div class="switch" id="switch" role="tablist" data-tab="login">
+        <span class="thumb"></span>
+        <button role="tab" aria-selected="true" aria-controls="login" data-go="login">Belépés</button>
+        <button role="tab" aria-selected="false" aria-controls="register" data-go="register">Regisztráció</button>
+      </div>
+
+      <div class="panes" id="panes">
+        <!-- LOGIN -->
+        <form class="pane" id="login" role="tabpanel" novalidate>
+          <h1>Üdv újra a soron</h1>
+          <p class="sub">Lépj be a munkautasítások és a csapatchat megnyitásához.</p>
+          <div class="field">
+            <label for="l-id">Felhasználónév, törzsszám vagy e-mail</label>
+            <input id="l-id" name="id" autocomplete="username" placeholder="pl. kovacs.bela vagy 104522" required>
+            <div class="msg">Add meg a felhasználónevedet, törzsszámodat vagy e-mail-címedet.</div>
+          </div>
+          <div class="field">
+            <label for="l-pw">Jelszó</label>
+            <div class="ctrl">
+              <input id="l-pw" name="pw" type="password" class="has-peek" autocomplete="current-password" required>
+              <button type="button" class="peek" data-peek="l-pw">Mutasd</button>
+            </div>
+            <div class="msg">Add meg a jelszavadat.</div>
+          </div>
+          <div class="between">
+            <label class="check"><input type="checkbox" checked> Maradjak bejelentkezve</label>
+            <a href="#" id="forgot">Elfelejtett jelszó</a>
+          </div>
+          <button class="go" type="submit">Belépés</button>
+          <p class="formerr" role="alert"></p>
+          <p class="alt">Még nincs fiókod? <button type="button" data-go="register">Regisztrálj</button></p>
+        </form>
+
+        <!-- REGISTER -->
+        <form class="pane" id="register" role="tabpanel" novalidate hidden>
+          <h1>Új fiók</h1>
+          <p class="sub">Pár adat, és már bent is vagy a soron.</p>
+          <div class="field">
+            <label for="r-name">Teljes név</label>
+            <input id="r-name" autocomplete="name" required>
+            <div class="msg">Add meg a teljes nevedet.</div>
+          </div>
+          <div class="row2">
+            <div class="field">
+              <label for="r-user">Felhasználónév</label>
+              <input id="r-user" autocomplete="username" placeholder="kovacs.bela" required>
+              <div class="msg">3–24 karakter: betű, szám, pont, kötőjel.</div>
+            </div>
+            <div class="field">
+              <label for="r-id">Törzsszám</label>
+              <input id="r-id" inputmode="numeric" placeholder="6 számjegy" required>
+              <div class="msg">4–8 számjegy legyen.</div>
+            </div>
+          </div>
+          <div class="row2">
+            <div class="field">
+              <label for="r-role">Beosztás</label>
+              <select id="r-role" required>
+                <option value="">Válassz</option>
+              </select>
+              <div class="msg">Válassz beosztást.</div>
+            </div>
+            <div class="field">
+              <label for="r-mail">E-mail</label>
+              <input id="r-mail" type="email" autocomplete="email" required>
+              <div class="msg">Ez nem tűnik érvényes e-mail-címnek.</div>
+            </div>
+          </div>
+          <div class="field">
+            <label for="r-pw">Jelszó</label>
+            <div class="ctrl">
+              <input id="r-pw" type="password" class="has-peek" autocomplete="new-password" required>
+              <button type="button" class="peek" data-peek="r-pw">Mutasd</button>
+            </div>
+            <div class="leds" id="leds"><b></b><b></b><b></b><b></b><span>Legalább 8 karakter</span></div>
+            <div class="msg">Legalább 8 karakter, benne egy szám.</div>
+          </div>
+          <div class="field">
+            <label for="r-pw2">Jelszó újra</label>
+            <input id="r-pw2" type="password" autocomplete="new-password" required>
+            <div class="msg">A két jelszó nem egyezik.</div>
+          </div>
+          <button class="go" type="submit">Fiók létrehozása</button>
+          <p class="formerr" role="alert"></p>
+          <p class="alt">Van már fiókod? <button type="button" data-go="login">Lépj be</button></p>
+        </form>
+
+        <!-- SUCCESS -->
+        <div class="pane" id="success" hidden aria-live="polite">
+          <svg viewBox="0 0 84 84" fill="none">
+            <circle cx="42" cy="42" r="37" stroke="#E3A15E" stroke-width="2.5"/>
+            <path d="M27 43 L37.5 53 L58 31" stroke="#5BF0E0" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <h1 id="s-title">Sikeres belépés</h1>
+          <p class="sub" id="s-text">Átirányítás a munkautasításokhoz…</p>
+          <a class="ghost" href="app.html" id="back">Tovább az Apexbe</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script type="module">
+import { api, huError } from './js/backend.js';
+import { unlock, toast, keyWatcher, consoleHello, chime } from './js/eggs.js';
+(() => {
+  /* =========================================================
+     PCB BACKGROUND — procedurally routed board, lit by cursor
+     ========================================================= */
+  const cvs = document.getElementById('board'), ctx = cvs.getContext('2d');
+  const tmp = document.createElement('canvas'), tctx = tmp.getContext('2d');
+  const base = document.createElement('canvas'), lit = document.createElement('canvas');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const CELL = 22, BUCKET = 80;
+  const DIRS = [[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]];
+  let W, H, DPR, traces = [], pads = [], buckets = new Map(), samples = [];
+  let pulses = [], rings = [], flashes = [];
+  const mouse = { x: innerWidth*.6, y: innerHeight*.5, tx: innerWidth*.6, ty: innerHeight*.5, last: -1e9 };
+  const R = (a,b) => a + Math.random()*(b-a);
+  const RI = (a,b) => Math.floor(R(a,b+1));
+
+  function build(){
+    DPR = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight;
+    for (const c of [cvs,tmp,base,lit]) { c.width = W*DPR; c.height = H*DPR; }
+    traces = []; pads = []; samples = []; buckets = new Map(); pulses = []; flashes = [];
+    const cols = Math.ceil(W/CELL)+2, rows = Math.ceil(H/CELL)+2;
+    const occ = new Uint8Array(cols*rows);
+    const id = (c,r) => r*cols+c;
+    const inb = (c,r) => c>=0 && r>=0 && c<cols && r<rows;
+    const free = (c,r) => inb(c,r) && !occ[id(c,r)];
+    const px = c => (c-1)*CELL + CELL/2;
+    const comps = [];
+
+    const areaFree = (c0,r0,w,h) => { for(let r=r0;r<r0+h;r++) for(let c=c0;c<c0+w;c++) if(!free(c,r)) return false; return true; };
+    const mark = (c0,r0,w,h) => { for(let r=r0;r<r0+h;r++) for(let c=c0;c<c0+w;c++) if(inb(c,r)) occ[id(c,r)]=1; };
+
+    function grow(c, r, d, maxLen){
+      const cells = [[c,r]];
+      if (inb(c,r)) occ[id(c,r)] = 1;
+      for (let i=0;i<maxLen;i++){
+        if (Math.random() < .13) d = (d + (Math.random()<.5 ? 1 : 7)) % 8;
+        let ok = false;
+        for (const t of [0,1,7,2,6]){
+          const nd = (d+t)%8, nc = c+DIRS[nd][0], nr = r+DIRS[nd][1];
+          // block diagonal crossings
+          if (nd%2 && (!free(c+DIRS[nd][0],r) && !free(c,r+DIRS[nd][1]))) continue;
+          if (free(nc,nr)){ d = nd; c = nc; r = nr; ok = true; break; }
+        }
+        if (!ok) break;
+        occ[id(c,r)] = 1; cells.push([c,r]);
+      }
+      return cells;
+    }
+    function addTrace(cells, startPad, endPad){
+      if (cells.length < 3) return;
+      const pts = [];
+      for (let i=0;i<cells.length;i++){
+        const p = cells[i];
+        if (i===0 || i===cells.length-1){ pts.push({x:px(p[0]),y:px(p[1])}); continue; }
+        const a = cells[i-1], b = cells[i+1];
+        if (p[0]-a[0] !== b[0]-p[0] || p[1]-a[1] !== b[1]-p[1]) pts.push({x:px(p[0]),y:px(p[1])});
+      }
+      const cum = [0];
+      for (let i=1;i<pts.length;i++) cum.push(cum[i-1] + Math.hypot(pts[i].x-pts[i-1].x, pts[i].y-pts[i-1].y));
+      const t = { pts, cum, len: cum[cum.length-1], w: Math.random()<.18 ? 3.2 : 2 };
+      const ti = traces.push(t) - 1;
+      const end = pts[pts.length-1], st = pts[0];
+      if (endPad) pads.push({x:end.x, y:end.y, r: endPad==='via' ? 4.2 : 5.5, hole: endPad==='via'});
+      if (startPad) pads.push({x:st.x, y:st.y, r: 4.2, hole:true});
+      for (let s=0; s<=t.len; s+=CELL/2){
+        const p = pointAt(t, s), smp = {t:ti, s, x:p.x, y:p.y};
+        samples.push(smp);
+        const k = Math.floor(p.x/BUCKET) + ',' + Math.floor(p.y/BUCKET);
+        (buckets.get(k) || buckets.set(k, []).get(k)).push(smp);
+      }
+    }
+
+    // ICs with pins that fan out traces
+    const nIC = Math.max(3, Math.round(W*H/150000));
+    let uNum = 2;
+    for (let n=0, tries=0; n<nIC && tries<200; tries++){
+      const w = RI(3,7), h = RI(3,6), c = RI(2, cols-w-3), r = RI(2, rows-h-3);
+      if (!areaFree(c-3, r-3, w+6, h+6)) continue;
+      mark(c-1, r-1, w+2, h+2);
+      const quad = Math.random() < .5;
+      const pins = [];
+      for (let y=r;y<r+h;y++){ pins.push([c-1,y,4]); pins.push([c+w,y,0]); }
+      if (quad) for (let x=c;x<c+w;x++){ pins.push([x,r-1,6]); pins.push([x,r+h,2]); }
+      comps.push({type:'ic', x:px(c)-CELL/2, y:px(r)-CELL/2, w:w*CELL, h:h*CELL, pins, label:'U'+(uNum++)});
+      n++;
+    }
+    for (const ic of comps) for (const [c,r,d] of ic.pins){
+      if (Math.random() < .78) addTrace(grow(c,r,d,RI(5,46)), false, Math.random()<.7 ? 'via' : 'pad');
+    }
+    // two-terminal SMD parts
+    const nSMD = Math.round(W*H/26000);
+    let rNum = 100, cNum = 10;
+    for (let n=0, tries=0; n<nSMD && tries<600; tries++){
+      const vert = Math.random()<.4, c = RI(1,cols-3), r = RI(1,rows-3);
+      const w = vert?1:2, h = vert?2:1;
+      if (!areaFree(c-1,r-1,w+2,h+2)) continue;
+      mark(c,r,w,h);
+      const isR = Math.random()<.55;
+      const a = [c,r], b = vert?[c,r+1]:[c+1,r];
+      comps.push({type:'smd', a:{x:px(a[0]),y:px(a[1])}, b:{x:px(b[0]),y:px(b[1])}, vert, label: isR ? 'R'+(rNum+=RI(1,9)) : 'C'+(cNum+=RI(1,5))});
+      if (Math.random()<.7) addTrace(grow(a[0],a[1], vert?6:4, RI(4,30)), false, 'via');
+      if (Math.random()<.7) addTrace(grow(b[0],b[1], vert?2:0, RI(4,30)), false, 'via');
+      n++;
+    }
+    // free-routed signals filling the rest
+    const nFree = Math.round(cols*rows/14);
+    for (let i=0;i<nFree;i++){
+      const c = RI(0,cols-1), r = RI(0,rows-1);
+      if (!free(c,r)) continue;
+      const d = Math.random()<.7 ? RI(0,3)*2 : RI(0,7);
+      addTrace(grow(c,r,d,RI(6,40)), true, Math.random()<.5 ? 'via' : 'pad');
+    }
+
+    drawBoard(base.getContext('2d'), false, comps);
+    drawBoard(lit.getContext('2d'), true, comps);
+  }
+
+  function pointAt(t, s){
+    const {pts,cum} = t;
+    if (s <= 0) return pts[0];
+    if (s >= t.len) return pts[pts.length-1];
+    let i = 1; while (cum[i] < s) i++;
+    const k = (s-cum[i-1])/(cum[i]-cum[i-1]);
+    return {x: pts[i-1].x + (pts[i].x-pts[i-1].x)*k, y: pts[i-1].y + (pts[i].y-pts[i-1].y)*k};
+  }
+
+  function drawBoard(g, isLit, comps){
+    g.setTransform(DPR,0,0,DPR,0,0);
+    g.clearRect(0,0,W,H);
+    if (!isLit){
+      const bg = g.createRadialGradient(W*.55,H*.45,0,W*.55,H*.45,Math.hypot(W,H)*.7);
+      bg.addColorStop(0,'#0D3D2D'); bg.addColorStop(1,'#04190F');
+      g.fillStyle = bg; g.fillRect(0,0,W,H);
+      // faint fiber-weave texture
+      g.globalAlpha = .035; g.strokeStyle = '#9fd8bd'; g.lineWidth = 1;
+      for (let x=-H; x<W; x+=7){ g.beginPath(); g.moveTo(x,0); g.lineTo(x+H,H); g.stroke(); }
+      g.globalAlpha = 1;
+    }
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    if (isLit){ g.shadowColor = 'rgba(255,170,90,.9)'; g.shadowBlur = 10; }
+    for (const t of traces){
+      g.strokeStyle = isLit ? '#F0AE6A' : '#195339';
+      g.lineWidth = isLit ? t.w + .4 : t.w;
+      g.beginPath(); g.moveTo(t.pts[0].x, t.pts[0].y);
+      for (let i=1;i<t.pts.length;i++) g.lineTo(t.pts[i].x, t.pts[i].y);
+      g.stroke();
+    }
+    for (const p of pads){
+      g.fillStyle = isLit ? '#FFD9A8' : '#4E6A5D';
+      g.beginPath(); g.arc(p.x,p.y,p.r,0,7); g.fill();
+      if (p.hole){ g.shadowBlur = 0; g.fillStyle = '#03140D'; g.beginPath(); g.arc(p.x,p.y,p.r*.42,0,7); g.fill(); if (isLit) g.shadowBlur = 10; }
+    }
+    g.shadowBlur = 0;
+    g.font = '600 9px "Chakra Petch", sans-serif'; g.textBaseline = 'middle';
+    for (const c of comps){
+      if (c.type === 'ic'){
+        for (const [pc,pr,d] of c.pins){
+          const x = (pc-1)*CELL + CELL/2, y = (pr-1)*CELL + CELL/2;
+          g.fillStyle = isLit ? '#FFE2B8' : '#5C766A';
+          const hz = d===0||d===4;
+          g.fillRect(x-(hz?6:3), y-(hz?3:6), hz?12:6, hz?6:12);
+        }
+        if (!isLit){
+          g.fillStyle = '#071C15'; g.fillRect(c.x+3, c.y+3, c.w-6, c.h-6);
+          g.strokeStyle = 'rgba(233,236,226,.32)'; g.lineWidth = 1.2; g.strokeRect(c.x+.5, c.y+.5, c.w-1, c.h-1);
+          g.fillStyle = 'rgba(233,236,226,.42)'; g.beginPath(); g.arc(c.x+9, c.y+9, 2.2, 0, 7); g.fill();
+          g.fillStyle = 'rgba(233,236,226,.38)'; g.fillText(c.label, c.x+4, c.y-9);
+        } else {
+          g.strokeStyle = 'rgba(255,220,180,.55)'; g.lineWidth = 1.2; g.strokeRect(c.x+.5, c.y+.5, c.w-1, c.h-1);
+        }
+      } else {
+        g.fillStyle = isLit ? '#FFE2B8' : '#5C766A';
+        for (const p of [c.a, c.b]) g.fillRect(p.x-6, p.y-5, 12, 10);
+        if (!isLit){
+          g.strokeStyle = 'rgba(233,236,226,.22)'; g.lineWidth = 1;
+          const x0 = Math.min(c.a.x,c.b.x)-9, y0 = Math.min(c.a.y,c.b.y)-8;
+          g.strokeRect(x0+.5, y0+.5, Math.abs(c.b.x-c.a.x)+18, Math.abs(c.b.y-c.a.y)+16);
+          g.fillStyle = 'rgba(233,236,226,.34)';
+          g.fillText(c.label, c.vert ? c.a.x+12 : x0, c.vert ? c.a.y+CELL/2 : y0-7);
+        }
+      }
+    }
+  }
+
+  /* ---------- pulses ---------- */
+  function spawnNear(x, y, rad, count, speed){
+    const bx = Math.floor(x/BUCKET), by = Math.floor(y/BUCKET), span = Math.ceil(rad/BUCKET);
+    const cand = [];
+    for (let i=bx-span;i<=bx+span;i++) for (let j=by-span;j<=by+span;j++){
+      const b = buckets.get(i+','+j); if (!b) continue;
+      for (const s of b) if ((s.x-x)**2 + (s.y-y)**2 < rad*rad) cand.push(s);
+    }
+    const used = new Set();
+    for (let n=0; n<count && cand.length; n++){
+      const s = cand.splice(Math.floor(Math.random()*cand.length),1)[0];
+      if (used.has(s.t)) { n--; if (!cand.length) break; continue; }
+      used.add(s.t); addPulse(s.t, s.s, speed);
+    }
+  }
+  function addPulse(t, s, speed){
+    if (pulses.length > 260) return;
+    const tr = traces[t];
+    const dir = s < tr.len/2 ? 1 : -1; // run toward the far end: longer trip
+    pulses.push({t, s, dir, v: (speed || R(3.2,5.5)), life: 1});
+  }
+
+  const cardEl = document.getElementById('card');
+  function cardCenter(){ const r = cardEl.getBoundingClientRect(); return {x:r.left+r.width/2, y:r.top+r.height/2}; }
+  function ring(x, y, max, v){ if (!reduce) rings.push({x, y, r: 0, max, v, hit: new Set()}); }
+
+  /* ---------- frame ---------- */
+  let acc = 0, lastT = 0, overclock = false;
+  function frame(t){
+    const dt = Math.min(2, (t - lastT)/16.67 || 1); lastT = t;
+    if (innerWidth !== W || innerHeight !== H){ build(); fitPanes(); }
+    // idle wander when the pointer has been away
+    if (t - mouse.last > 4000){
+      mouse.tx = W*.42 + Math.sin(t/2600)*W*.32;
+      mouse.ty = H*.5 + Math.sin(t/1900 + 1)*H*.32;
+    }
+    const ox = mouse.x, oy = mouse.y;
+    mouse.x += (mouse.tx - mouse.x)*.16*dt; mouse.y += (mouse.ty - mouse.y)*.16*dt;
+    if (!reduce){
+      acc += Math.hypot(mouse.x-ox, mouse.y-oy);
+      while (acc > 30){ acc -= 30; spawnNear(mouse.x, mouse.y, 70, 1); }
+      if (Math.random() < .05*dt) spawnNear(R(0,W), R(0,H), 120, 1, R(2,3.5)); // ambient chatter
+    }
+
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.drawImage(base, 0, 0, W, H);
+
+    // lighting mask: cursor + rings
+    tctx.setTransform(DPR,0,0,DPR,0,0);
+    tctx.globalCompositeOperation = 'source-over';
+    tctx.clearRect(0,0,W,H);
+    tctx.globalCompositeOperation = 'lighter';
+    const RAD = 210;
+    let g = tctx.createRadialGradient(mouse.x, mouse.y, 0, mouse.x, mouse.y, RAD);
+    g.addColorStop(0,'rgba(0,0,0,1)'); g.addColorStop(.45,'rgba(0,0,0,.6)'); g.addColorStop(1,'rgba(0,0,0,0)');
+    tctx.fillStyle = g; tctx.fillRect(mouse.x-RAD, mouse.y-RAD, RAD*2, RAD*2);
+
+    for (let i=rings.length-1;i>=0;i--){
+      const rg = rings[i];
+      rg.r += rg.v*dt;
+      const fade = 1 - rg.r/rg.max, outer = rg.r + 14;
+      g = tctx.createRadialGradient(rg.x, rg.y, 0, rg.x, rg.y, outer);
+      g.addColorStop(Math.max(0,(rg.r-90)/outer), 'rgba(0,0,0,0)');
+      g.addColorStop(rg.r/outer, `rgba(0,0,0,${.95*fade})`);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      tctx.fillStyle = g; tctx.fillRect(rg.x-outer, rg.y-outer, outer*2, outer*2);
+      // the wavefront kicks off pulses as it crosses traces
+      for (const s of samples){
+        if (rg.hit.has(s.t)) continue;
+        const d = Math.hypot(s.x-rg.x, s.y-rg.y);
+        if (d < rg.r && d > rg.r - rg.v*dt - 2 && Math.random() < .35){ rg.hit.add(s.t); addPulse(s.t, s.s, R(4,7)); }
+      }
+      if (rg.r > rg.max) rings.splice(i,1);
+    }
+    tctx.globalCompositeOperation = 'source-in';
+    tctx.drawImage(lit, 0, 0, W, H);
+    ctx.drawImage(tmp, 0, 0, W, H);
+
+    // pulses
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i=pulses.length-1;i>=0;i--){
+      const p = pulses[i], tr = traces[p.t];
+      p.s += p.v*p.dir*dt;
+      const done = p.s < 0 || p.s > tr.len;
+      for (let k=0;k<12;k++){
+        const pt = pointAt(tr, p.s - p.dir*k*3.2);
+        const a = (1-k/12) * p.life;
+        ctx.fillStyle = overclock ? `hsla(${(t/6 + p.t*40)%360},100%,65%,${a*.9})` : `rgba(120,250,232,${a*.85})`;
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, (k ? 1.6 : 2.4), 0, 7); ctx.fill();
+      }
+      const hd = pointAt(tr, p.s);
+      const hg = ctx.createRadialGradient(hd.x,hd.y,0,hd.x,hd.y,14);
+      hg.addColorStop(0,'rgba(91,240,224,.55)'); hg.addColorStop(1,'rgba(91,240,224,0)');
+      ctx.fillStyle = hg; ctx.fillRect(hd.x-14, hd.y-14, 28, 28);
+      if (done){ const e = pointAt(tr, p.dir>0 ? tr.len : 0); flashes.push({x:e.x, y:e.y, life:1}); pulses.splice(i,1); }
+    }
+    for (let i=flashes.length-1;i>=0;i--){
+      const f = flashes[i]; f.life -= .045*dt;
+      if (f.life <= 0){ flashes.splice(i,1); continue; }
+      const r = 6 + (1-f.life)*16;
+      const fg = ctx.createRadialGradient(f.x,f.y,0,f.x,f.y,r);
+      fg.addColorStop(0,`rgba(200,255,248,${f.life*.8})`); fg.addColorStop(1,'rgba(91,240,224,0)');
+      ctx.fillStyle = fg; ctx.fillRect(f.x-r, f.y-r, r*2, r*2);
+    }
+    // warm halo, like the glow of an iron tip
+    const halo = ctx.createRadialGradient(mouse.x, mouse.y, 0, mouse.x, mouse.y, 300);
+    halo.addColorStop(0,'rgba(227,161,94,.10)'); halo.addColorStop(1,'rgba(227,161,94,0)');
+    ctx.fillStyle = halo; ctx.fillRect(mouse.x-300, mouse.y-300, 600, 600);
+
+    updateWordmark();
+    requestAnimationFrame(frame);
+  }
+
+  /* ---------- wordmark reveal under the cursor ---------- */
+  const wm = document.getElementById('wordmark');
+  function updateWordmark(){
+    const r = wm.getBoundingClientRect();
+    wm.style.setProperty('--wx', (mouse.x - r.left) + 'px');
+    wm.style.setProperty('--wy', (mouse.y - r.top) + 'px');
+    const d = Math.hypot(Math.max(r.left-mouse.x,0,mouse.x-r.right), Math.max(r.top-mouse.y,0,mouse.y-r.bottom));
+    wm.style.setProperty('--wr', Math.max(0, 150 - d*.9) + 'px');
+  }
+
+  /* ---------- input ---------- */
+  addEventListener('pointermove', e => {
+    mouse.tx = e.clientX; mouse.ty = e.clientY; mouse.last = performance.now();
+    const r = cardEl.getBoundingClientRect();
+    cardEl.style.setProperty('--gx', (e.clientX - r.left) + 'px');
+    cardEl.style.setProperty('--gy', (e.clientY - r.top) + 'px');
+    if (!reduce){
+      const nx = (e.clientX - (r.left + r.width/2)) / innerWidth;
+      const ny = (e.clientY - (r.top + r.height/2)) / innerHeight;
+      cardEl.style.setProperty('--ry', (nx*7).toFixed(2) + 'deg');
+      cardEl.style.setProperty('--rx', (-ny*7).toFixed(2) + 'deg');
+    }
+  }, {passive:true});
+  addEventListener('pointerdown', e => {
+    if (e.target.closest('.card')) return;
+    ring(e.clientX, e.clientY, 420, 9);
+    if (!reduce) spawnNear(e.clientX, e.clientY, 160, 24, 6);
+  });
+  let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { build(); fitPanes(); }, 180); });
+
+  /* =========================================================
+     FORM BEHAVIOUR
+     ========================================================= */
+  const sw = document.getElementById('switch'), panes = document.getElementById('panes');
+  const P = { login: document.getElementById('login'), register: document.getElementById('register'), success: document.getElementById('success') };
+  let current = 'login';
+  function fitPanes(){ panes.style.height = P[current].offsetHeight + 'px'; }
+  function show(name){
+    if (name === current) return;
+    for (const k in P) P[k].hidden = k !== name;
+    current = name;
+    if (name !== 'success'){
+      sw.dataset.tab = name;
+      sw.querySelectorAll('button').forEach(b => b.setAttribute('aria-selected', b.dataset.go === name));
+    }
+    fitPanes();
+    const c = cardCenter(); ring(c.x, c.y, 520, 11);
+  }
+  document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => show(b.dataset.go)));
+
+  document.querySelectorAll('[data-peek]').forEach(b => b.addEventListener('click', () => {
+    const i = document.getElementById(b.dataset.peek), on = i.type === 'password';
+    i.type = on ? 'text' : 'password'; b.textContent = on ? 'Rejtsd' : 'Mutasd';
+  }));
+
+  // password strength LEDs
+  const leds = document.getElementById('leds'), ledB = leds.querySelectorAll('b'), ledT = leds.querySelector('span');
+  const LV = [['#FF6B5B','Gyenge'],['#F2994A','Elfogadható'],['#E8D25A','Erős'],['#5BF0E0','Nagyon erős']];
+  document.getElementById('r-pw').addEventListener('input', e => {
+    const v = e.target.value;
+    let s = 0; if (v.length >= 8) s++; if (/\d/.test(v)) s++; if (/[a-z]/.test(v) && /[A-Z]/.test(v)) s++; if (/[^\w]/.test(v) || v.length >= 14) s++;
+    if (!v) s = 0;
+    ledB.forEach((b,i) => { const on = i < s; b.style.background = on ? LV[s-1][0] : ''; b.style.boxShadow = on ? `0 0 10px ${LV[s-1][0]}` : ''; });
+    ledT.textContent = v ? LV[Math.max(0,s-1)][1] : 'Legalább 8 karakter';
+  });
+
+  const setBad = (input, bad) => { input.closest('.field').classList.toggle('bad', bad); return bad; };
+  document.querySelectorAll('.pane input, .pane select').forEach(i => i.addEventListener('input', () => setBad(i, false)));
+
+  function submit(form, checks, action){
+    const errEl = form.querySelector('.formerr');
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      errEl.textContent = '';
+      let first = null;
+      for (const [el, test] of checks) if (setBad(el, !test(el.value.trim())) && !first) first = el;
+      fitPanes();
+      if (first){ first.focus(); return; }
+      const btn = form.querySelector('.go'), label = btn.textContent;
+      btn.classList.add('busy'); btn.textContent = label + '…';
+      const c = cardCenter(); ring(c.x, c.y, Math.hypot(W,H), 14);
+      const started = Date.now();
+      try {
+        const done = await action();
+        await new Promise(r => setTimeout(r, Math.max(0, 900 - (Date.now() - started))));
+        done();
+      } catch (err) {
+        errEl.textContent = huError(err); fitPanes(); chime([220,180], .12, 'square', .03);
+        cardEl.animate([{transform:'translateX(0)'},{transform:'translateX(-8px)'},{transform:'translateX(6px)'},{transform:'translateX(0)'}], {duration:320});
+      } finally { btn.classList.remove('busy'); btn.textContent = label; }
+    });
+  }
+  const $ = id => document.getElementById(id);
+  const filled = v => v.length > 0;
+  submit(P.login, [[$('l-id'), filled], [$('l-pw'), filled]], async () => {
+    await api.signIn($('l-id').value, $('l-pw').value);
+    const me = await api.me();
+    return () => {
+      $('s-title').textContent = `Üdv újra, ${me ? me.full_name.split(' ').slice(-1)[0] : ''}!`;
+      $('s-text').textContent = 'Átirányítás a munkautasításokhoz…';
+      succeed(true);
+    };
+  });
+  submit(P.register, [
+    [$('r-name'), v => v.split(/\s+/).length >= 2],
+    [$('r-user'), v => /^[A-Za-z0-9._-]{3,24}$/.test(v)],
+    [$('r-id'), v => /^\d{4,8}$/.test(v)],
+    [$('r-role'), filled],
+    [$('r-mail'), v => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)],
+    [$('r-pw'), v => v.length >= 8 && /\d/.test(v)],
+    [$('r-pw2'), v => v === $('r-pw').value && v.length > 0],
+  ], async () => {
+    const { session } = await api.signUp({
+      email: $('r-mail').value.trim(), password: $('r-pw').value,
+      username: $('r-user').value.trim(), fullName: $('r-name').value.trim().replace(/\s+/g,' '),
+      employeeId: $('r-id').value.trim(), role: $('r-role').value,
+    });
+    return () => {
+      $('s-title').textContent = 'Fiók létrehozva';
+      if (session) { $('s-text').textContent = 'Kész is vagy. Átirányítás az Apexbe…'; succeed(true); }
+      else { $('s-text').textContent = 'Küldtünk egy megerősítő e-mailt. A linkre kattintás után be tudsz lépni.'; $('back').textContent = 'Vissza a belépéshez'; $('back').href = 'index.html'; succeed(false); }
+    };
+  });
+  function succeed(go){
+    P.success.classList.remove('play'); void P.success.offsetWidth;
+    show('success'); P.success.classList.add('play');
+    const c = cardCenter(); ring(c.x, c.y, Math.hypot(W,H), 9);
+    chime([523, 659, 784]);
+    if (go) setTimeout(() => location.href = 'app.html', 1700);
+  }
+  $('forgot').addEventListener('click', e => {
+    e.preventDefault();
+    toast('Új jelszót a műszakvezetődtől vagy az Apex adminisztrátortól kérhetsz.', 4500);
+  });
+
+  // beosztások betöltése
+  api.roles().then(rs => {
+    const sel = $('r-role');
+    for (const r of rs.filter(r => r.self_select)) sel.add(new Option(r.label, r.key));
+  });
+  // már belépett felhasználó → egyenesen az appba
+  api.session().then(s => { if (s) location.replace('app.html'); });
+  if (api.mode === 'demo') $('foot').insertAdjacentHTML('afterend', '<span class="demo-badge" title="Állítsd be a js/config.js fájlt a Supabase-hez">Demó mód: az adatok csak ebben a böngészőben tárolódnak</span>');
+
+  // ---- titkok ----
+  let pinHits = 0, pinTimer;
+  document.querySelector('.pin1').addEventListener('click', () => {
+    clearTimeout(pinTimer); pinTimer = setTimeout(() => pinHits = 0, 1500);
+    chime([400 + pinHits*120], .05);
+    if (++pinHits >= 5){ pinHits = 0; overclock = !overclock; const c = cardCenter(); ring(c.x, c.y, Math.hypot(W,H), 18); if (overclock) unlock('overclock'); toast(overclock ? '⚡ Túlhajtás bekapcsolva' : 'Túlhajtás kikapcsolva'); }
+  });
+  keyWatcher({ konami: () => { unlock('konami'); for (let i=0;i<4;i++) setTimeout(() => ring(R(0,W), R(0,H), Math.hypot(W,H), 10), i*220); } });
+  consoleHello();
+
+  /* ---------- boot ---------- */
+  document.fonts.ready.then(() => {
+    build(); fitPanes();
+    requestAnimationFrame(frame);
+    // power-on: one wave sweeps out from the card
+    setTimeout(() => { const c = cardCenter(); ring(c.x, c.y, Math.hypot(W,H), 12); }, 250);
+  });
+})();
+</script>
+</body>
+</html>
