@@ -441,3 +441,59 @@ body.lob-open{overflow:hidden}
 .l3-ot{position:absolute;left:50%;top:40px;transform:translateX(-50%);padding:6px 14px;border-radius:10px;background:rgba(120,20,20,.82);border:1px solid #ff6b6b;font:700 13px "Chakra Petch",sans-serif;white-space:nowrap}
 .l3-ot[hidden]{display:none}
 .l3-ot small{opacity:.6;margin-left:8px}
+
+/* ---------- 3D: új felület (2026 tél) — letisztult, üveges, egységes ---------- */
+.l3{--l3-glass:rgba(10,14,18,.58);--l3-line:rgba(255,255,255,.12);--l3-acc:#ffd27a;--l3-acc2:#7fd8ff}
+.l3-c{image-rendering:auto}
+.l3-c.retro{image-rendering:pixelated;image-rendering:crisp-edges}
+.l3-vgn{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 62%,rgba(0,0,0,.26) 100%)}
+.l3-hpw{left:18px;bottom:18px;gap:12px;padding:10px 14px;border-radius:14px;background:var(--l3-glass);border:1px solid var(--l3-line);backdrop-filter:blur(8px)}
+.l3-hpw b{font:700 30px "Chakra Petch",sans-serif;letter-spacing:.02em}
+.l3-hp{width:180px;height:8px;border-radius:4px;background:rgba(255,255,255,.1)}
+.l3-hp i{border-radius:4px;box-shadow:0 0 12px currentColor}
+.l3-slots{bottom:18px;gap:4px}
+.l3-slots .s{width:78px;padding:6px 4px 5px;border-radius:12px;background:var(--l3-glass);border:1px solid var(--l3-line);backdrop-filter:blur(8px);transition:transform .18s cubic-bezier(.3,1.5,.5,1),border-color .18s,background .18s}
+.l3-slots .s.on{border-color:var(--l3-acc);background:rgba(255,210,122,.14);transform:translateY(-5px)}
+.l3-slots .s b{font-size:10.5px;letter-spacing:.02em;opacity:.9}
+.l3-slots .s small{font-size:10.5px}
+.l3-ammo{position:absolute;right:252px;bottom:18px;min-width:130px;padding:8px 14px 10px;border-radius:14px;background:var(--l3-glass);border:1px solid var(--l3-line);backdrop-filter:blur(8px);text-align:right;pointer-events:none;overflow:hidden}
+.l3-ammo small{display:block;font:600 10.5px "IBM Plex Sans",sans-serif;letter-spacing:.14em;text-transform:uppercase;opacity:.65}
+.l3-ammo b{display:block;font:700 34px/1.05 "Chakra Petch",sans-serif;font-variant-numeric:tabular-nums}
+.l3-ammo b em{font-style:normal;font-size:16px;opacity:.55;margin-left:4px}
+.l3-ammo.low b{color:#ff7a66}
+.l3-ammo i{position:absolute;left:0;bottom:0;height:3px;width:calc(var(--p,0) * 100%);background:var(--l3-acc);opacity:0;transition:opacity .2s}
+.l3-ammo.rl i{opacity:1}
+.l3-cross i{background:rgba(255,255,255,.95);box-shadow:0 0 0 1px rgba(0,0,0,.45);border-radius:1px;transition:top .06s,left .06s}
+.l3-gear{position:absolute;right:300px;top:12px;width:36px;height:36px;border-radius:50%;border:1px solid var(--l3-line);background:var(--l3-glass);color:#fff;font-size:17px;cursor:pointer;backdrop-filter:blur(8px);transition:transform .25s,background .2s}
+.l3-gear:hover{background:rgba(255,210,122,.25);transform:rotate(60deg)}
+.l3-perf{position:absolute;left:18px;top:50%;transform:translateY(-50%);padding:8px 12px;border-radius:10px;background:rgba(0,0,0,.62);font:600 11px "Chakra Petch",monospace;display:flex;flex-direction:column;gap:2px;pointer-events:none;min-width:200px}
+.l3-perf b{font-size:22px;color:#7dff9a;margin-right:4px}
+.l3-perf[hidden]{display:none}
+.l3-set{position:absolute;inset:0;display:grid;place-items:center;background:rgba(6,9,12,.45);backdrop-filter:blur(6px);z-index:6;animation:l3fade .2s ease-out}
+.l3-set[hidden]{display:none}
+@keyframes l3fade{from{opacity:0}to{opacity:1}}
+@keyframes l3rise{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+.l3-set .box{width:min(440px,calc(100vw - 32px));max-height:calc(100vh - 40px);overflow:auto;padding:20px 22px;border-radius:18px;background:rgba(14,18,24,.92);border:1px solid var(--l3-line);box-shadow:0 30px 80px rgba(0,0,0,.55);animation:l3rise .28s cubic-bezier(.2,1.2,.4,1)}
+.l3-set h3{margin:0 0 12px;font:700 22px "Chakra Petch",sans-serif;letter-spacing:.06em;display:flex;align-items:baseline;justify-content:space-between}
+.l3-set h3 small{font:600 11px "IBM Plex Sans";letter-spacing:.18em;text-transform:uppercase;color:var(--l3-acc)}
+.l3-set section{padding:12px 0;border-top:1px solid var(--l3-line);display:flex;flex-direction:column;gap:9px}
+.l3-set h4{margin:0;font:600 11px "IBM Plex Sans";letter-spacing:.16em;text-transform:uppercase;opacity:.6}
+.l3-set .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;padding:3px;border-radius:11px;background:rgba(255,255,255,.06)}
+.l3-set .seg button{padding:8px 6px;border:0;border-radius:9px;background:transparent;color:#cfd6dd;font:600 13px "IBM Plex Sans";cursor:pointer;transition:background .18s,color .18s}
+.l3-set .seg button:hover{color:#fff;background:rgba(255,255,255,.06)}
+.l3-set .seg button.on{background:var(--l3-acc);color:#1b1f24}
+.l3-set .hint{margin:0;font-size:12px;opacity:.6;line-height:1.4}
+.l3-set .tog{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px;cursor:pointer}
+.l3-set .tog button{position:relative;width:40px;height:22px;flex:none;border-radius:11px;border:0;background:rgba(255,255,255,.16);cursor:pointer;transition:background .2s}
+.l3-set .tog button i{position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .2s cubic-bezier(.3,1.5,.5,1)}
+.l3-set .tog button.on{background:#3fbf6e}
+.l3-set .tog button.on i{transform:translateX(18px)}
+.l3-set .rng{display:flex;flex-direction:column;gap:5px;font-size:13px}
+.l3-set .rng span{display:flex;justify-content:space-between}
+.l3-set .rng b{color:var(--l3-acc);font-family:"Chakra Petch",monospace}
+.l3-set input[type=range]{width:100%;accent-color:var(--l3-acc)}
+.l3-set .go{width:100%;margin-top:6px;padding:12px;border:0;border-radius:12px;background:linear-gradient(180deg,#ffdc8f,#f5c25a);color:#1b1f24;font:700 14px "IBM Plex Sans";letter-spacing:.04em;cursor:pointer;transition:transform .15s,box-shadow .15s}
+.l3-set .go:hover{transform:translateY(-1px);box-shadow:0 8px 24px rgba(255,200,90,.35)}
+.l3.l3-paused .l3-lock{display:none}
+@media (max-width:900px){.l3-ammo{right:14px;bottom:180px}.l3-gear{right:250px}}
+.l3.fps .l3-ammo{right:14px;bottom:180px}
