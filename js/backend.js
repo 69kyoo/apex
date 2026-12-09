@@ -18,6 +18,7 @@ export const SIGNUPS_CLOSED_MSG = 'Új fiókot most nem lehet létrehozni. Ha ke
 
 const HU_ERRORS = [
   [/regisztráció jelenleg le van zárva/i, SIGNUPS_CLOSED_MSG],
+  [/could not find the function public\.casino|function public\.casino_\w+.* does not exist/i, 'A kaszinó adatbázisa még nincs beállítva (supabase/migrations/005_casino.sql).'],
   [/invalid login credentials/i, 'Hibás belépési adatok. Ellenőrizd a felhasználónevet és a jelszót.'],
   [/already registered|already exists/i, 'Ez a felhasználónév már foglalt.'],
   [/email not confirmed/i, 'A fiók még nincs aktiválva. Szólj az adminisztrátornak.'],
@@ -82,6 +83,8 @@ async function makeSupabase() {
     async signupsOpen() {
       try { return ok(await sb.rpc('signups_open')) === true; } catch { return false; }
     },
+    // Kaszinó: minden sorsolás az adatbázisban (supabase/migrations/005_casino.sql)
+    async casino(fn, args = {}) { return ok(await sb.rpc(fn, args)); },
     async signUp({ password, username, role }) {
       if (!(await this.signupsOpen())) throw new Error(SIGNUPS_CLOSED_MSG);
       const free = ok(await sb.rpc('is_available', { p_username: username }));
@@ -289,6 +292,7 @@ function makeDemo() {
     async roles() { return DEFAULT_ROLES; },
     async session() { return meId() ? { user: { id: meId() } } : null; },
     async signupsOpen() { return true; },
+    async casino(fn, args = {}) { return (await import('./casino/demo.js')).call(fn, args, meId() || 'me'); },
     async signUp({ password, username, role }) {
       const db = load();
       if (db.users.some(u => u.username.toLowerCase() === username.toLowerCase())) throw new Error('Ez a felhasználónév már foglalt.');

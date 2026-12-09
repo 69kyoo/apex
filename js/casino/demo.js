@@ -1,0 +1,219 @@
+// =====================================================================
+//  Kaszinó — DEMÓ motor. Ugyanazt csinálja, mint a 005_casino.sql
+//  függvényei, csak a böngészőben (localStorage). Akkor fut, ha nincs
+//  Supabase beállítva. Élesben minden az adatbázisban dől el.
+// =====================================================================
+const KEY = 'apex-casino-demo';
+const rand = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
+const int = (lo, hi) => lo + Math.floor(rand() * (hi - lo + 1));
+const pick = (items, w) => { let t = w.reduce((a, b) => a + b, 0), r = rand() * t; for (let i = 0; i < w.length; i++) { r -= w[i]; if (r < 0) return items[i]; } return items.at(-1); };
+const fail = msg => { throw new Error(msg); };
+const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Budapest' });
+const dayBefore = d => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() - 1); return x.toISOString().slice(0, 10); };
+
+function db() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }
+function save(d) { localStorage.setItem(KEY, JSON.stringify(d)); }
+function wallet(d, uid) {
+  d.w ??= {}; d.rounds ??= []; d.live ??= {};
+  return d.w[uid] ??= { balance: 1000, streak: 0, last_daily: null, won_total: 0 };
+}
+function take(w, bet) {
+  if (!Number.isFinite(bet) || bet < 1) fail('A tét legalább 1 coin.');
+  if (bet > 1e6) fail('A tét legfeljebb 1 000 000 coin.');
+  if (w.balance < bet) fail('Nincs elég coinod ehhez a téthez.');
+  w.balance -= bet;
+}
+function settle(d, w, uid, game, bet, pay) {
+  pay = Math.max(0, Math.floor(pay));
+  w.balance += pay; w.won_total += Math.max(0, pay - bet);
+  d.rounds.unshift({ uid, game, bet, payout: pay, created_at: new Date().toISOString() });
+  d.rounds.length = Math.min(d.rounds.length, 200);
+  return w.balance;
+}
+const dailyAmount = s => 250 * Math.min(Math.max(s, 1), 7);
+
+const PLINKO = {
+  '8low': [5.6, 2.1, 1.1, 1, 0.5, 1, 1.1, 2.1, 5.6], '8mid': [13, 3, 1.3, 0.7, 0.4, 0.7, 1.3, 3, 13], '8high': [29, 4, 1.5, 0.3, 0.2, 0.3, 1.5, 4, 29],
+  '12low': [10, 3, 1.6, 1.4, 1.1, 1, 0.5, 1, 1.1, 1.4, 1.6, 3, 10], '12mid': [33, 11, 4, 2, 1.1, 0.6, 0.3, 0.6, 1.1, 2, 4, 11, 33], '12high': [170, 24, 8.1, 2, 0.7, 0.2, 0.2, 0.2, 0.7, 2, 8.1, 24, 170],
+  '16low': [16, 9, 2, 1.4, 1.4, 1.2, 1.1, 1, 0.5, 1, 1.1, 1.2, 1.4, 1.4, 2, 9, 16], '16mid': [110, 41, 10, 5, 3, 1.5, 1, 0.5, 0.3, 0.5, 1, 1.5, 3, 5, 10, 41, 110], '16high': [1000, 130, 26, 9, 4, 2, 0.2, 0.2, 0.2, 0.2, 0.2, 2, 4, 9, 26, 130, 1000],
+};
+export const WHEEL_LAYOUT = '21C2C21P2H1X11C121H2T15125121525115251C11P12X2111X152X';
+const REDS = [1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36];
+
+function bjValue(cards) {
+  let t = 0, a = 0;
+  for (const c of cards) { const r = c[0]; if (r === 'A') { t += 11; a++; } else if ('TJQK'.includes(r)) t += 10; else t += +r; }
+  while (t > 21 && a) { t -= 10; a--; }
+  return t;
+}
+function bjView(r, balance) {
+  return {
+    id: r.id, bet: r.bet, player: r.player, dealer: r.done ? r.dealer : [r.dealer[0], null], done: r.done,
+    result: r.result ?? null, payout: r.payout ?? 0, player_value: bjValue(r.player),
+    dealer_value: r.done ? bjValue(r.dealer) : null, can_double: !r.done && r.player.length === 2, balance,
+  };
+}
+function bjFinish(d, w, uid, r, dealerPlays) {
+  const pv = bjValue(r.player), pbj = r.player.length === 2 && pv === 21 && !r.doubled;
+  if (dealerPlays && pv <= 21 && !pbj) while (bjValue(r.dealer) < 17) r.dealer.push(r.deck.shift());
+  const dv = bjValue(r.dealer), dbj = r.dealer.length === 2 && dv === 21;
+  let res, pay = 0;
+  if (pv > 21) res = 'bust';
+  else if (pbj && dbj) { res = 'push'; pay = r.bet; }
+  else if (pbj) { res = 'blackjack'; pay = r.bet + Math.floor(r.bet * 1.5); }
+  else if (dbj) res = 'dealer_bj';
+  else if (dv > 21) { res = 'dealer_bust'; pay = r.bet * 2; }
+  else if (pv > dv) { res = 'win'; pay = r.bet * 2; }
+  else if (pv === dv) { res = 'push'; pay = r.bet; }
+  else res = 'lose';
+  Object.assign(r, { done: true, result: res, payout: pay });
+  const bal = settle(d, w, uid, 'blackjack', r.bet, pay);
+  return bjView(r, bal);
+}
+const crashMult = started => Math.floor(Math.exp(0.06 * (Date.now() - started) / 1000) * 100) / 100;
+function crashResolve(d, w, uid, r) {
+  if (r.done) return { state: r.result, crash: r.crash, payout: r.payout, mult: r.mult, balance: w.balance };
+  const m = crashMult(r.started);
+  if (r.auto && r.auto <= r.crash && m >= r.auto) {
+    const pay = Math.floor(r.bet * r.auto); Object.assign(r, { done: true, result: 'cashed', payout: pay, mult: r.auto });
+    return { state: 'cashed', crash: r.crash, payout: pay, mult: r.auto, balance: settle(d, w, uid, 'crash', r.bet, pay) };
+  }
+  if (m >= r.crash) { Object.assign(r, { done: true, result: 'crashed', payout: 0 }); return { state: 'crashed', crash: r.crash, payout: 0, balance: settle(d, w, uid, 'crash', r.bet, 0) }; }
+  return { state: 'running', mult: m, elapsed: (Date.now() - r.started) / 1000 };
+}
+function crashCashout(d, w, uid, r) {
+  const res = crashResolve(d, w, uid, r);
+  if (res.state !== 'running') return res;
+  const m = crashMult(r.started), pay = Math.floor(r.bet * m);
+  Object.assign(r, { done: true, result: 'cashed', payout: pay, mult: m });
+  return { state: 'cashed', crash: r.crash, payout: pay, mult: m, balance: settle(d, w, uid, 'crash', r.bet, pay) };
+}
+
+const FN = {
+  casino_state(d, w, uid) {
+    const t = today(), next = w.last_daily === dayBefore(t) ? w.streak + 1 : 1;
+    const tomorrow = new Date(); tomorrow.setHours(24, 0, 0, 0);
+    return {
+      balance: w.balance, streak: w.last_daily && w.last_daily >= dayBefore(t) ? w.streak : 0,
+      daily_ready: w.last_daily !== t, daily_amount: dailyAmount(w.last_daily === t ? w.streak + 1 : next),
+      next_daily: tomorrow.toISOString(), won_total: w.won_total,
+      history: d.rounds.filter(r => r.uid === uid).slice(0, 12),
+    };
+  },
+  casino_daily(d, w, uid) {
+    const t = today();
+    if (w.last_daily === t) fail('A mai bónuszt már felvetted. Holnap újra jöhetsz.');
+    const s = w.last_daily === dayBefore(t) ? w.streak + 1 : 1, amt = dailyAmount(s);
+    Object.assign(w, { streak: s, last_daily: t }); w.balance += amt;
+    d.rounds.unshift({ uid, game: 'daily', bet: 0, payout: amt, created_at: new Date().toISOString() });
+    return { balance: w.balance, amount: amt, streak: s };
+  },
+  casino_top(d) {
+    return Object.entries(d.w || {}).map(([uid, w]) => ({ username: uid === 'me' ? 'te' : uid.replace(/^u-/, '').slice(0, 8), balance: w.balance, won_total: w.won_total }))
+      .sort((a, b) => b.balance - a.balance).slice(0, 10);
+  },
+  casino_plinko(d, w, uid, { p_bet, p_rows, p_risk }) {
+    const tbl = PLINKO[p_rows + p_risk] || fail('Érvénytelen plinko beállítás.');
+    take(w, p_bet);
+    const path = Array.from({ length: p_rows }, () => rand() < 0.5 ? 0 : 1), slot = path.reduce((a, b) => a + b, 0);
+    const mult = tbl[slot], pay = Math.floor(p_bet * mult);
+    return { balance: settle(d, w, uid, 'plinko', p_bet, pay), path, slot, mult, payout: pay };
+  },
+  casino_roulette(d, w, uid, { p_bets }) {
+    if (!Array.isArray(p_bets) || !p_bets.length) fail('Tegyél fel legalább egy tétet.');
+    const total = p_bets.reduce((a, b) => a + (b.amount | 0), 0);
+    take(w, total);
+    const n = int(0, 36); let pay = 0; const wins = [];
+    for (const b of p_bets) {
+      const v = b.value, t = b.type, red = REDS.includes(n);
+      const win = { straight: n === v, red, black: n > 0 && !red, even: n > 0 && n % 2 === 0, odd: n % 2 === 1, low: n >= 1 && n <= 18, high: n >= 19, dozen: n > 0 && Math.floor((n - 1) / 12) + 1 === v, column: n > 0 && (n - 1) % 3 + 1 === v }[t];
+      if (win) { const k = t === 'straight' ? 36 : (t === 'dozen' || t === 'column') ? 3 : 2; pay += b.amount * k; wins.push({ ...b, payout: b.amount * k }); }
+    }
+    return { balance: settle(d, w, uid, 'roulette', total, pay), number: n, payout: pay, bet: total, wins };
+  },
+  casino_wheel(d, w, uid, { p_bets }) {
+    const keys = ['1', '2', '5', '10', 'coin', 'hunt', 'pachinko', 'chaos'];
+    const total = keys.reduce((a, k) => a + (p_bets[k] | 0), 0);
+    if (total < 1) fail('Tegyél fel legalább egy tétet.');
+    take(w, total);
+    const topSpot = rand() < 0.4 ? keys[int(0, 7)] : null;
+    const topMult = pick([2, 3, 4, 5, 7, 10, 15, 20, 25, 50], [22, 18, 15, 12, 10, 8, 6, 4, 3, 2]);
+    const index = int(0, 53), code = WHEEL_LAYOUT[index];
+    const spot = { 1: '1', 2: '2', 5: '5', X: '10', C: 'coin', H: 'hunt', P: 'pachinko', T: 'chaos' }[code];
+    const small = [2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 20, 25, 50, 100], smallW = [14, 13, 12, 11, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0.5];
+    let mult, bonus = null, base;
+    if (['1', '2', '5', '10'].includes(spot)) mult = spot === topSpot ? +spot * topMult + 1 : +spot + 1;
+    else {
+      if (spot === 'coin') { const values = [pick(small, smallW), pick(small, smallW)], side = int(0, 1); base = values[side]; bonus = { type: 'coin', values, side }; }
+      if (spot === 'hunt') { const grid = Array.from({ length: 48 }, () => pick([5, 7, 10, 15, 20, 25, 50, 75, 100, 200, 500], [20, 16, 14, 12, 10, 8, 6, 4, 3, 1.5, 0.5])), p = int(0, 47); base = grid[p]; bonus = { type: 'hunt', grid, pick: p }; }
+      if (spot === 'pachinko') { const slots = Array.from({ length: 16 }, () => pick([5, 7, 10, 15, 20, 25, 50, 100, 200], [18, 16, 15, 13, 11, 9, 8, 4, 2])), p = int(0, 15); base = slots[p]; bonus = { type: 'pachinko', slots, pick: p }; }
+      if (spot === 'chaos') { const segments = Array.from({ length: 32 }, () => pick([10, 15, 20, 25, 50, 75, 100, 150, 200, 250, 500, 1000], [22, 18, 15, 13, 10, 7, 5, 3, 2, 1.5, 0.7, 0.3])), p = int(0, 31); base = segments[p]; bonus = { type: 'chaos', segments, pick: p }; }
+      if (spot === topSpot) base *= topMult;
+      bonus.mult = base; mult = base + 1;
+    }
+    const pay = Math.floor((p_bets[spot] | 0) * mult);
+    return { balance: settle(d, w, uid, 'wheel', total, pay), index, spot, top: topSpot ? { spot: topSpot, mult: topMult } : null, bonus, payout: pay, bet: total };
+  },
+  casino_avia(d, w, uid, { p_bet, p_speed }) {
+    if (!(p_speed >= 1 && p_speed <= 4)) fail('Érvénytelen sebesség.');
+    take(w, p_bet);
+    const n = [0, int(2, 4), int(3, 5), int(4, 7), int(6, 9)][p_speed], pl = [0, 0.24, 0.19, 0.15, 0.12][p_speed];
+    let c = 1; const events = [];
+    for (let i = 0; i < n; i++) {
+      const [type, value] = pick([['add', 1], ['add', 2], ['add', 5], ['add', 10], ['mul', 2], ['mul', 3], ['mul', 4], ['mul', 5], ['rocket', 0]], [34, 16, 5, 1.5, 6, 2, 0.8, 0.5, 34.2]);
+      c = type === 'add' ? c + value : type === 'mul' ? c * value : Math.max(0.1, Math.round(c / 2 * 100) / 100);
+      c = Math.min(c, 250); events.push({ type, value, total: c });
+    }
+    const land = rand() < pl, pay = land ? Math.floor(p_bet * c) : 0;
+    return { balance: settle(d, w, uid, 'avia', p_bet, pay), events, mult: c, land, payout: pay };
+  },
+  casino_crash_start(d, w, uid, { p_bet, p_auto }) {
+    for (const r of Object.values(d.live)) if (r.uid === uid && r.game === 'crash' && !r.done) crashCashout(d, w, uid, r);
+    if (p_auto != null && p_auto < 1.01) fail('Az automatikus kiszállás legalább 1.01×.');
+    take(w, p_bet);
+    const id = crypto.randomUUID();
+    d.live[id] = { id, uid, game: 'crash', bet: p_bet, auto: p_auto ?? null, crash: Math.min(1000, Math.max(1, Math.floor(0.97 / (1 - rand()) * 100) / 100)), started: Date.now() };
+    return { id, balance: w.balance, elapsed: 0 };
+  },
+  casino_crash_poll(d, w, uid, { p_id }) { return crashResolve(d, w, uid, d.live[p_id] || fail('Nincs ilyen kör.')); },
+  casino_crash_cashout(d, w, uid, { p_id }) { return crashCashout(d, w, uid, d.live[p_id] || fail('Nincs ilyen kör.')); },
+  casino_bj_start(d, w, uid, { p_bet }) {
+    for (const r of Object.values(d.live)) if (r.uid === uid && r.game === 'blackjack' && !r.done) bjFinish(d, w, uid, r, true);
+    take(w, p_bet);
+    const deck = [];
+    for (let k = 0; k < 6; k++) for (const r of 'A23456789TJQK') for (const s of 'SHDC') deck.push(r + s);
+    for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
+    const id = crypto.randomUUID();
+    const r = d.live[id] = { id, uid, game: 'blackjack', bet: p_bet, player: [deck[0], deck[2]], dealer: [deck[1], deck[3]], deck: deck.slice(4), done: false };
+    if (bjValue(r.player) === 21 || bjValue(r.dealer) === 21) return bjFinish(d, w, uid, r, false);
+    return bjView(r, w.balance);
+  },
+  casino_bj_action(d, w, uid, { p_id, p_action }) {
+    const r = d.live[p_id];
+    if (!r || r.done) fail('Ez a leosztás már véget ért.');
+    if (p_action === 'stand') return bjFinish(d, w, uid, r, true);
+    if (p_action === 'double') {
+      if (r.player.length !== 2) fail('Duplázni csak az első két lapnál lehet.');
+      take(w, r.bet); r.bet *= 2; r.doubled = true; r.player.push(r.deck.shift());
+      return bjFinish(d, w, uid, r, true);
+    }
+    r.player.push(r.deck.shift());
+    const v = bjValue(r.player);
+    if (v >= 21) return bjFinish(d, w, uid, r, v === 21);
+    return bjView(r, w.balance);
+  },
+  casino_bj_current(d, w, uid) {
+    const r = Object.values(d.live).find(x => x.uid === uid && x.game === 'blackjack' && !x.done);
+    return r ? bjView(r, w.balance) : null;
+  },
+};
+
+export async function call(fn, args, uid = 'me') {
+  const f = FN[fn] || fail(`Ismeretlen kaszinó függvény: ${fn}`);
+  const d = db(), w = wallet(d, uid);
+  const res = f(d, w, uid, args || {});
+  for (const [k, r] of Object.entries(d.live)) if (r.done && Date.now() - (r.started || 0) > 6e5) delete d.live[k];
+  save(d);
+  await new Promise(r => setTimeout(r, 120 + Math.random() * 120)); // hálózati késés imitálása
+  return JSON.parse(JSON.stringify(res));
+}

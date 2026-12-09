@@ -28,6 +28,12 @@ Munkautasítás-nézet és csapatchat gyártósorra. Statikus weboldal (GitHub P
 - Troll központ: 30 ártalmatlan élő effekt egy kollégára vagy mindenkire (pl. kék halál, fejjel lefelé, hívás az igazgatótól, UwU mód). Van „Próba magamon” kapcsoló is.
 - Napló: minden admin művelet.
 
+**Műszakvégi kaszinó** (`casino.html`, a felső sávban a coin-egyenlegre kattintva vagy a felhasználói menüből): virtuális coinok, valódi pénz nincs benne.
+- Kezdő egyenleg 1000 coin. Napi bónusz: 1. nap 250, minden egymást követő nap +250, a 7. naptól 1750.
+- Játékok: Plinko, Káosz Kerék (szerencsekerék-show négy bónuszjátékkal), Crash, Tengeri Pilóta (repülős játék), Rulett, Blackjack. A coin mindegyikben ugyanaz.
+- Minden sorsolás és egyenlegváltozás az adatbázisban történik (`supabase/migrations/005_casino.sql`), így a böngészőből nem lehet csalni. Ezt a fájlt egyszer le kell futtatni a Supabase SQL Editorban.
+- Ranglista a legtöbb coinnal rendelkezőkről.
+
 **Chat parancsok:** `/help`, `/me`, `/roll`, `/flip`, `/kave`, `/party`, `/shrug`, `/muszak`, `/buzz @név`, `/clear`
 
 **Titkok:** 12 elrejtett titok van az oldalon (köztük egy játék, ranglistával). A `?` billentyűvel láthatod, hányat találtál meg, és tippeket is kapsz. 🤫
@@ -49,6 +55,9 @@ supabase/schema.sql adatbázis séma, jogosultságok, realtime
 supabase/migrations/ módosítások a már futó adatbázishoz
 js/admin.js         admin panel
 js/troll.js         élő effektek (troll központ)
+casino.html         műszakvégi kaszinó
+css/casino.css      a kaszinó stílusa
+js/casino/          kaszinó: main.js (lobbi, napi bónusz), core.js (közös), demo.js (demó motor), games/ (6 játék)
 ```
 
 ## Supabase beállítás (ha újra kellene)

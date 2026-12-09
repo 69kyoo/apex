@@ -338,3 +338,11 @@ body.hacker .tb-sel,body.hacker .tb-in,body.hacker .role{background:#000;color:#
   .page{position:absolute;left:0;top:0;transform:none!important;box-shadow:none;width:100%}
 }
 @media (prefers-reduced-motion:reduce){ *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important} }
+
+/* ---------- kaszinó link ---------- */
+.cz-link{position:relative;display:flex;align-items:center;gap:7px;height:26px;padding:0 11px 0 4px;border-radius:13px;background:#0a2a20;color:#5bf0e0;text-decoration:none;font:600 13px "Chakra Petch",sans-serif;box-shadow:inset 0 0 0 1px rgba(91,240,224,.25);transition:transform .15s}
+.cz-link:hover{transform:translateY(-1px)}
+.cz-coin{width:19px;height:19px;border-radius:50%;background:radial-gradient(circle at 34% 30%,#ffe2b4 0 8%,#f6c88c 22%,#e3a15e 52%,#a8672b);box-shadow:inset 0 0 0 2px rgba(120,64,20,.5)}
+.cz-dot{position:absolute;top:-3px;right:-3px;width:10px;height:10px;border-radius:50%;background:#e3a15e;box-shadow:0 0 0 2px #fff;animation:roleping 2.4s infinite}
+.cz-dot[hidden]{display:none}
+@media (max-width:900px){.cz-link b{display:none}.cz-link{padding-right:4px}}

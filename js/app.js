@@ -54,6 +54,12 @@ function paintUser() {
 }
 const isMuted = () => !!me.muted_until && new Date(me.muted_until) > new Date();
 paintUser();
+// kaszinó egyenleg a felső sávban (ha a kaszinó adatbázisa még nincs beállítva, csendben kimarad)
+api.casino?.('casino_state').then(st => {
+  if (!st) return;
+  $('#czBal').textContent = Math.floor(st.balance).toLocaleString('hu-HU');
+  $('#czDot').hidden = !st.daily_ready;
+}).catch(() => {});
 if (api.mode === 'demo') { const p = $('#modePill'); p.hidden = false; p.textContent = 'Demó mód'; p.title = 'Nincs Supabase beállítva: az adatok csak ebben a böngészőben tárolódnak.'; }
 
 const umenu = $('#umenu');
@@ -77,6 +83,7 @@ umenu.addEventListener('click', async e => {
   if (act === 'scores') showScores();
   if (act === 'keys') showKeys();
   if (act === 'night') toggleNight();
+  if (act === 'casino') location.href = 'casino.html';
 });
 
 // ---- keresés (és néhány titok) ----
