@@ -18,7 +18,8 @@ async function openAdminPanel() {
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const initials = n => (n || '?').split(/[\s._-]+/).filter(Boolean).map(w => w[0]).slice(0, 2).join('').toUpperCase();
+// monogram: csak betűk/számok (emoji ne törje szét)
+const initials = n => (String(n || '').match(/[\p{L}\p{N}]+/gu) || ['?']).map(w => Array.from(w)[0]).slice(0, 2).join('').toUpperCase();
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 // megjelenített név (ha nincs beállítva, a felhasználónév)
 const dname = p => p?.display_name || p?.username || 'Törölt felhasználó';
@@ -88,6 +89,7 @@ umenu.addEventListener('click', async e => {
   umenu.hidden = true;
   if (act === 'profile') openProfileEditor();
   if (act === 'troll') openTrollShop();
+  if (act === 'members') openMembers();
   if (act === 'logout') { await api.signOut(); location.replace('index.html'); }
   if (act === 'admin') openAdminPanel();
   if (act === 'secrets') showSecrets();
@@ -255,7 +257,8 @@ $('#page').addEventListener('click', e => {
   pop.onclick = ev => {
     const a = ev.target.dataset.a; if (!a) return;
     pop.hidden = true;
-    if (a === 'mention') { const i = $('#input'); i.value = (i.value ? i.value.trimEnd() + ' ' : '') + ref + ' '; i.focus(); autosize(); if (innerWidth <= 900) document.body.classList.add('side-open'); }
+    if (a === 'mention' || a === 'buzz') $('#modal').hidden = true;
+  if (a === 'mention') { const i = $('#input'); i.value = (i.value ? i.value.trimEnd() + ' ' : '') + ref + ' '; i.focus(); autosize(); if (innerWidth <= 900) document.body.classList.add('side-open'); }
     if (a === 'copy') navigator.clipboard?.writeText(ref).then(() => toast(`Kimásolva: <b>${ref}</b>`));
     if (a === 'mark') highlightRef(ref);
   };
@@ -548,7 +551,7 @@ function removeMsg(id) {
 const COMMANDS = [
   ['/help', 'parancsok listája'], ['/me', 'cselekvés harmadik személyben'], ['/roll', 'kockadobás (pl. /roll 20)'],
   ['/flip', 'pénzfeldobás'], ['/kave', 'kávészünet'], ['/party', 'ünneplés'], ['/shrug', '¯\\_(ツ)_/¯'],
-  ['/muszak', 'mennyi van hátra a műszakból'], ['/buzz', 'megböksz valakit (/buzz @név)'], ['/troll', 'troll bolt: coinért trollkodás (/troll @név)'], ['/clear', 'nézet ürítése (csak nálad)'],
+  ['/muszak', 'mennyi van hátra a műszakból'], ['/buzz', 'megböksz valakit (/buzz @név)'], ['/troll', 'troll bolt: coinért trollkodás (/troll @név)'], ['/tagok', 'mindenki profilja'], ['/profil', 'valaki profilja (/profil @név)'], ['/clear', 'nézet ürítése (csak nálad)'],
 ];
 async function send(text) {
   const ch = state.channel;
@@ -560,6 +563,7 @@ async function send(text) {
     if (c === '/muszak') { sysMsg(shiftLeft()); return; }
     if (c === '/reflow' || c === '/nyomvonal') { launchGame(); return; }
     if (c === '/admin') { openAdminPanel(); return; }
+    if (c === '/tagok' || c === '/profil') { if (c === '/profil' && arg) { const u = arg.replace('@', '').toLowerCase(); const p = [...state.profiles.values()].find(x => x?.username?.toLowerCase() === u); if (p) { showCard(p.id, input); return; } } openMembers(); return; }
     if (c === '/troll') { const u = arg.replace('@', '').toLowerCase(); const p = u && [...state.profiles.values()].find(x => x?.username?.toLowerCase() === u); openTrollShop(p?.id); return; }
     if (c === '/udvar' || c === '/cigiszunet') { launchLobby(); return; }
     if (c === '/udvar3d' || c === '/3d') { launchLobby3d(); return; }
@@ -916,6 +920,36 @@ async function openTrollShop(targetId = null) {
       toast(label + (r.price ? ` (−${coin(r.price)} coin)` : ''), 3500); chime([523, 659, 784]);
       draw();
     } catch (err) { toast(huError(err), 4000, 'err'); draw(); }
+  };
+}
+
+// ---- tagok: mindenki profilja egy helyen ----
+async function openMembers() {
+  umenu.hidden = true; hideCard();
+  modal('<h2>👥 Tagok</h2><p class="lead">Betöltés…</p>');
+  $('#modal .modal-box').classList.add('wide');
+  let users;
+  try { users = await api.users(); } catch (err) { modal(`<h2>👥 Tagok</h2><p class="lead">${esc(huError(err))}</p>`); return; }
+  for (const u of users) state.profiles.set(u.id, u.id === me.id ? me : u);
+  const onIds = new Set(state.online.map(p => p.id));
+  const list = users.map(u => u.id === me.id ? me : u)
+    .sort((a, b) => onIds.has(b.id) - onIds.has(a.id) || (b.rank || 0) - (a.rank || 0) || dname(a).localeCompare(dname(b), 'hu'));
+  const row = u => `<button class="mb-card" data-mid="${esc(u.id)}" style="--bn:${esc(u.banner_color || u.color || '#2f855a')}">
+      <span class="mb-av">${avatarHtml({ ...u, id: null }, 'av-m')}${onIds.has(u.id) ? '<i class="on" title="Online"></i>' : ''}</span>
+      <span class="mb-txt"><b>${esc(dname(u))}${u.rank >= 9 ? ' 👑' : ''}${u.id === me.id ? ' <small>(te)</small>' : ''}</b>
+        <small>@${esc(u.username)} · <span style="color:${esc(u.role_color)}">${esc(u.role_label || '')}</span></small>
+        ${u.status_emoji || u.status_text ? `<span class="mb-st">${esc(u.status_emoji || '💬')} ${esc(u.status_text || '')}</span>` : ''}
+        ${u.bio ? `<span class="mb-bio">${esc(u.bio)}</span>` : ''}</span></button>`;
+  $('#modalBody').innerHTML = `<h2>👥 Tagok</h2><p class="lead">${list.length} tag, ebből ${list.filter(u => onIds.has(u.id)).length} online. Koppints valakire a teljes profiljáért.</p>
+    <input class="mb-q" id="mbQ" placeholder="Keresés név, @felhasználónév vagy beosztás szerint…" autocomplete="off">
+    <div class="mb-grid" id="mbGrid">${list.map(row).join('')}</div>`;
+  $('#mbQ').oninput = e => {
+    const q = e.target.value.trim().toLowerCase();
+    $('#mbGrid').innerHTML = list.filter(u => !q || [dname(u), u.username, u.role_label, u.title, u.status_text].some(x => x?.toLowerCase().includes(q))).map(row).join('') || '<p class="lead">Nincs találat.</p>';
+  };
+  $('#mbGrid').onclick = e => {
+    const c = e.target.closest('[data-mid]'); if (!c) return;
+    e.stopPropagation(); showCard(c.dataset.mid, c);
   };
 }
 
