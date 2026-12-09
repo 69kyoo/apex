@@ -112,7 +112,7 @@ function dailyModal() {
 $('#dailyBtn').addEventListener('click', dailyModal);
 
 // ---------------------------------------------------------------- lobbi
-const GAME_LABEL = { plinko: 'Plinko', wheel: 'Káosz Kerék', crash: 'Crash', avia: 'Tengeri Pilóta', roulette: 'Rulett', blackjack: 'Blackjack', daily: 'Napi bónusz' };
+const GAME_LABEL = { plinko: 'Plinko', wheel: 'Káosz Kerék', crash: 'Crash', avia: 'Tengeri Pilóta', roulette: 'Rulett', blackjack: 'Blackjack', daily: 'Napi bónusz', admin: 'Admin jóváírás', gift: 'Ajándék' };
 const ago = iso => { const s = (Date.now() - new Date(iso)) / 1000; return s < 60 ? 'most' : s < 3600 ? `${Math.floor(s / 60)} perce` : s < 86400 ? `${Math.floor(s / 3600)} órája` : new Date(iso).toLocaleDateString('hu-HU'); };
 
 async function renderLobby() {

@@ -33,6 +33,7 @@ Munkautasítás-nézet és csapatchat gyártósorra. Statikus weboldal (GitHub P
 - Játékok: Plinko, Káosz Kerék (szerencsekerék-show négy bónuszjátékkal), Crash, Tengeri Pilóta (repülős játék), Rulett, Blackjack. A coin mindegyikben ugyanaz.
 - Minden sorsolás és egyenlegváltozás az adatbázisban történik (`supabase/migrations/005_casino.sql`), így a böngészőből nem lehet csalni. Ezt a fájlt egyszer le kell futtatni a Supabase SQL Editorban.
 - Ranglista a legtöbb coinnal rendelkezőkről.
+- Admin panel → Felhasználók: a Coin oszlopban látszik mindenki egyenlege. A 🪙 gombbal egy embernek, a „Coin mindenkinek” gombbal mindenkinek lehet coint jóváírni (negatív számmal levonni). Ehhez a `supabase/migrations/007_admin_coins.sql` kell.
 
 **Chat parancsok:** `/help`, `/me`, `/roll`, `/flip`, `/kave`, `/party`, `/shrug`, `/muszak`, `/buzz @név`, `/clear`
 

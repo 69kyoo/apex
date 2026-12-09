@@ -20,7 +20,7 @@ const slug = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').repla
 
 const TABS = [
   ['dash', '📊', 'Áttekintés', 'Mi történik most az Apexben.'],
-  ['users', '👥', 'Felhasználók', 'Beosztások, címkék, némítás, kirúgás.'],
+  ['users', '👥', 'Felhasználók', 'Beosztások, címkék, coinok, némítás, kirúgás.'],
   ['channels', '#', 'Csatornák', 'Új csatorna, jogosultság, takarítás.'],
   ['announce', '📢', 'Közlemények', 'Rendszerüzenet, futó sáv, frissítés mindenkinél.'],
   ['troll', '😈', 'Troll központ', 'Ártalmatlan, de felejthetetlen meglepetések.'],
@@ -98,6 +98,12 @@ function ask({ title, text = '', input = null, value = '', confirm = 'Rendben', 
     };
   });
 }
+function parseCoins(v) {
+  if (v == null) return 0;
+  const n = Math.trunc(Number(String(v).replace(/[\s.]/g, '').replace(',', '.')));
+  if (!Number.isFinite(n) || n === 0) { if (String(v).trim()) ctx.toast('Adj meg egy egész számot, pl. 100000 vagy -5000.', 3200, 'err'); return 0; }
+  return n;
+}
 async function act(fn, okMsg) {
   try { const r = await fn(); if (okMsg) ctx.toast(okMsg, 2600); return r ?? true; }
   catch (err) { ctx.toast(esc(huError(err)), 4000, 'err'); return false; }
@@ -150,19 +156,22 @@ const VIEWS = {
   // ---------------------------------------------------------- FELHASZNÁLÓK
   async users() {
     users = await ctx.api.admin.users();
+    const coins = await ctx.api.admin.casinoBalances?.().catch(() => null) || null;
     const onIds = new Set(online().map(p => p.id));
     body().innerHTML = `
-      <div class="adm-tools"><input id="uq" placeholder="🔎 Keresés felhasználónévre…" autocomplete="off"><span class="muted">${users.length} fiók</span></div>
-      <div class="adm-table-wrap"><table class="adm-table"><thead><tr><th>Felhasználó</th><th>Beosztás</th><th>Üzenetek</th><th>Utoljára írt</th><th>Állapot</th><th></th></tr></thead>
+      <div class="adm-tools"><input id="uq" placeholder="🔎 Keresés felhasználónévre…" autocomplete="off"><span class="muted">${users.length} fiók</span>${coins ? '<button class="adm-btn" data-coinall title="Coin jóváírás minden fióknak">🪙 Coin mindenkinek</button>' : ''}</div>
+      <div class="adm-table-wrap"><table class="adm-table"><thead><tr><th>Felhasználó</th><th>Beosztás</th><th>Coin</th><th>Üzenetek</th><th>Utoljára írt</th><th>Állapot</th><th></th></tr></thead>
       <tbody>${users.map(u => {
         const muted = u.muted_until && new Date(u.muted_until) > new Date();
         return `<tr data-id="${u.id}" data-name="${esc(u.username.toLowerCase())}">
           <td><div class="adm-user"><span class="av" style="background:${u.color || '#888'}">${initials(u.username)}${onIds.has(u.id) ? '<i class="on"></i>' : ''}</span><div><b>${esc(u.username)}</b>${u.id === ctx.me.id ? ' <small class="you">te</small>' : ''}${u.title ? `<span class="chip">${esc(u.title)}</span>` : ''}<small>regisztrált: ${new Date(u.created_at).toLocaleDateString('hu-HU')}</small></div></div></td>
           <td><select data-act="role">${roles.map(r => `<option value="${r.key}" ${r.key === u.role ? 'selected' : ''}>${esc(r.label)}</option>`).join('')}</select></td>
+          <td class="num coin">${coins ? (coins[u.id] ?? 1000).toLocaleString('hu-HU') : '—'}</td>
           <td class="num">${u.messages}</td>
           <td>${ago(u.last_message)}</td>
           <td>${muted ? `<span class="pill red" title="${new Date(u.muted_until).toLocaleString('hu-HU')}">🤐 ${new Date(u.muted_until).toLocaleString('hu-HU', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}-ig</span>` : onIds.has(u.id) ? '<span class="pill green">online</span>' : '<span class="pill">offline</span>'}</td>
           <td class="acts">
+            ${coins ? '<button data-act="coins" title="Coin jóváírás vagy levonás">🪙</button>' : ''}
             <button data-act="title" title="Egyedi címke (pl. „Forrasztás nagymestere”)">🏷</button>
             <select data-act="mute" title="Némítás"><option value="">🤐</option><option value="5">5 perc</option><option value="15">15 perc</option><option value="60">1 óra</option><option value="1440">1 nap</option><option value="0">Feloldás</option></select>
             <button data-act="troll" title="Trollkodás vele">😈</button>
@@ -170,6 +179,12 @@ const VIEWS = {
             <button data-act="del" class="danger" title="Fiók törlése">🗑</button>
           </td></tr>`;
       }).join('')}</tbody></table></div>`;
+    body().querySelector('[data-coinall]')?.addEventListener('click', async () => {
+      const v = await ask({ title: '🪙 Coin mindenkinek', text: `Minden fiók (${users.length} db) ennyi coint kap. Negatív szám mindenkitől levon.`, input: 'pl. 100000', confirm: 'Jóváírás mindenkinek' });
+      const n = parseCoins(v);
+      if (n && await ask({ title: 'Biztos?', text: `<b>${users.length} fiók</b> mindegyike ${n > 0 ? 'kap' : 'veszít'} <b>${Math.abs(n).toLocaleString('hu-HU')}</b> coint.`, confirm: 'Igen', danger: n < 0 })
+        && await act(() => ctx.api.admin.giveCoins(null, n), `🪙 Mindenki: ${n > 0 ? '+' : ''}${n.toLocaleString('hu-HU')} coin.`)) VIEWS.users();
+    });
     $('#uq').addEventListener('input', e => { const q = e.target.value.toLowerCase().trim(); body().querySelectorAll('tbody tr').forEach(tr => tr.hidden = q && !tr.dataset.name.includes(q)); });
     body().querySelector('tbody').addEventListener('change', async e => {
       const tr = e.target.closest('tr'), u = users.find(x => x.id === tr.dataset.id), a = e.target.dataset.act;
@@ -189,6 +204,11 @@ const VIEWS = {
       if (a === 'title') {
         const v = await ask({ title: '🏷 Egyedi címke', text: `A chatben <b>${esc(u.username)}</b> neve mellett jelenik meg. Üresen hagyva törlődik.`, input: 'pl. Forrasztás nagymestere', value: u.title || '', confirm: 'Mentés' });
         if (v !== null && await act(() => ctx.api.admin.setTitle(u.id, v), '🏷 Címke elmentve.')) VIEWS.users();
+      }
+      if (a === 'coins') {
+        const v = await ask({ title: '🪙 Coin jóváírás', text: `Mennyi coint kapjon <b>${esc(u.username)}</b>? Jelenleg: <b>${(coins[u.id] ?? 1000).toLocaleString('hu-HU')}</b>.<br>Negatív szám levon (0 alá nem megy).`, input: 'pl. 100000 vagy -5000', confirm: 'Jóváírás' });
+        const n = parseCoins(v);
+        if (n && await act(() => ctx.api.admin.giveCoins(u.id, n), `🪙 ${esc(u.username)}: ${n > 0 ? '+' : ''}${n.toLocaleString('hu-HU')} coin.`)) VIEWS.users();
       }
       if (a === 'troll') { target = u.id; go('troll'); }
       if (a === 'kick') {

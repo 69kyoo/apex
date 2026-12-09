@@ -217,3 +217,19 @@ export async function call(fn, args, uid = 'me') {
   await new Promise(r => setTimeout(r, 120 + Math.random() * 120)); // hálózati késés imitálása
   return JSON.parse(JSON.stringify(res));
 }
+
+// ---- admin (demó): egyenlegek és coin jóváírás/levonás
+export function adminBalances(uids) {
+  const d = db(); const out = {};
+  for (const u of uids) out[u] = wallet(d, u).balance;
+  save(d); return out;
+}
+export function adminGive(uids, amount) {
+  if (!amount) fail('Adj meg egy összeget (negatív szám levon).');
+  const d = db();
+  for (const u of uids) {
+    const w = wallet(d, u); w.balance = Math.max(0, w.balance + amount);
+    d.rounds.unshift({ uid: u, game: 'admin', bet: Math.max(-amount, 0), payout: Math.max(amount, 0), created_at: new Date().toISOString() });
+  }
+  save(d); return { users: uids.length, balance: uids.length === 1 ? wallet(d, uids[0]).balance : null };
+}

@@ -192,6 +192,8 @@ async function makeSupabase() {
       clearChannel: async id => ok(await sb.rpc('admin_clear_channel', { p_id: id })),
       announce: async (channel, text) => ok(await sb.rpc('admin_announce', { p_channel: channel, p_content: text })),
       event: async (kind, target = null, payload = {}) => ok(await sb.rpc('admin_event', { p_kind: kind, p_target: target, p_payload: payload })),
+      casinoBalances: async () => ok(await sb.rpc('admin_casino_balances')),
+      giveCoins: async (id, amount) => ok(await sb.rpc('admin_casino_give', { p_user: id, p_amount: amount })),
       log: async () => {
         const rows = ok(await sb.from('admin_log').select('*').order('created_at', { ascending: false }).limit(150));
         return Promise.all(rows.map(async r => ({ ...r, actor_name: (await profile(r.actor))?.username || '—' })));
@@ -406,6 +408,8 @@ function makeDemo() {
         async clearChannel(id) { const db = guard(), n = db.messages.filter(m => m.channel_id === id).length; db.messages = db.messages.filter(m => m.channel_id !== id); const m = { id: ++db.seq, channel_id: id, user_id: null, content: '🧹 Az adminisztrátor kitakarította a csatornát.', created_at: new Date().toISOString() }; db.messages.push(m); note(db, 'csatorna ürítve', `#${id} (${n} üzenet)`); commit(db, fire(db, 'cleared', null, { channel: id })); emit({ type: 'insert', m: full(db, m) }); return n; },
         async announce(channel, text) { const db = guard(), m = { id: ++db.seq, channel_id: channel, user_id: null, content: '📢 ' + text, created_at: new Date().toISOString() }; db.messages.push(m); note(db, 'közlemény', `#${channel}: ${text}`); save(db); emit({ type: 'insert', m: full(db, m) }); },
         async event(kind, target = null, payload = {}) { const db = guard(); note(db, 'esemény: ' + kind, uname(db, target)); commit(db, fire(db, kind, target, payload)); },
+        async casinoBalances() { const db = guard(); return (await import('./casino/demo.js')).adminBalances(db.users.map(u => u.id)); },
+        async giveCoins(id, amount) { const db = guard(); const r = (await import('./casino/demo.js')).adminGive(id ? [id] : db.users.map(u => u.id), amount); note(db, 'coin', `${uname(db, id)}: ${amount > 0 ? '+' : ''}${amount}`); save(db); return r; },
         async log() { const db = guard(); return db.log.slice(0, 150).map(r => ({ ...r, actor_name: uname(db, r.actor) })); },
         // csak demóban: a /sudo parancs adminná tesz, hogy ki lehessen próbálni a panelt
         async sudo() { const db = load(), u = db.users.find(x => x.id === meId()); u.role = 'admin'; save(db); },

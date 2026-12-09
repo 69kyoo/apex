@@ -506,3 +506,7 @@ body.lob-open{overflow:hidden}
 .l3-load-box small{opacity:.75;font-size:14px}
 .l3-load-box i{display:block;width:260px;height:6px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}
 .l3-load-box em{display:block;height:100%;width:0;background:linear-gradient(90deg,#5be37d,#ffd27a);transition:width .2s}
+/* coin jóváírás */
+.adm-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 13px;border:1px solid rgba(227,161,94,.55);border-radius:8px;background:rgba(227,161,94,.12);cursor:pointer;font-weight:600;transition:.15s;margin-left:auto}
+.adm-btn:hover{background:rgba(227,161,94,.22);transform:translateY(-1px)}
+.adm-table td.coin{color:#5bf0e0;font-weight:600;font-variant-numeric:tabular-nums}
