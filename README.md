@@ -20,6 +20,14 @@ Munkautasítás-nézet és csapatchat gyártósorra. Statikus weboldal (GitHub P
 - MVR (gépellenőrzési jegyzőkönyv): kitöltés után a #műszakátadás csatornára kerül.
 - Éjszakai mód, billentyűparancsok (`?` a titkokhoz, `/` a chathez, `Ctrl+K` a kereséshez).
 
+**Admin panel** (csak Adminisztrátor beosztással): felhasználói menü → *Admin panel*, vagy a chatben `/admin`.
+- Áttekintés: élő statisztika, aktivitás grafikon, legaktívabbak, online lista.
+- Felhasználók: beosztás, egyedi címke (a chatben a név mellett), némítás, kijelentkeztetés, fiók törlése.
+- Csatornák: új csatorna, ki láthatja, takarítás, törlés.
+- Közlemények: rendszerüzenet, futó sáv mindenki képernyőjén, frissítés mindenkinél, „A hónap dolgozója”.
+- Troll központ: 30 ártalmatlan élő effekt egy kollégára vagy mindenkire (pl. kék halál, fejjel lefelé, hívás az igazgatótól, UwU mód). Van „Próba magamon” kapcsoló is.
+- Napló: minden admin művelet.
+
 **Chat parancsok:** `/help`, `/me`, `/roll`, `/flip`, `/kave`, `/party`, `/shrug`, `/muszak`, `/buzz @név`, `/clear`
 
 **Titkok:** 12 elrejtett titok van az oldalon (köztük egy játék, ranglistával). A `?` billentyűvel láthatod, hányat találtál meg, és tippeket is kapsz. 🤫
@@ -39,6 +47,8 @@ js/eggs.js          titkok, értesítések, konfetti
 js/data.js          minta munkaszámok
 supabase/schema.sql adatbázis séma, jogosultságok, realtime
 supabase/migrations/ módosítások a már futó adatbázishoz
+js/admin.js         admin panel
+js/troll.js         élő effektek (troll központ)
 ```
 
 ## Supabase beállítás (ha újra kellene)
