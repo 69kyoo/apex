@@ -22,7 +22,7 @@ export function mergeGeometries(list) {
 const mats = new Map();
 export const lam = (color, extra = {}) => {
   const k = color + JSON.stringify(extra);
-  if (!mats.has(k)) mats.set(k, new THREE.MeshLambertMaterial({ color, flatShading: true, ...extra }));
+  if (!mats.has(k)) mats.set(k, new THREE.MeshStandardMaterial({ color, flatShading: true, ...extra }));
   return mats.get(k);
 };
 export const clearMaterialCache = () => mats.clear();

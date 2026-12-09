@@ -5,6 +5,7 @@
 //  rugók + kulcskockás sorozatok, delta-idővel (képkockaszám-független).
 // =====================================================================
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 const smooth = t => t * t * (3 - 2 * t);
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
@@ -145,10 +146,10 @@ export function createViewmodel({ gunModel, armColor = '#3a9d5d', sound = () => 
   const matCache = new Map();
   const mat = (color, extra = {}) => {
     const k = color + JSON.stringify(extra);
-    if (!matCache.has(k)) matCache.set(k, new THREE.MeshLambertMaterial({ color, flatShading: true, fog: false, ...extra }));
+    if (!matCache.has(k)) matCache.set(k, new THREE.MeshStandardMaterial({ color, roughness: .8, fog: false, ...extra }));
     return matCache.get(k);
   };
-  const boxG = new THREE.BoxGeometry(1, 1, 1);
+  const boxG = new RoundedBoxGeometry(1, 1, 1, 3, .3);   // lekerekített kéz, kesztyű, ujj
   const part = (w, h, d, color, parent) => { const m = new THREE.Mesh(boxG, mat(color)); m.scale.set(w, h, d); parent.add(m); return m; };
 
   const root = new THREE.Group(); scene.add(root);
@@ -165,7 +166,7 @@ export function createViewmodel({ gunModel, armColor = '#3a9d5d', sound = () => 
   // tár (cserélhető darab)
   const mag = new THREE.Mesh(boxG, mat(0x1a1a1a)); root.add(mag);
   // torkolattűz
-  const flashMat = new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false });
+  const flashMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd27a).multiplyScalar(3), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false });
   const flash = new THREE.Mesh(new THREE.PlaneGeometry(.15, .15), flashMat); root.add(flash);
   const flash2 = flash.clone(); flash2.rotation.y = Math.PI / 2; flash.add(flash2);
 
@@ -189,16 +190,19 @@ export function createViewmodel({ gunModel, armColor = '#3a9d5d', sound = () => 
   let idleShift = [0, 0, 0], idleTarget = [0, 0, 0], idleNext = 3, swingT = -1, flashT = 0, lowerK = 0;
 
   function buildGun(newId) {
-    if (gun) { gunPivot.remove(gun); gun.traverse(o => o.geometry?.dispose()); }
+    if (gun) { gunPivot.remove(gun); gun.traverse(o => { if (!gun.userData.glb) o.geometry?.dispose(); else if (o.isMesh) o.material.dispose(); }); }
     id = newId; cfg = CFG[id] || CFG.pistol;
     gun = gunModel(id);
-    gun.traverse(o => { if (o.isMesh) { o.material = mat(o.material.color.getHex()); o.castShadow = o.receiveShadow = false; } });
+    // GLB modell: saját anyagai maradnak (köd nélkül); a régi dobozos modell a közös anyagokat kapja
+    const glb = !!gun.userData.glb;
+    gun.traverse(o => { if (o.isMesh) { o.material = glb ? Object.assign(o.material.clone(), { fog: false }) : mat(o.material.color.getHex()); o.castShadow = o.receiveShadow = false; } });
     gunPivot.scale.setScalar(cfg.scale); gunPivot.add(gun);
     lHandG.visible = lArm.visible = !!cfg.left;
-    mag.visible = !!cfg.mag;
+    mag.visible = !!cfg.mag && !glb;   // a GLB fegyvereknek saját tára van
     if (cfg.mag) { mag.scale.set(...cfg.mag.size); mag.material = mat(cfg.mag.color); }
     if (cfg.mag?.hide) for (const c of gun.children) if (Math.abs(c.position.x - cfg.mag.hide[0]) < .01 && Math.abs(c.position.y - cfg.mag.hide[1]) < .01) c.visible = false;
     flash.position.set(...(cfg.muzzle || [0, 0, -.4]));
+    if (glb && gun.userData.muzzleX) flash.position.z = -gun.userData.muzzleX * cfg.scale;
     // a csavarkulcs nyelét fogjuk, nem a közepét
     gun.position.x = id === 'wrench' ? -.1 : 0;
   }

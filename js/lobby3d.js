@@ -21,17 +21,31 @@ import { W, BUILDINGS, LAMPS, KIOSK, BOARD, SPAWN, VT, initialVehicles, clamp, l
 import { S, TAU, GRAV, WEAPONS, WI, BARREL_SPOTS, PICKUP_SPOTS, SPAWNS, COVER, GFX_PRESETS, loadSettings, saveSettings, HATS, BOT_LINES, VM_SND, CHEATS } from './l3/config.js';
 import { lam, box, clearMaterialCache } from './l3/gfx.js';
 import { rayBox, rayCyl, WALLS, WORLD_BOXES, createCollider } from './l3/collision.js';
-import { gunModel, buildPerson, setGun, buildVehicle, buildRobot, buildPigeon, buildBarrel, buildRocket, buildPickup } from './l3/models.js';
+import { gunModel, buildPerson, setGun, animatePerson, buildVehicle, buildRobot, buildPigeon, buildBarrel, buildRocket, buildPickup } from './l3/models.js';
 import { buildWorld } from './l3/world.js';
 import { createEffects } from './l3/effects.js';
 import { createAudio } from './l3/audio.js';
 import { hudMarkup } from './l3/hud.js';
+import { createPipeline } from './l3/render.js';
+import { createPhysics } from './l3/physics.js';
+import { loadAssets, assetsReady } from './l3/assets.js';
 
 // ---------------------------------------------------------------- JÁTÉK
-let G = null;
+let G = null, loadingUI = null;
 
-export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
-  if (G) return;
+export function openLobby3D(opts) {
+  if (G || loadingUI) return;
+  // első megnyitáskor a GLB modellek betöltése (betöltő képernyővel); utána azonnal indul
+  if (!assetsReady()) {
+    loadingUI = document.createElement('div'); loadingUI.className = 'l3-load';
+    loadingUI.innerHTML = '<div class="l3-load-box"><b>APEX <span>UDVAR</span> 3D</b><small>Modellek betöltése…</small><i><em></em></i></div>';
+    document.body.appendChild(loadingUI);
+    const bar = loadingUI.querySelector('em');
+    loadAssets(p => { bar.style.width = Math.round(p * 100) + '%'; })
+      .then(() => { loadingUI.remove(); loadingUI = null; openLobby3D(opts); });
+    return;
+  }
+  const { api, me, toast, unlock, chime, onSwitch } = opts;
   const isTouch = 'ontouchstart' in window && matchMedia('(pointer: coarse)').matches;
   const root = document.createElement('div');
   root.className = 'lob l3' + (isTouch ? ' touch' : '');
@@ -48,12 +62,13 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
   let GFX = GFX_PRESETS[SET.q] || GFX_PRESETS.medium;
   const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: GFX.aa, powerPreference: 'high-performance' });
   renderer.setPixelRatio(1); renderer.info.autoReset = false;
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = GFX.shadow === 2 ? THREE.PCFShadowMap : THREE.BasicShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = GFX.shadow === 2 ? THREE.PCFSoftShadowMap : THREE.BasicShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(62, 1, .1, 1800);
+  const pipe = createPipeline({ renderer, scene, camera });   // környezeti fény + utófeldolgozás (l3/render.js)
   const fog = new THREE.Fog(0x9fd3e6, 90, 330); scene.fog = fog;
-  const hemi = new THREE.HemisphereLight(0xdff3ff, 0x4a7436, 1.5); scene.add(hemi);
+  const hemi = new THREE.HemisphereLight(0xdff3ff, 0x4a7436, 1.0); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xfff1d6, 2.5);
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -55, right: 55, top: 55, bottom: -55, near: 1, far: 220 });
@@ -63,8 +78,9 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
   let dynScale = 1, cw = 0, ch = 0, renderScale = 1;
   function resize() {
     cw = innerWidth; ch = innerHeight;
-    renderScale = SET.retro ? 1 / 3 : GFX.scale * dynScale;
-    renderer.setSize(Math.max(160, Math.ceil(cw * renderScale)), Math.max(120, Math.ceil(ch * renderScale)), false);
+    renderScale = SET.retro ? 1 / 3 : GFX.scale * dynScale * (GFX.dpr ? Math.min(devicePixelRatio || 1, GFX.dpr) : 1);
+    const rw = Math.max(160, Math.ceil(cw * renderScale)), rh = Math.max(120, Math.ceil(ch * renderScale));
+    renderer.setSize(rw, rh, false); pipe.setSize(rw, rh);
     cv.classList.toggle('retro', !!SET.retro);
     camera.aspect = cw / ch; camera.updateProjectionMatrix();
     vm?.resize(cw / ch);
@@ -83,9 +99,10 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
   // ---------- részecskék, nyomjelzők, fények, gumicsíkok (l3/effects.js) ----------
   const fx = createEffects(scene, { getGfx: () => GFX, isFps: () => fpsOn });
   const { spawn, tracer, sparks, muzzle, addSkid, boomLight } = fx;
+  const phys = createPhysics(scene);   // hüvelyek és törmelék valódi fizikával (Rapier, csak látvány)
 
   // füst a kéményekből
-  const smoke = Array.from({ length: 36 }, (_, i) => { const m = new THREE.Mesh(fx.pGeo, new THREE.MeshLambertMaterial({ color: 0xd8dde0, transparent: true, opacity: .7 })); m.userData.t = i / 36 * 4; m.userData.c = i % Math.max(1, chimneys.length); scene.add(m); return m; });
+  const smoke = Array.from({ length: 36 }, (_, i) => { const m = new THREE.Mesh(fx.pGeo, new THREE.MeshStandardMaterial({ color: 0xd8dde0, transparent: true, opacity: .7 })); m.userData.t = i / 36 * 4; m.userData.c = i % Math.max(1, chimneys.length); scene.add(m); return m; });
 
   // galambok
   const pigeons = Array.from({ length: 12 }, () => {
@@ -162,6 +179,7 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
   P.mesh = buildPerson(P.color, P.hat); scene.add(P.mesh);
   // belső nézetes fegyver; a hangeseményeit itt szólaltatjuk meg (halkan, változatosan)
   vm = createViewmodel({ gunModel, armColor: P.color, sound: ev => { const a = VM_SND[ev]; if (a && fpsOn) puff(a[0] * (.92 + Math.random() * .16), a[1], a[2]); } });
+  pipe.setViewmodel(vm);
   vm.setWeapon(WEAPONS[P.w].id, true); vm.resize(cw / ch);
   const remotes = new Map(), keys = new Set();
   let night = isNight(), muted = false, raf, last = performance.now(), sendT = 0, lastSent = '', touchVec = null;
@@ -591,6 +609,8 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
     const mz = muzzlePos(); P.recoil = 1;
     const mzVis = fpsOn ? vm.muzzleWorld(camera, new THREE.Vector3()) : mz; muzzle(mzVis); vm.fire(1); camKick += w.kick * (aiming ? 6 : 10);
     if (!w.rocket) { const rx = -Math.sin(P.a), rz = Math.cos(P.a); for (let i = 0; i < (w.pellets ? 1 : 1); i++) spawn({ x: mz.x - Math.cos(P.a) * .6, y: mz.y, z: mz.z - Math.sin(P.a) * .6, vx: rx * 3 + (Math.random() - .5), vy: 3 + Math.random() * 2, vz: rz * 3 + (Math.random() - .5), grav: 22, drag: .3, life: 1.1, size: .09, color: w.pellets ? 0xc0392b : 0xd9a63a }); }
+    // valódi fizikás hüvely (l3/physics.js): kirepül jobbra, pattog a földön és a falakon
+    if (!w.rocket && phys.ready) phys.casing((fpsOn ? mzVis.clone().lerp(camera.position, .45) : mz.clone()), new THREE.Vector3(-Math.sin(P.a), 0, Math.cos(P.a)), new THREE.Vector3(0, 1, 0));
     shake = Math.max(shake, w.kick * 8); pitch = clamp(pitch + w.kick * (aiming ? .5 : 1), -1.1, .9);
     puff(w.snd, w.rocket ? .3 : .12, .03);
     const base = aimHit.point.clone().sub(mz).normalize();
@@ -633,6 +653,7 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
     puff(WEAPONS[WI[sh.w]]?.snd || 1200, .1, vol);
   }
   function explode(p, radius, dmg, mine, w = 'rocket') {
+    phys.burst(p, 12);   // fizikás törmelék
     boomLight.position.set(p.x, p.y + 1.5, p.z); boomLight.intensity = 120;
     for (let i = 0; i < 22; i++) spawn({ x: p.x, y: p.y + .5, z: p.z, vx: (Math.random() - .5) * 18, vy: Math.random() * 10, vz: (Math.random() - .5) * 18, grav: 8, drag: 3, life: .45 + Math.random() * .3, size: .6 + Math.random() * .6, grow: -.6, color: [0xffd27a, 0xff8a30, 0xff5a20][i % 3] });
     for (let i = 0; i < 12; i++) spawn({ x: p.x + (Math.random() - .5) * 2, y: p.y + .5, z: p.z + (Math.random() - .5) * 2, vx: (Math.random() - .5) * 4, vy: 3 + Math.random() * 4, vz: (Math.random() - .5) * 4, life: 1.4 + Math.random(), size: 1, grow: 2.2, color: 0x555555, op: .7, drag: 1 });
@@ -988,7 +1009,7 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
       if (b.fly) { b.x += Math.cos(b.a) * 260 * dt; b.y += Math.sin(b.a) * 260 * dt; b.fly += dt; if (b.fly > 3.5) { b.fly = 0; b.x = 820 + Math.random() * 260; b.y = 520 + Math.random() * 120; } }
       else { b.t -= dt; if (b.t < 0) { b.t = 1 + Math.random() * 3; b.a = Math.random() * TAU; } if (b.t > 2) { b.x += Math.cos(b.a) * 12 * dt; b.y += Math.sin(b.a) * 12 * dt; } }
     }
-    fx.step(dt);
+    fx.step(dt); phys.step(dt);
     shake = Math.max(0, shake - dt * 3); vig = Math.max(0, vig - dt * .8); hitFlash = Math.max(0, hitFlash - dt);
     sendState(false);
   }
@@ -1001,6 +1022,11 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
     u.mvLean = lerp(u.mvLean || 0, o.mv === 1 ? .95 : 0, .25);
     u.mvRoll = lerp(u.mvRoll || 0, o.mv === 3 ? .38 : o.mv === 2 ? -.38 : 0, .2);
     u.mvLow = lerp(u.mvLow || 0, o.mv === 4 ? 1 : 0, .25);
+    if (u.anim) {   // csontvázas GLB szereplő: a testtartást az animáció adja (l3/models.js)
+      m.rotation.set(u.mvRoll * .6, -a, u.mvLean * .35);
+      setGun(m, o.w >= 0 ? WEAPONS[o.w]?.id : '');
+      animatePerson(m, t, o); m.visible = true; return;
+    }
     m.rotation.set(u.mvRoll, -a, u.mvLean);
     m.scale.y = 1 - u.mvLow * .28;
     if (o.dead) {
@@ -1089,7 +1115,7 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
   function applyTime() {
     if (night) paintSky(0x050a1f, 0x13234a, 0x0b1430); else paintSky(0x4f9fe0, 0xbfe6f5, 0x9fd3e6);
     fog.color.set(night ? 0x0f1b3a : 0xb4def0);
-    hemi.intensity = night ? .35 : 1.5; hemi.color.set(night ? 0x6a7fb5 : 0xdff3ff);
+    hemi.intensity = night ? .3 : 1.0; pipe.setNight(night); hemi.color.set(night ? 0x6a7fb5 : 0xdff3ff);
     sun.intensity = night ? .35 : 2.5; sun.color.set(night ? 0x8fa6ff : 0xfff1d6);
     lampMat.emissiveIntensity = night ? 1.2 : 0;
     for (const m of windowMats) m.emissiveIntensity = night ? 1 : 0;
@@ -1110,7 +1136,7 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
   function applyGfx(first) {
     GFX = GFX_PRESETS[SET.q] || GFX_PRESETS.medium;
     dynScale = 1;
-    const wantShadow = GFX.shadow > 0, type = GFX.shadow === 2 ? THREE.PCFShadowMap : THREE.BasicShadowMap;
+    const wantShadow = GFX.shadow > 0, type = GFX.shadow === 2 ? THREE.PCFSoftShadowMap : THREE.BasicShadowMap;
     const changed = sun.castShadow !== wantShadow || renderer.shadowMap.type !== type || sun.shadow.mapSize.x !== GFX.shadowMap;
     sun.castShadow = wantShadow; renderer.shadowMap.type = type;
     if (sun.shadow.mapSize.x !== GFX.shadowMap) { sun.shadow.mapSize.set(GFX.shadowMap, GFX.shadowMap); sun.shadow.map?.dispose(); sun.shadow.map = null; }
@@ -1120,10 +1146,13 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
     const skyK = Math.min(1, camera.far * .9 / 800); sky.scale.setScalar(skyK); stars.scale.setScalar(skyK); skyFar = 650 * skyK;
     snowGeo.setDrawRange(0, GFX.snow);
     windOn.value = GFX.wind ? 1 : 0; dust.visible = GFX.dust && !night;
+    pipe.setQuality(GFX); pipe.setNight(night);
     resize();
   }
   let skyFar = 650;
   applyGfx(true);
+  // az árnyalók előfordítása a háttérben (kevesebb akadás az első lövésnél / fegyvercserénél)
+  renderer.compileAsync?.(scene, camera).catch(() => { });
   const lampSorted = LAMPS.map(l => ({ x: l.x, y: l.y, d: 0 }));
   let lampT = 0, slotTick = -1;
   function sync(now, dt) {
@@ -1333,7 +1362,7 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
   }
   renderList(); renderSlots();
   // csak demó módban: tesztelési kapaszkodó
-  if (api.mode === 'demo') window.__apex3d = { get vm() { return vm; }, P, CH, toggleCheat, robots, startOvertime, get ot() { return ot; }, remotes, vehicles, setFiring: v => { firing = v; }, look: (y, p) => { yaw = y; pitch = p; }, get yaw() { return yaw; } };
+  if (api.mode === 'demo') window.__apex3d = { pipe, phys, scene, renderer, camera, get vm() { return vm; }, P, CH, toggleCheat, robots, startOvertime, get ot() { return ot; }, remotes, vehicles, setFiring: v => { firing = v; }, look: (y, p) => { yaw = y; pitch = p; }, get yaw() { return yaw; } };
   camPos.set(P.x * S - 6, 3, P.y * S);
   if (isTouch) $('#l3Lock').hidden = true;
 
@@ -1353,8 +1382,7 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
     }
     lookDX = lookDY = 0;
     renderer.info.reset();
-    renderer.render(scene, camera);
-    if (fpsOn) vm.render(renderer);
+    pipe.render(fpsOn);
     perfTick(now, performance.now() - t0);
     raf = requestAnimationFrame(frame);
   }
@@ -1394,7 +1422,7 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
     root.classList.add('out'); document.body.classList.remove('lob-open');
     setTimeout(() => {
       scene.traverse(o => { o.geometry?.dispose(); const m = o.material; (Array.isArray(m) ? m : m ? [m] : []).forEach(x => { x.map?.dispose(); x.emissiveMap?.dispose(); x.dispose(); }); });
-      clearMaterialCache(); renderer.dispose(); root.remove();
+      clearMaterialCache(); phys.dispose(); pipe.dispose(); renderer.dispose(); root.remove();
     }, 400);
     G = null; if (window.__apex3d) delete window.__apex3d;
   }

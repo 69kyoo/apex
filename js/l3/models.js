@@ -10,6 +10,7 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 import { VT, rng } from '../lobby.js';
 import { S, HEIGHT, PALETTE } from './config.js';
+import { cloneAsset, assetClips, fitAsset } from './assets.js';
 import { lam, box, nearest, mergeChildren, mergeGeometries } from './gfx.js';
 
 // ---------------------------------------------------------------- ÉPÜLETEK
@@ -58,8 +59,8 @@ export function labelTex(text, w, h, color) {
 export function buildBuilding(b, i, windowMats) {
   const w = b.w * S, d = b.h * S, h = HEIGHT[b.kind], grp = new THREE.Group();
   const [fT, fE] = facade(w, h, b.kind, i * 7 + 1, true), [bT, bE] = facade(w, h, b.kind, i * 7 + 2, false), [sT, sE] = facade(d, h, b.kind, i * 7 + 3, false);
-  const mk = (map, emissiveMap) => { const m = new THREE.MeshLambertMaterial({ map, emissiveMap, emissive: 0xffffff, emissiveIntensity: 0 }); windowMats.push(m); return m; };
-  const roof = new THREE.MeshLambertMaterial({ color: b.roof });
+  const mk = (map, emissiveMap) => { const m = new THREE.MeshStandardMaterial({ map, emissiveMap, emissive: 0xffffff, emissiveIntensity: 0 }); windowMats.push(m); return m; };
+  const roof = new THREE.MeshStandardMaterial({ color: b.roof });
   const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), [mk(sT, sE), mk(sT, sE), roof, roof, mk(fT, fE), mk(bT, bE)]);
   body.position.y = h / 2; body.castShadow = body.receiveShadow = true; grp.add(body);
   const rim = box(w + .4, .5, d + .4, new THREE.Color(b.roof).multiplyScalar(.7).getHex()); rim.position.y = h + .25; grp.add(rim);
@@ -78,11 +79,11 @@ export function buildBuilding(b, i, windowMats) {
     const ac = box(4, 1.6, 3, 0x9aa3a8); ac.position.set(w / 2 - 4, h + 1.2, d / 2 - 4); grp.add(ac);
     const fan = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, .2, 6), lam(0x444b50)); fan.position.set(w / 2 - 4, h + 2.1, d / 2 - 4); grp.add(fan); grp.userData.fan = fan;
     const ant = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, 6, 4), lam(0x666666)); ant.position.set(-w / 2 + 3, h + 3.4, -d / 2 + 3); grp.add(ant);
-    const tip = new THREE.Mesh(new THREE.BoxGeometry(.4, .4, .4), new THREE.MeshLambertMaterial({ color: 0xff3030, emissive: 0xff2020, emissiveIntensity: 1 })); tip.position.set(-w / 2 + 3, h + 6.5, -d / 2 + 3); grp.add(tip); grp.userData.blink = tip;
+    const tip = new THREE.Mesh(new THREE.BoxGeometry(.4, .4, .4), new THREE.MeshStandardMaterial({ color: 0xff3030, emissive: 0xff2020, emissiveIntensity: 1 })); tip.position.set(-w / 2 + 3, h + 6.5, -d / 2 + 3); grp.add(tip); grp.userData.blink = tip;
   } else if (b.kind === 'kiosk') {
     const c = document.createElement('canvas'); c.width = 64; c.height = 8; const g = c.getContext('2d');
     for (let x = 0; x < 64; x += 8) { g.fillStyle = x / 8 % 2 ? '#ffffff' : '#c0392b'; g.fillRect(x, 0, 8, 8); }
-    const aw = new THREE.Mesh(new THREE.BoxGeometry(w + 1.6, .2, 2.2), new THREE.MeshLambertMaterial({ map: nearest(new THREE.CanvasTexture(c)) }));
+    const aw = new THREE.Mesh(new THREE.BoxGeometry(w + 1.6, .2, 2.2), new THREE.MeshStandardMaterial({ map: nearest(new THREE.CanvasTexture(c)) }));
     aw.position.set(0, h - .4, d / 2 + .9); aw.rotation.x = .35; aw.castShadow = true; grp.add(aw);
     const cup = new THREE.Mesh(new THREE.CylinderGeometry(.9, .6, 1.4, 8), lam(0xffffff)); cup.position.set(0, h + 1.2, 0); grp.add(cup);
     const cof = new THREE.Mesh(new THREE.CylinderGeometry(.75, .75, .1, 8), lam(0x5a3420)); cof.position.set(0, h + 1.9, 0); grp.add(cof);
@@ -98,6 +99,7 @@ export function buildBuilding(b, i, windowMats) {
 // ---------------------------------------------------------------- FEGYVEREK
 // fegyvermodell (harmadik személyű kézben, felvehető tárgyként és a belső nézetben is)
 export function gunModel(id) {
+  const glb = cloneAsset(id); if (glb) return glb;   // valódi GLB fegyver, ha betöltődött
   const g = new THREE.Group();
   const add = (w, h, d, c, x, y, z, rz = 0) => { const m = box(w, h, d, c); m.position.set(x, y, z); m.rotation.z = rz; m.castShadow = false; g.add(m); return m; };
   if (id === 'wrench') { add(.75, .1, .1, 0x9aa0a6, .3, 0, 0); add(.14, .34, .12, 0x9aa0a6, .7, .06, 0); add(.14, .1, .12, 0x9aa0a6, .62, .2, 0); add(.3, .14, .14, 0xc0392b, 0, 0, 0); }
@@ -115,6 +117,7 @@ export function gunModel(id) {
 // ---------------------------------------------------------------- SZEREPLŐK
 // dolgozó (saját és távoli játékos). userData: legs, arms, holder (fegyver helye), head, body3
 export function buildPerson(color, hat) {
+  const ap = animatedPerson(color, hat); if (ap) return ap;   // valódi, csontvázas GLB szereplő
   const g = new THREE.Group(), legs = [], arms = [];
   const body3 = new THREE.Group(); g.add(body3);
   for (const z of [-.24, .24]) { const l = box(.34, .9, .32, PALETTE.pants); l.geometry.translate(0, -.45, 0); l.position.set(0, .9, z); g.add(l); legs.push(l); }
@@ -135,6 +138,11 @@ export function buildPerson(color, hat) {
 export function setGun(person, id) {
   const u = person.userData; id = id || '';
   if (u.gunId === id) return;
+  if (u.anim) {   // animált szereplő: a kezében lévő GLB fegyverek közül a megfelelő látszik
+    for (const k in u.weapons) u.weapons[k].visible = false;
+    const w = u.weapons[CHAR_GUN[id]]; if (w) w.visible = true;
+    u.gunId = id; return;
+  }
   if (u.gun) u.holder.remove(u.gun);
   u.gun = id ? gunModel(id) : null; u.gunId = id; if (u.gun) u.holder.add(u.gun);
 }
@@ -152,6 +160,8 @@ export function buildRobot(kind) {
   const visor = new THREE.Mesh(new THREE.BoxGeometry(.06, .12, .46), eyeMat); visor.position.set(.31, 2.18, 0); g.add(visor);
   const ant = box(.05, .45, .05, dark); ant.position.set(0, 2.6, 0); g.add(ant);
   const tip = new THREE.Mesh(new THREE.BoxGeometry(.14, .14, .14), eyeMat); tip.position.set(0, 2.85, 0); g.add(tip);
+  // fémes felület: a környezeti fény tükröződik rajta
+  g.traverse(o => { if (o.isMesh && o.material !== eyeMat) o.material = lam(o.material.color.getHex(), { metalness: .65, roughness: .38 }); });
   g.userData = { legs, arms, eyeMat, sc: kind === 'big' ? 1.5 : 1 };
   return g;
 }
@@ -165,6 +175,7 @@ export function buildPigeon() {
 
 // ---------------------------------------------------------------- TÁRGYAK
 export function buildBarrel() {
+  const bg = cloneAsset('barrel'); if (bg) { const m = new THREE.Group(); m.add(fitAsset(bg, 1.5)); return m; }   // GLB robbanó hordó
   const m = new THREE.Group();
   const c = new THREE.Mesh(new THREE.CylinderGeometry(.55, .55, 1.5, 10), lam(0xc0392b)); c.position.y = .75; c.castShadow = true; m.add(c);
   for (const yy of [.35, 1.15]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(.58, .58, .1, 10), lam(0x8a2a20)); r.position.y = yy; m.add(r); }
@@ -180,7 +191,9 @@ export function buildRocket() {
 // felvehető tárgy (elsősegély-láda vagy fegyver) a forgó gyűrűvel; a gyűrű a userData.ring
 export function buildPickup(kind) {
   const g = new THREE.Group();
-  if (kind === 'health') {
+  const hk = kind === 'health' && cloneAsset('health');
+  if (hk) { const h = fitAsset(hk, .95, 'x', false); h.position.y = -.35; g.add(h); }
+  else if (kind === 'health') {
     g.add(box(.9, .6, .7, 0xffffff));
     const c1 = box(.92, .16, .4, 0xe74c3c), c2 = box(.92, .4, .16, 0xe74c3c); c1.castShadow = c2.castShadow = false; g.add(c1, c2);
   } else { const gm = gunModel(kind); gm.scale.setScalar(1.6); gm.position.x = -.6; g.add(gm); }
@@ -203,10 +216,10 @@ function wheelGeo(r) {
 // targonca / golfkocsi / furgon / autó. userData: wheels (piv, m, front, r), tailMat, spin
 export function buildVehicle(type, color, wreck) {
   const T = VT[type], L = T.L * S, Wd = T.Wd * S, g = new THREE.Group(), col = new THREE.Color(wreck ? '#2a2623' : color || '#888').getHex(), wheels = [];
-  const tailMat = new THREE.MeshLambertMaterial({ color: 0x8b1a1a, emissive: 0xff2020, emissiveIntensity: wreck ? 0 : .3 });
+  const tailMat = new THREE.MeshStandardMaterial({ color: 0x8b1a1a, emissive: 0xff2020, emissiveIntensity: wreck ? 0 : .3 });
   const wheel = (x, z, r = .38, front = false) => {
     const piv = new THREE.Group(); piv.position.set(x, r, z);
-    wheelMat ||= new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    wheelMat ||= new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true });
     const m = new THREE.Mesh(wheelGeo(r), wheelMat); m.rotation.x = Math.PI / 2; m.castShadow = true;
     piv.add(m); g.add(piv); wheels.push({ piv, m, front, r });
   };
@@ -248,4 +261,76 @@ export function buildVehicle(type, color, wreck) {
   mergeChildren(g);
   g.userData = { wheels, tailMat, spin: 0 };
   return g;
+}
+
+// ---------------------------------------------------------------- ANIMÁLT SZEREPLŐ (GLB)
+// Quaternius „Hazmat” munkás 17 mozdulattal (áll, sétál, fut, lő, ugrik, guggol, meghal…).
+// A ruha a játékos színét kapja, a fejére a rangja szerinti színű védősisak kerül.
+// A játék ugyanúgy hívja (buildPerson / setGun / placePerson), csak a mozgatást az
+// animatePerson végzi, a játékmenet (találat, ütközés) nem a modellen múlik.
+const CHAR_GUN = { pistol: 'Pistol', smg: 'SMG', shotgun: 'Shotgun', rocket: 'RocketLauncher', wrench: 'Shovel' };
+const CHAR_EXTRA = ['Revolver', 'Sniper', 'Revolver_Small', 'GrenadeLauncher', 'ShortCannon', 'Sniper_2', 'AK', 'Knife_1', 'Knife_2'];
+const CHAR_H = 2.3;   // a régi dobozos dolgozó magassága (sisak nélkül), méterben
+
+function animatedPerson(color, hat) {
+  const src = cloneAsset('hazmat'); if (!src) return null;
+  const col = new THREE.Color(color);
+  src.traverse(o => {
+    if (!o.isMesh) return;
+    const tint = m => { if (m.name !== 'Hazmat_Main') return m; const c = m.clone(); c.color.copy(col); return c; };
+    o.material = Array.isArray(o.material) ? o.material.map(tint) : tint(o.material);
+  });
+  const weapons = {};
+  for (const n of Object.values(CHAR_GUN)) { const o = src.getObjectByName(n); if (o) { o.visible = false; weapons[n] = o; } }
+  for (const n of CHAR_EXTRA) { const o = src.getObjectByName(n); if (o) o.visible = false; }
+  const inner = fitAsset(src, CHAR_H); inner.rotation.y = Math.PI / 2;   // a modell +Z felé néz, a játék +X felé
+  const g = new THREE.Group(); g.add(inner);
+  // védősisak a fej csontjára
+  const headBone = src.getObjectByName('Head');
+  if (headBone && hat) {
+    g.updateMatrixWorld(true);
+    const ws = headBone.getWorldScale(new THREE.Vector3()).x || 1;
+    const hm = lam(new THREE.Color(hat).getHex(), { roughness: .45, flatShading: false });
+    const helm = new THREE.Mesh(new THREE.SphereGeometry(.34, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), hm);
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(.42, .42, .04, 14), hm); brim.position.set(0, .01, .06);
+    helm.add(brim); helm.castShadow = brim.castShadow = true;
+    helm.scale.setScalar(1 / ws); helm.position.set(0, .42 / ws, .02 / ws);
+    headBone.add(helm);
+  }
+  const mixer = new THREE.AnimationMixer(src), actions = {};
+  for (const c of assetClips('hazmat')) actions[c.name.replace(/^.*\|/, '')] = mixer.clipAction(c);
+  if (actions.Death) { actions.Death.setLoop(THREE.LoopOnce, 1); actions.Death.clampWhenFinished = true; }
+  if (actions.Jump_Land) { actions.Jump_Land.setLoop(THREE.LoopOnce, 1); actions.Jump_Land.clampWhenFinished = true; }
+  g.userData = { anim: true, mixer, actions, cur: null, curName: '', weapons, gunId: '', inner };
+  playAnim(g.userData, 'Idle');
+  return g;
+}
+
+function playAnim(u, name, fade = .2) {
+  if (u.curName === name) return;
+  const next = u.actions[name] || u.actions.Idle; if (!next) return;
+  next.reset().setEffectiveWeight(1).fadeIn(fade).play();
+  if (u.cur && u.cur !== next) u.cur.fadeOut(fade);
+  u.cur = next; u.curName = name;
+}
+
+// állapotgép a játék által ismert adatokból: halott, levegőben, csúszik/guggol, fut, sétál, áll, céloz, üt
+export function animatePerson(m, t, o) {
+  const u = m.userData;
+  const dt = Math.min(.1, Math.max(0, t - (u.lt ?? t))); u.lt = t;
+  const p = m.position, lp = u.lp || (u.lp = p.clone());
+  const sp = dt > 0 ? Math.hypot(p.x - lp.x, p.z - lp.z) / dt : 0; lp.copy(p);
+  u.sp = (u.sp ?? 0) + (Math.min(sp, 40) - (u.sp ?? 0)) * Math.min(1, dt * 7);
+  const gun = !!u.gunId && u.gunId !== 'wrench';
+  let name = 'Idle', ts = 1;
+  if (o.dead) name = 'Death';
+  else if (o.swing > 0) { name = 'Punch'; ts = 1.8; }
+  else if (o.air) name = 'Jump_Idle';
+  else if (o.mv === 1 || o.mv === 4) name = 'Duck';
+  else if (u.sp > 12.5 || o.mv === 2 || o.mv === 3) { name = gun ? (o.aim ? 'Run_Shoot' : 'Run_Gun') : 'Run'; ts = u.sp / 15; }
+  else if (u.sp > 1.2) { name = gun && o.aim ? 'Walk_Shoot' : 'Walk'; ts = u.sp / 6; }
+  else if (gun && (o.aim || o.recoil > 0)) name = 'Idle_Shoot';
+  playAnim(u, name, name === 'Death' ? .1 : .2);
+  if (u.cur) u.cur.timeScale = Math.min(1.7, Math.max(.6, ts));
+  u.mixer.update(dt);
 }

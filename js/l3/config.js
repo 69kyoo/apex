@@ -42,9 +42,9 @@ export const SPAWNS = [[1230, 980], [600, 830], [1900, 830], [1230, 300], [1230,
 
 // ---------------------------------------------------------------- GRAFIKA
 export const GFX_PRESETS = {
-  low:    { name: 'Alacsony', scale: .6,  shadow: 0, shadowMap: 1024, particles: .45, view: 230, snow: 450,  wind: false, dust: false, aa: false },
-  medium: { name: 'Közepes',  scale: .8,  shadow: 1, shadowMap: 1024, particles: .8,  view: 330, snow: 1000, wind: true,  dust: true,  aa: true },
-  high:   { name: 'Magas',    scale: 1,   shadow: 2, shadowMap: 2048, particles: 1,   view: 460, snow: 1600, wind: true,  dust: true,  aa: true },
+  low:    { name: 'Alacsony', scale: .75, shadow: 0, shadowMap: 1024, particles: .45, view: 230, snow: 450,  wind: false, dust: false, aa: false, post: false, bloom: false, ao: false },
+  medium: { name: 'Közepes',  scale: 1,   shadow: 1, shadowMap: 2048, particles: .8,  view: 330, snow: 1000, wind: true,  dust: true,  aa: true,  post: true,  bloom: true,  ao: false },
+  high:   { name: 'Magas',    scale: 1,   shadow: 2, shadowMap: 2048, particles: 1,   view: 460, snow: 1600, wind: true,  dust: true,  aa: true,  post: true,  bloom: true,  ao: true, dpr: 1.5 },
 };
 
 // a játékos beállításai a böngészőben (minőség, nézet, látószög…)

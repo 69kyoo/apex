@@ -8,6 +8,7 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 import { W, H, BUILDINGS, TREES, LAMPS, BOARD, buildGround, rng } from '../lobby.js';
 import { S, TAU, HEIGHT, COVER } from './config.js';
+import { cloneAsset, fitAsset, fitToBox, instancedFromAsset } from './assets.js';
 import { lam, box, mergeChildren, mergeGeometries } from './gfx.js';
 import { buildBuilding, labelTex } from './models.js';
 
@@ -22,7 +23,7 @@ export function buildWorld(scene) {
     for (let i = 0; i < pos.count; i++) { const y = pos.getY(i) / 800; if (y > 0) t.copy(b).lerp(a, Math.pow(y, .6)); else t.copy(b).lerp(c, Math.min(1, -y * 4)); colA.setXYZ(i, t.r, t.g, t.b); }
     colA.needsUpdate = true;
   }
-  const cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true, fog: false });
+  const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, flatShading: true, fog: false });
   const clouds = [], cr = rng(5);
   for (let i = 0; i < 16; i++) {
     const g = new THREE.Group();
@@ -63,13 +64,13 @@ export function buildWorld(scene) {
   const groundCanvas = buildGround(true);
   const gctx = groundCanvas.getContext('2d');
   const gtex = new THREE.CanvasTexture(groundCanvas); gtex.colorSpace = THREE.SRGBColorSpace; gtex.anisotropy = 8;
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(W * S, H * S), new THREE.MeshLambertMaterial({ map: gtex }));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(W * S, H * S), new THREE.MeshStandardMaterial({ map: gtex }));
   ground.rotation.x = -Math.PI / 2; ground.position.set(W * S / 2, 0, H * S / 2); ground.receiveShadow = true; scene.add(ground);
   const outside = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), lam(0x3f6a2e)); outside.rotation.x = -Math.PI / 2; outside.position.set(W * S / 2, -.05, H * S / 2); outside.receiveShadow = true; scene.add(outside);
 
   // ---------- épületek ----------
   const windowMats = [], chimneys = [], fans = [], blinks = [];
-  const snowCapMat = new THREE.MeshLambertMaterial({ color: 0xf4f8ff });
+  const snowCapMat = new THREE.MeshStandardMaterial({ color: 0xf4f8ff });
   const snowCaps = BUILDINGS.map(b => { const m = new THREE.Mesh(new THREE.PlaneGeometry(b.w * S - .5, b.h * S - .5), snowCapMat); m.rotation.x = -Math.PI / 2; m.position.set((b.x + b.w / 2) * S, HEIGHT[b.kind] + .51, (b.y + b.h / 2) * S); m.receiveShadow = true; scene.add(m); return m; });
   BUILDINGS.forEach((b, i) => { const m = buildBuilding(b, i, windowMats); scene.add(m); if (m.userData.chimneys) chimneys.push(...m.userData.chimneys); if (m.userData.fan) fans.push(m.userData.fan); if (m.userData.blink) blinks.push(m.userData.blink); });
 
@@ -83,6 +84,9 @@ export function buildWorld(scene) {
       const roof = new THREE.Mesh(new THREE.ConeGeometry(5.4, 2.6, 10), lam(0x8a959c)); roof.position.set(x, 23.3, z); roof.castShadow = true; scene.add(roof);
       continue;
     }
+    // láda: valódi GLB modell pontosan az ütközési dobozba illesztve
+    const crateGlb = c.kind === 'crate' && cloneAsset('crate');
+    if (crateGlb) { const cm = fitToBox(crateGlb, w, c.h3, d); cm.position.set(x, 0, z); scene.add(cm); continue; }
     const m = box(w, c.h3, d, c.color); m.position.set(x, c.h3 / 2, z); scene.add(m);
     if (c.kind === 'container') {
       const ribs = Math.floor(Math.max(w, d) / 1.2), rc = new THREE.Color(c.color).multiplyScalar(.75).getHex();
@@ -100,7 +104,7 @@ export function buildWorld(scene) {
   // (csak a csúcsárnyalóban, CPU-költség nélkül)
   const windU = { value: 0 }, windOn = { value: 1 };
   function windMat(color, amp) {
-    const m = new THREE.MeshLambertMaterial({ color, flatShading: true });
+    const m = new THREE.MeshStandardMaterial({ color, flatShading: true });
     m.onBeforeCompile = sh => {
       sh.uniforms.uWindT = windU; sh.uniforms.uWindOn = windOn;
       sh.vertexShader = 'uniform float uWindT; uniform float uWindOn;' + String.fromCharCode(10) + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -118,6 +122,22 @@ export function buildWorld(scene) {
 
   // ---------- fák (példányosítva) ----------
   const dummy = new THREE.Object3D();
+  // valódi GLB fák (4 fajta), szélben ringó lombbal; ha nem töltődtek be, a régi fák jönnek
+  const glbTrees = ['tree1', 'tree2', 'tree3', 'tree4'].map((n, k) => instancedFromAsset(n, Math.ceil((TREES.length - k) / 4), om => {
+    if (!/green/i.test(om.name)) return om;
+    const wm = windMat(om.color.getHex(), .022); wm.flatShading = true; return wm;
+  }));
+  if (glbTrees.every(Boolean)) {
+    const tr = rng(11), used = [0, 0, 0, 0];
+    TREES.forEach((t, i) => {
+      const k = i % 4, j = used[k]++, r = t.r * S;
+      dummy.position.set(t.x * S, 0, t.y * S); dummy.rotation.set(0, tr() * TAU, 0);
+      dummy.scale.setScalar(5.2 + r * 1.6 + tr() * 1.2); dummy.updateMatrix();
+      const c = new THREE.Color().setHSL(.0, 0, .85 + tr() * .3);
+      for (const im of glbTrees[k]) { im.setMatrixAt(j, dummy.matrix); im.setColorAt(j, c); }
+    });
+    for (const list of glbTrees) for (const im of list) scene.add(im);
+  } else {
   const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(.35, .5, 2.6, 6), lam(0x6b4a2f), TREES.length);
   const leafMat = windMat(0xffffff, .07);
   const leaves1 = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), leafMat, TREES.length);
@@ -131,6 +151,22 @@ export function buildWorld(scene) {
     leaves1.setColorAt(i, new THREE.Color(greens[i % 4])); leaves2.setColorAt(i, new THREE.Color(greens[(i + 1) % 4]));
   });
   for (const m of [trunks, leaves1, leaves2]) { m.castShadow = true; m.receiveShadow = true; scene.add(m); }
+  }
+  // ---------- díszletek a fedezékek körül (nem akadályoznak: csak látvány) ----------
+  {
+    const dr = rng(5), kinds = [['tires', .9], ['cone', .9], ['boxes', .9], ['pallet', .25], ['tires', .9], ['cone', .9]];
+    for (const c of COVER) {
+      if (c.kind === 'tower') continue;
+      const cx = (c.x + c.w / 2) * S, cz = (c.y + c.h / 2) * S, hw = c.w * S / 2, hd = c.h * S / 2;
+      for (let n = 0; n < 2; n++) {
+        const [name, size] = kinds[Math.floor(dr() * kinds.length)], src = cloneAsset(name); if (!src) continue;
+        const o = fitAsset(src, size, name === 'pallet' ? 'y' : 'y');
+        const side = Math.floor(dr() * 4), t = dr() * 2 - 1;
+        const ox = side < 2 ? (side ? 1 : -1) * (hw + 1.1) : t * hw, oz = side < 2 ? t * hd : (side === 2 ? 1 : -1) * (hd + 1.1);
+        o.position.set(cx + ox, 0, cz + oz); o.rotation.y = dr() * TAU; scene.add(o);
+      }
+    }
+  }
   // fűcsomók csak a füvön
   const tufts = new THREE.InstancedMesh(new THREE.ConeGeometry(.25, .7, 4), windMat(0x5f9a45, .22), 600);
   {
@@ -145,7 +181,7 @@ export function buildWorld(scene) {
 
   // ---------- lámpák ----------
   const poles = new THREE.InstancedMesh(new THREE.CylinderGeometry(.12, .16, 6, 5), lam(0x2b2f33), LAMPS.length);
-  const lampMat = new THREE.MeshLambertMaterial({ color: 0xffe9a8, emissive: 0xffd27a, emissiveIntensity: 0 });
+  const lampMat = new THREE.MeshStandardMaterial({ color: 0xffe9a8, emissive: 0xffd27a, emissiveIntensity: 0 });
   const heads = new THREE.InstancedMesh(new THREE.BoxGeometry(.9, .25, .5), lampMat, LAMPS.length);
   LAMPS.forEach((l, i) => {
     dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1);
@@ -176,7 +212,7 @@ export function buildWorld(scene) {
   const bpost = box(.4, 1.4, .4, 0x333333); bpost.position.set(245.4, .7, 90.2); scene.add(bpost);
   const board = new THREE.Group();
   const bb = box(3, 2, .2, 0x5b3a1e); bb.position.y = 2; board.add(bb);
-  const paper = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.6), new THREE.MeshLambertMaterial({ map: labelTex('HÍREK', 260, 160, '#3a2a1e') })); paper.position.set(0, 2, .11); paper.material.color.set(0xf4ead2); board.add(paper);
+  const paper = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.6), new THREE.MeshStandardMaterial({ map: labelTex('HÍREK', 260, 160, '#3a2a1e') })); paper.position.set(0, 2, .11); paper.material.color.set(0xf4ead2); board.add(paper);
   for (const x of [-1.2, 1.2]) { const l = box(.15, 1.2, .15, 0x5b3a1e); l.position.set(x, .6, 0); board.add(l); }
   board.position.set(BOARD.x * S, 0, BOARD.y * S); scene.add(board);
 

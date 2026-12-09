@@ -497,3 +497,12 @@ body.lob-open{overflow:hidden}
 .l3.l3-paused .l3-lock{display:none}
 @media (max-width:900px){.l3-ammo{right:14px;bottom:180px}.l3-gear{right:250px}}
 .l3.fps .l3-ammo{right:14px;bottom:180px}
+
+/* Udvar 3D: modellbetöltő képernyő */
+.l3-load{position:fixed;inset:0;z-index:9000;display:grid;place-items:center;background:radial-gradient(ellipse at center,#1b2a3f 0%,#0a1019 75%);color:#e9f1fb;font-family:inherit}
+.l3-load-box{display:grid;gap:12px;justify-items:center;text-align:center}
+.l3-load-box b{font-size:30px;letter-spacing:.12em;font-weight:900}
+.l3-load-box b span{color:#ffd27a}
+.l3-load-box small{opacity:.75;font-size:14px}
+.l3-load-box i{display:block;width:260px;height:6px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}
+.l3-load-box em{display:block;height:100%;width:0;background:linear-gradient(90deg,#5be37d,#ffd27a);transition:width .2s}
