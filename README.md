@@ -12,7 +12,7 @@ Munkautasítás-nézet és csapatchat gyártósorra. Statikus weboldal (GitHub P
 | `app.html` | Munkautasítás-nézet (Cover, 100 FA, 91 SELECTIVE fülek), csapatchat a bal oldalon, MVR jegyzőkönyv. |
 
 **Funkciók**
-- Regisztráció névvel, felhasználónévvel, törzsszámmal, beosztással és e-maillel; belépés felhasználónévvel, törzsszámmal vagy e-maillel.
+- Regisztráció csak felhasználónévvel, beosztással és jelszóval; belépés felhasználónévvel. Nem kérünk és nem tárolunk teljes nevet, törzsszámot vagy e-mail-címet.
 - Beosztások: Operátor, Technikus, Minőségellenőr, Folyamatmérnök, Csoportvezető, Műszakvezető (+ Adminisztrátor, ezt csak az adatbázisban lehet kiosztani).
 - Valós idejű chat csatornákkal (#általános, #91-szelektív, #100-fa, #minőség, #műszakátadás, és egy csak vezetőknek látható #vezetői csatorna), reakciókkal, @említésekkel, „ír…” jelzéssel, online-listával.
 - Az üzenetekben az alkatrész-azonosítók (pl. `C951`, `U12`, `J2`) kattinthatók: a rajzon kiemelődnek. A munkaszámok (pl. `LF003638117`) betöltik a munkát.
@@ -38,13 +38,14 @@ js/game.js          rejtett játék
 js/eggs.js          titkok, értesítések, konfetti
 js/data.js          minta munkaszámok
 supabase/schema.sql adatbázis séma, jogosultságok, realtime
+supabase/migrations/ módosítások a már futó adatbázishoz
 ```
 
 ## Supabase beállítás (ha újra kellene)
 
 1. supabase.com → New project (ingyenes csomag).
-2. SQL Editor → New query → másold be a `supabase/schema.sql` tartalmát → **Run**.
-3. Authentication → Sign In / Providers → Email → **Confirm email** kikapcsolása (az ingyenes beépített levélküldő csak a projekt tagjainak küld levelet, így a megerősítő e-mail mások számára nem érkezne meg).
+2. SQL Editor → New query → másold be a `supabase/schema.sql` tartalmát → **Run**. (Egy régebbi, már futó adatbázist a `supabase/migrations/002_remove_personal_data.sql` hoz naprakész állapotba.)
+3. Authentication → Sign In / Providers → **Confirm email** kikapcsolása. Kötelező: az oldal nem kér e-mail-címet, a Supabase belépéshez a felhasználónévből képzett belső azonosítót használ (`felhasznalonev@apex.richardatkari.hu`), erre levél nem megy ki.
 4. Project Settings → API Keys: a **Project URL** és a **publishable** (vagy `anon`) kulcs kerüljön a `js/config.js` fájlba.
 5. Authentication → URL Configuration → Site URL: `https://apex.richardatkari.hu`
 

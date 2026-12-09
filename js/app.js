@@ -10,7 +10,7 @@ import { SECRETS, found, unlock, toast, chime, confetti, keyWatcher, consoleHell
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const initials = n => (n || '?').split(/\s+/).map(w => w[0]).slice(-2).join('').toUpperCase();
+const initials = n => (n || '?').split(/[\s._-]+/).filter(Boolean).map(w => w[0]).slice(0, 2).join('').toUpperCase();
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // ---------- belépés ellenőrzése ----------
@@ -38,8 +38,8 @@ function paintUser() {
   $('#role i').style.background = me.role_color;
   $('#role').title = `Beosztás: ${me.role_label}`;
   $('#uname').textContent = me.username;
-  $('#m-name').textContent = me.full_name;
-  $('#m-meta').textContent = `${me.role_label}${me.employee_id ? ' · ' + me.employee_id : ''}`;
+  $('#m-name').textContent = me.username;
+  $('#m-meta').textContent = me.role_label;
   $('#m-color').value = me.color || '#2f855a';
 }
 paintUser();
@@ -159,7 +159,7 @@ function renderPage() {
           <tr><td>Gyártósor</td><td>${j.line}</td></tr>
           <tr><td>Forraszkeret</td><td>${j.frame}</td></tr>
           <tr><td>Határidő</td><td>${j.due}</td></tr>
-          <tr><td>Megnyitotta</td><td>${esc(me.full_name)} (${esc(me.role_label)})</td></tr>
+          <tr><td>Megnyitotta</td><td>${esc(me.username)} (${esc(me.role_label)})</td></tr>
         </table>
         <div class="steps">
           <div class="step" data-open="sel"><b>91 Szelektív</b><span>Csatlakozók szelektív forrasztása, J2 vizuális ellenőrzése.</span></div>
@@ -417,7 +417,7 @@ const mentionsMe = t => new RegExp(`@${me.username.replace(/[.]/g, '\\.')}\\b`, 
 
 function msgHtml(m, prev) {
   const p = m.profile, sys = !m.user_id || m.local;
-  const name = sys ? 'Apex rendszer' : (p?.full_name || 'Törölt felhasználó');
+  const name = sys ? 'Apex rendszer' : (p?.username || 'Törölt felhasználó');
   const cont = prev && prev.user_id === m.user_id && !prev.local && !m.local && new Date(m.created_at) - new Date(prev.created_at) < 5 * 60e3 && fmtDay(prev.created_at) === fmtDay(m.created_at);
   const mine = m.user_id === me.id;
   let body;
@@ -594,7 +594,7 @@ function suggest() {
   if (at) {
     const users = [...new Map([...state.profiles.values(), ...state.online].filter(Boolean).map(p => [p.username, p])).values()];
     items = users.filter(u => u.username?.toLowerCase().startsWith(at[1].toLowerCase()) && u.username !== me.username && u.username.toLowerCase() !== at[1].toLowerCase()).slice(0, 6)
-      .map(u => ({ html: `<b>@${esc(u.username)}</b><span>${esc(u.full_name || '')}</span>`, val: v.slice(0, -at[0].length) + '@' + u.username + ' ' }));
+      .map(u => ({ html: `<b>@${esc(u.username)}</b><span>${esc(u.role_label || '')}</span>`, val: v.slice(0, -at[0].length) + '@' + u.username + ' ' }));
   }
   if (!items.length) return hideSuggest();
   box.innerHTML = items.map((it, i) => `<li class="${i ? '' : 'on'}" data-v="${esc(it.val)}">${it.html}</li>`).join('');
@@ -610,7 +610,7 @@ api.live({
     if (m.channel_id === state.channel) appendMsg(m);
     else if (state.channels.some(c => c.id === m.channel_id)) { state.unread[m.channel_id] = (state.unread[m.channel_id] || 0) + 1; renderChanList(); }
     if (m.user_id !== me.id) {
-      if (mentionsMe(m.content)) { chime([988, 1319]); toast(`💬 <b>${esc(m.profile?.full_name || 'Valaki')}</b> megemlített a #${esc(m.channel_id)} csatornán.`, 4500); }
+      if (mentionsMe(m.content)) { chime([988, 1319]); toast(`💬 <b>${esc(m.profile?.username || 'Valaki')}</b> megemlített a #${esc(m.channel_id)} csatornán.`, 4500); }
       else if (m.channel_id === state.channel && document.hidden) chime([660], .06);
       if (m.content.startsWith('🎉')) confetti(90);
       clearTyping(m.user_id);
@@ -637,8 +637,8 @@ const room = api.room(me, {
     state.online = list.filter(Boolean);
     const uniq = [...new Map(state.online.map(p => [p.id, p])).values()];
     $('#onlineTxt').textContent = `${uniq.length} online`;
-    $('#stack').innerHTML = uniq.slice(0, 4).map(p => `<i style="background:${p.color || '#888'}" title="${esc(p.full_name)}">${initials(p.full_name)}</i>`).join('');
-    $('#onlineList').innerHTML = uniq.map(p => `<li><i class="dot"></i>${esc(p.full_name)}${p.id === me.id ? ' (te)' : ''}<span>${esc(p.role_label || '')}</span></li>`).join('');
+    $('#stack').innerHTML = uniq.slice(0, 4).map(p => `<i style="background:${p.color || '#888'}" title="${esc(p.username)}">${initials(p.username)}</i>`).join('');
+    $('#onlineList').innerHTML = uniq.map(p => `<li><i class="dot"></i>${esc(p.username)}${p.id === me.id ? ' (te)' : ''}<span>${esc(p.role_label || '')}</span></li>`).join('');
   },
   onTyping(t) {
     if (t.id === me.id) return;
@@ -676,7 +676,7 @@ $('#mvrForm').addEventListener('submit', async e => {
 async function loadMvrLog() {
   try {
     const list = (await api.messages('muszakatadas', 100)).filter(m => m.content.startsWith('📋')).slice(-8).reverse();
-    $('#mvrLog').innerHTML = list.length ? list.map(m => `<li><small>${esc(m.profile?.full_name || '')} · ${new Date(m.created_at).toLocaleString('hu-HU')}</small>${format(m.content)}</li>`).join('') : '<li>Még nincs bejegyzés.</li>';
+    $('#mvrLog').innerHTML = list.length ? list.map(m => `<li><small>${esc(m.profile?.username || '')} · ${new Date(m.created_at).toLocaleString('hu-HU')}</small>${format(m.content)}</li>`).join('') : '<li>Még nincs bejegyzés.</li>';
   } catch { $('#mvrLog').innerHTML = '<li>Nem sikerült betölteni.</li>'; }
 }
 
@@ -703,7 +703,7 @@ async function showScores() {
   try {
     const rows = await api.topScores();
     modal(`<h2>Nyomvonal ranglista</h2><p class="lead">${rows.length ? 'A legjobb eredmények játékosonként.' : 'Még senki nem játszott. Vajon hol lehet a játék?'}</p>
-      <ol class="scores">${rows.map(r => `<li>${esc(r.profile?.full_name || r.profile?.username || '—')}<b>${r.score}</b></li>`).join('')}</ol>`);
+      <ol class="scores">${rows.map(r => `<li>${esc(r.profile?.username || '—')}<b>${r.score}</b></li>`).join('')}</ol>`);
   } catch (err) { modal(`<h2>Ranglista</h2><p class="lead">${esc(huError(err))}</p>`); }
 }
 function showKeys() {
@@ -789,4 +789,4 @@ consoleHello();
 const hr = new Date().getHours();
 const night = hr >= 22 || hr < 5;
 const greet = night ? 'Jó éjt' : hr < 10 ? 'Jó reggelt' : hr < 18 ? 'Szia' : 'Jó estét';
-setTimeout(() => toast(`${greet}, <b>${esc(me.full_name.split(' ').slice(-1)[0])}</b>! ${night ? 'Jó éjszakás műszakot. 🌙' : 'Jó munkát ma.'}`, 3800), 700);
+setTimeout(() => toast(`${greet}, <b>${esc(me.username)}</b>! ${night ? 'Jó éjszakás műszakot. 🌙' : 'Jó munkát ma.'}`, 3800), 700);

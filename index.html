@@ -229,9 +229,9 @@
           <h1>Üdv újra a soron</h1>
           <p class="sub">Lépj be a munkautasítások és a csapatchat megnyitásához.</p>
           <div class="field">
-            <label for="l-id">Felhasználónév, törzsszám vagy e-mail</label>
-            <input id="l-id" name="id" autocomplete="username" placeholder="pl. kovacs.bela vagy 104522" required>
-            <div class="msg">Add meg a felhasználónevedet, törzsszámodat vagy e-mail-címedet.</div>
+            <label for="l-id">Felhasználónév</label>
+            <input id="l-id" name="id" autocomplete="username" placeholder="pl. bela.k" required>
+            <div class="msg">Add meg a felhasználónevedet.</div>
           </div>
           <div class="field">
             <label for="l-pw">Jelszó</label>
@@ -254,35 +254,18 @@
         <form class="pane" id="register" role="tabpanel" novalidate hidden>
           <h1>Új fiók</h1>
           <p class="sub">Pár adat, és már bent is vagy a soron.</p>
-          <div class="field">
-            <label for="r-name">Teljes név</label>
-            <input id="r-name" autocomplete="name" required>
-            <div class="msg">Add meg a teljes nevedet.</div>
-          </div>
           <div class="row2">
             <div class="field">
               <label for="r-user">Felhasználónév</label>
-              <input id="r-user" autocomplete="username" placeholder="kovacs.bela" required>
-              <div class="msg">3–24 karakter: betű, szám, pont, kötőjel.</div>
+              <input id="r-user" autocomplete="username" placeholder="pl. bela.k" required>
+              <div class="msg">3–24 karakter: betű, szám, pont, kötőjel, aláhúzás.</div>
             </div>
-            <div class="field">
-              <label for="r-id">Törzsszám</label>
-              <input id="r-id" inputmode="numeric" placeholder="6 számjegy" required>
-              <div class="msg">4–8 számjegy legyen.</div>
-            </div>
-          </div>
-          <div class="row2">
             <div class="field">
               <label for="r-role">Beosztás</label>
               <select id="r-role" required>
                 <option value="">Válassz</option>
               </select>
               <div class="msg">Válassz beosztást.</div>
-            </div>
-            <div class="field">
-              <label for="r-mail">E-mail</label>
-              <input id="r-mail" type="email" autocomplete="email" required>
-              <div class="msg">Ez nem tűnik érvényes e-mail-címnek.</div>
             </div>
           </div>
           <div class="field">
@@ -718,29 +701,24 @@ import { unlock, toast, keyWatcher, consoleHello, chime } from './js/eggs.js';
     await api.signIn($('l-id').value, $('l-pw').value);
     const me = await api.me();
     return () => {
-      $('s-title').textContent = `Üdv újra, ${me ? me.full_name.split(' ').slice(-1)[0] : ''}!`;
+      $('s-title').textContent = `Üdv újra, ${me ? me.username : ''}!`;
       $('s-text').textContent = 'Átirányítás a munkautasításokhoz…';
       succeed(true);
     };
   });
   submit(P.register, [
-    [$('r-name'), v => v.split(/\s+/).length >= 2],
     [$('r-user'), v => /^[A-Za-z0-9._-]{3,24}$/.test(v)],
-    [$('r-id'), v => /^\d{4,8}$/.test(v)],
     [$('r-role'), filled],
-    [$('r-mail'), v => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)],
     [$('r-pw'), v => v.length >= 8 && /\d/.test(v)],
     [$('r-pw2'), v => v === $('r-pw').value && v.length > 0],
   ], async () => {
     const { session } = await api.signUp({
-      email: $('r-mail').value.trim(), password: $('r-pw').value,
-      username: $('r-user').value.trim(), fullName: $('r-name').value.trim().replace(/\s+/g,' '),
-      employeeId: $('r-id').value.trim(), role: $('r-role').value,
+      password: $('r-pw').value, username: $('r-user').value.trim(), role: $('r-role').value,
     });
     return () => {
       $('s-title').textContent = 'Fiók létrehozva';
       if (session) { $('s-text').textContent = 'Kész is vagy. Átirányítás az Apexbe…'; succeed(true); }
-      else { $('s-text').textContent = 'Küldtünk egy megerősítő e-mailt. A linkre kattintás után be tudsz lépni.'; $('back').textContent = 'Vissza a belépéshez'; $('back').href = 'index.html'; succeed(false); }
+      else { $('s-text').textContent = 'A fiók létrejött, de még nincs aktiválva. Szólj az adminisztrátornak.'; $('back').textContent = 'Vissza a belépéshez'; $('back').href = 'index.html'; succeed(false); }
     };
   });
   function succeed(go){

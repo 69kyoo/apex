@@ -16,19 +16,24 @@ const DEFAULT_ROLES = [
 
 const HU_ERRORS = [
   [/invalid login credentials/i, 'Hibás belépési adatok. Ellenőrizd a felhasználónevet és a jelszót.'],
-  [/already registered|already exists/i, 'Ezzel az e-mail-címmel már van fiók.'],
-  [/email not confirmed/i, 'Előbb erősítsd meg az e-mail-címedet (nézd meg a postafiókod).'],
+  [/already registered|already exists/i, 'Ez a felhasználónév már foglalt.'],
+  [/email not confirmed/i, 'A fiók még nincs aktiválva. Szólj az adminisztrátornak.'],
   [/password should be at least/i, 'A jelszó túl rövid.'],
   [/rate limit|too many/i, 'Túl sok próbálkozás. Várj egy percet, és próbáld újra.'],
-  [/database error saving new user/i, 'A felhasználónév vagy a törzsszám már foglalt.'],
+  [/database error saving new user/i, 'Ez a felhasználónév már foglalt.'],
   [/failed to fetch|network/i, 'Nem érem el a szervert. Ellenőrizd az internetkapcsolatot.'],
-  [/invalid email|unable to validate email/i, 'Ez nem tűnik érvényes e-mail-címnek.'],
+  [/invalid email|unable to validate email/i, 'Ez a felhasználónév nem használható. Csak betű, szám, pont, kötőjel és aláhúzás lehet benne.'],
 ];
 export function huError(err) {
   const msg = (err && (err.message || err.error_description || String(err))) || 'Ismeretlen hiba';
   for (const [re, hu] of HU_ERRORS) if (re.test(msg)) return hu;
   return msg;
 }
+
+// A Supabase belépéshez e-mail-formájú azonosító kell. Ezt a felhasználónévből képezzük;
+// nem valódi e-mail-cím, senkitől nem kérjük be, és sehol nem jelenik meg.
+const LOGIN_DOMAIN = 'apex.richardatkari.hu';
+export const loginId = username => `${username.trim().toLowerCase()}@${LOGIN_DOMAIN}`;
 
 const configured = Boolean(SUPABASE_URL && SUPABASE_KEY);
 export const api = configured ? await makeSupabase() : makeDemo();
@@ -68,23 +73,17 @@ async function makeSupabase() {
     mode: 'supabase',
     roles,
     async session() { return ok(await sb.auth.getSession()).session; },
-    async signUp({ email, password, username, fullName, employeeId, role }) {
-      const avail = ok(await sb.rpc('is_available', { p_username: username, p_employee_id: employeeId }));
-      if (!avail.username) throw new Error('Ez a felhasználónév már foglalt.');
-      if (!avail.employee_id) throw new Error('Ezzel a törzsszámmal már regisztráltak.');
+    async signUp({ password, username, role }) {
+      const free = ok(await sb.rpc('is_available', { p_username: username }));
+      if (!free) throw new Error('Ez a felhasználónév már foglalt.');
       const data = ok(await sb.auth.signUp({
-        email, password,
-        options: { data: { username, full_name: fullName, employee_id: employeeId, role } },
+        email: loginId(username), password,
+        options: { data: { username, role } },
       }));
       return { session: data.session };
     },
-    async signIn(ident, password) {
-      let email = ident.trim();
-      if (!email.includes('@')) {
-        email = ok(await sb.rpc('login_email', { ident: email }));
-        if (!email) throw new Error('Nincs ilyen felhasználónév vagy törzsszám.');
-      }
-      ok(await sb.auth.signInWithPassword({ email, password }));
+    async signIn(username, password) {
+      ok(await sb.auth.signInWithPassword({ email: loginId(username), password }));
     },
     async signOut() { await sb.auth.signOut(); },
     async me() {
@@ -137,7 +136,7 @@ async function makeSupabase() {
         .on('broadcast', { event: 'typing' }, ({ payload }) => onTyping?.(payload))
         .on('broadcast', { event: 'signal' }, ({ payload }) => onSignal?.(payload))
         .subscribe(async status => {
-          if (status === 'SUBSCRIBED') await ch.track({ id: me.id, username: me.username, full_name: me.full_name, role_label: me.role_label, color: me.color, at: Date.now() });
+          if (status === 'SUBSCRIBED') await ch.track({ id: me.id, username: me.username, role_label: me.role_label, color: me.color, at: Date.now() });
         });
       return {
         typing: channel => ch.send({ type: 'broadcast', event: 'typing', payload: { id: me.id, username: me.username, channel } }),
@@ -158,7 +157,7 @@ async function makeSupabase() {
 //  DEMÓ (localStorage + BroadcastChannel, több fülön is "élő")
 // ---------------------------------------------------------------------
 function makeDemo() {
-  const KEY = 'apex-demo-db', SKEY = 'apex-demo-session';
+  const KEY = 'apex-demo-db-v2', SKEY = 'apex-demo-session-v2';
   const bus = 'BroadcastChannel' in self ? new BroadcastChannel('apex-demo') : null;
   const listeners = new Set();
   bus && (bus.onmessage = e => listeners.forEach(fn => fn(e.data)));
@@ -168,10 +167,10 @@ function makeDemo() {
   const seed = () => ({
     seq: 100,
     users: [
-      { id: 'u-bela',  username: 'kovacs.bela',  full_name: 'Kovács Béla',  employee_id: '100231', email: 'bela@demo', role: 'csoportvezeto', color: '#b7791f', pw: null },
-      { id: 'u-anna',  username: 'szabo.anna',   full_name: 'Szabó Anna',   employee_id: '100544', email: 'anna@demo', role: 'minosegellenor', color: '#c05621', pw: null },
-      { id: 'u-tomi',  username: 'nagy.tamas',   full_name: 'Nagy Tamás',   employee_id: '101002', email: 'tomi@demo', role: 'operator', color: '#2b6cb0', pw: null },
-      { id: 'u-erika', username: 'toth.erika',   full_name: 'Tóth Erika',   employee_id: '100017', email: 'erika@demo', role: 'muszakvezeto', color: '#c53030', pw: null },
+      { id: 'u-bela',  username: 'kovacs.bela',  role: 'csoportvezeto', color: '#b7791f', pw: null },
+      { id: 'u-anna',  username: 'szabo.anna',   role: 'minosegellenor', color: '#c05621', pw: null },
+      { id: 'u-tomi',  username: 'nagy.tamas',   role: 'operator', color: '#2b6cb0', pw: null },
+      { id: 'u-erika', username: 'toth.erika',   role: 'muszakvezeto', color: '#c53030', pw: null },
     ],
     messages: [
       { id: 1, channel_id: 'altalanos', user_id: null, content: 'Üdv az Apexben! Írj **/help**-et a parancsokért. Az alkatrész-azonosítókra (pl. C951, U12) kattintva megmutatom őket a rajzon.', created_at: new Date(now - 300 * min).toISOString() },
@@ -232,19 +231,17 @@ function makeDemo() {
     mode: 'demo',
     async roles() { return DEFAULT_ROLES; },
     async session() { return meId() ? { user: { id: meId() } } : null; },
-    async signUp({ email, password, username, fullName, employeeId, role }) {
+    async signUp({ password, username, role }) {
       const db = load();
       if (db.users.some(u => u.username.toLowerCase() === username.toLowerCase())) throw new Error('Ez a felhasználónév már foglalt.');
-      if (db.users.some(u => u.employee_id === employeeId)) throw new Error('Ezzel a törzsszámmal már regisztráltak.');
-      if (db.users.some(u => u.email.toLowerCase() === email.toLowerCase())) throw new Error('Ezzel az e-mail-címmel már van fiók.');
       const r = DEFAULT_ROLES.find(x => x.key === role && x.self_select) ? role : 'operator';
-      const u = { id: 'u-' + crypto.randomUUID(), username, full_name: fullName, employee_id: employeeId, email, role: r, color: ['#2f855a', '#2b6cb0', '#6b46c1', '#0f766e', '#be185d'][Math.floor(Math.random() * 5)], pw: await sha(password) };
+      const u = { id: 'u-' + crypto.randomUUID(), username, role: r, color: ['#2f855a', '#2b6cb0', '#6b46c1', '#0f766e', '#be185d'][Math.floor(Math.random() * 5)], pw: await sha(password) };
       db.users.push(u); save(db); localStorage.setItem(SKEY, u.id);
       return { session: { user: { id: u.id } } };
     },
-    async signIn(ident, password) {
-      const db = load(), i = ident.trim().toLowerCase();
-      const u = db.users.find(x => x.username.toLowerCase() === i || x.employee_id === i || x.email.toLowerCase() === i);
+    async signIn(username, password) {
+      const db = load(), i = username.trim().toLowerCase();
+      const u = db.users.find(x => x.username.toLowerCase() === i);
       if (!u || !u.pw || u.pw !== await sha(password)) throw new Error('Hibás belépési adatok. Ellenőrizd a felhasználónevet és a jelszót.');
       localStorage.setItem(SKEY, u.id);
     },
@@ -283,7 +280,7 @@ function makeDemo() {
         for (const [k, v] of peers) if (t - v.at > 7000) peers.delete(k);
         onPresence?.([me, ...bots, ...[...peers.values()].filter(p => p.id !== me.id)]);
       };
-      const beat = () => emit({ type: 'presence', p: { id: me.id, username: me.username, full_name: me.full_name, role_label: me.role_label, color: me.color, at: Date.now() } });
+      const beat = () => emit({ type: 'presence', p: { id: me.id, username: me.username, role_label: me.role_label, color: me.color, at: Date.now() } });
       listeners.add(ev => {
         if (ev.type === 'presence') { peers.set(ev.p.id, ev.p); sync(); }
         if (ev.type === 'typing') onTyping?.(ev.payload);

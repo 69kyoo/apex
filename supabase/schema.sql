@@ -28,16 +28,17 @@ on conflict (key) do update
 create table if not exists public.profiles (
   id           uuid primary key references auth.users(id) on delete cascade,
   username     text not null unique check (username ~ '^[A-Za-z0-9._-]{3,24}$'),
-  full_name    text not null check (char_length(full_name) between 3 and 80),
-  employee_id  text unique check (employee_id ~ '^[0-9]{4,8}$'),
-  email        text,
   role         text not null default 'operator' references public.roles(key),
   organization text not null default 'Debrecen Mfg',
   color        text not null default '#2f855a',
   created_at   timestamptz not null default now()
 );
 
--- Regisztrációkor automatikusan létrejön a profil a megadott adatokból.
+-- Csak felhasználónév + beosztás + szín. Nincs teljes név, törzsszám vagy e-mail.
+-- (A Supabase belépéshez a kliens a felhasználónévből generál egy belső azonosítót:
+--  <felhasznalonev>@apex.richardatkari.hu — ez nem valódi e-mail, sehol nem jelenik meg.)
+
+-- Regisztrációkor automatikusan létrejön a profil.
 create or replace function public.handle_new_user()
 returns trigger language plpgsql security definer set search_path = public as $$
 declare
@@ -49,13 +50,10 @@ begin
   if not exists (select 1 from public.roles r where r.key = wanted_role and r.self_select) then
     wanted_role := 'operator';
   end if;
-  insert into public.profiles (id, username, full_name, employee_id, email, role, color)
+  insert into public.profiles (id, username, role, color)
   values (
     new.id,
     coalesce(nullif(meta->>'username',''), split_part(new.email,'@',1)),
-    coalesce(nullif(meta->>'full_name',''), split_part(new.email,'@',1)),
-    nullif(meta->>'employee_id',''),
-    new.email,
     wanted_role,
     palette[1 + floor(random()*array_length(palette,1))::int]
   );
@@ -73,21 +71,10 @@ returns int language sql stable security definer set search_path = public as $$
   select coalesce((select r.rank from public.profiles p join public.roles r on r.key = p.role where p.id = auth.uid()), 0);
 $$;
 
--- Belépés felhasználónévvel vagy törzsszámmal: visszaadja a hozzá tartozó e-mailt
-create or replace function public.login_email(ident text)
-returns text language sql stable security definer set search_path = public as $$
-  select email from public.profiles
-  where lower(username) = lower(trim(ident)) or employee_id = trim(ident)
-  limit 1;
-$$;
-
--- Regisztráció előtti ellenőrzés: szabad-e a felhasználónév / törzsszám
-create or replace function public.is_available(p_username text, p_employee_id text)
-returns jsonb language sql stable security definer set search_path = public as $$
-  select jsonb_build_object(
-    'username',    not exists (select 1 from public.profiles where lower(username) = lower(p_username)),
-    'employee_id', not exists (select 1 from public.profiles where employee_id = p_employee_id)
-  );
+-- Regisztráció előtti ellenőrzés: szabad-e a felhasználónév
+create or replace function public.is_available(p_username text)
+returns boolean language sql stable security definer set search_path = public as $$
+  select not exists (select 1 from public.profiles where lower(username) = lower(p_username));
 $$;
 
 -- ---------- Csatornák ----------
@@ -191,12 +178,12 @@ grant usage on schema public to anon, authenticated;
 grant select on public.roles to anon, authenticated;
 grant select on public.profiles, public.channels to authenticated;
 revoke update on public.profiles from authenticated;
-grant update (full_name, color) on public.profiles to authenticated;
+grant update (color) on public.profiles to authenticated;
 grant select, insert, delete on public.messages to authenticated;
 grant update (content, edited_at) on public.messages to authenticated;
 grant select, insert, delete on public.message_reactions to authenticated;
 grant select, insert on public.highscores to authenticated;
-grant execute on function public.login_email(text), public.is_available(text, text) to anon, authenticated;
+grant execute on function public.is_available(text) to anon, authenticated;
 grant execute on function public.my_rank() to authenticated;
 
 -- ---------- Valós idejű frissítés (Realtime) ----------
@@ -212,7 +199,7 @@ select * from (values
   ('altalanos',    null::uuid, 'Üdv az Apexben! Írj **/help**-et a parancsokért. Az alkatrész-azonosítókra (pl. C951, U12) kattintva megmutatom őket a rajzon.'),
   ('91-szelektiv', null::uuid, 'A mai keret: **SK-2207-14**. Ellenőrizd a csatlakozó (J2) forraszfelületét a cián zónában.'),
   ('100-fa',       null::uuid, 'Végszerelés: a polaritásjelölt alkatrészeket (piros) kettős ellenőrzéssel szereld.'),
-  ('minoseg',      null::uuid, 'Hibát találtál? Írd ide a munkaszámot (pl. LF003638117) és az azonosítót.'),
+  ('minoseg',      null::uuid, 'Hibát találtál? Írd ide a munkaszámot (pl. LF003638117) és az alkatrész-azonosítót.'),
   ('muszakatadas', null::uuid, 'Az MVR fülön kitöltött ellenőrzések ide érkeznek.'),
   ('vezetoi',      null::uuid, 'Ezt a csatornát csak csoportvezetőtől felfelé látjátok. 🤫')
 ) as v(channel_id, user_id, content)
