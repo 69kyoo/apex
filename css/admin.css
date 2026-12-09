@@ -290,3 +290,41 @@ body.fx-discobody{animation:discohue .5s steps(4) infinite}
 .fx-medal span{font-size:90px;animation:wobble 1.4s ease-in-out infinite}
 .fx-medal b{font:700 26px "Chakra Petch"}
 .fx-medal small{font:600 20px "IBM Plex Sans"}
+
+/* =====================================================================
+   APEX UDVAR — rejtett többjátékos udvar
+   ===================================================================== */
+body.lob-open{overflow:hidden}
+.lob{position:fixed;inset:0;z-index:85;background:#1b2a20;animation:lobin .5s cubic-bezier(.65,0,.2,1);color:#fff;font:400 13px "IBM Plex Sans",sans-serif;user-select:none}
+.lob.out{opacity:0;transform:scale(1.04);transition:.35s}
+@keyframes lobin{from{opacity:0;clip-path:circle(0% at 50% 50%)}to{opacity:1;clip-path:circle(150% at 50% 50%)}}
+.lob-c{position:absolute;inset:0;width:100%;height:100%;display:block}
+.lob-hud{position:absolute;left:14px;top:12px;display:flex;flex-direction:column;gap:6px;pointer-events:none}
+.lob-title{font:700 20px "Chakra Petch",sans-serif;letter-spacing:.12em;text-shadow:0 2px 8px rgba(0,0,0,.6)}
+.lob-title b{color:#ffd27a}
+.lob-title span{margin-left:8px;font:600 11px "IBM Plex Sans";letter-spacing:0;padding:2px 8px;border-radius:10px;background:rgba(63,191,110,.85);vertical-align:3px}
+.lob-list{list-style:none;padding:6px 10px;margin:0;background:rgba(8,16,12,.55);border-radius:10px;backdrop-filter:blur(4px);display:flex;flex-direction:column;gap:3px;max-height:40vh;overflow:auto}
+.lob-list li{display:flex;align-items:center;gap:7px;font-size:12px}
+.lob-list i{width:9px;height:9px;border-radius:50%;box-shadow:0 0 6px currentColor}
+.lob-x{position:absolute;right:14px;top:12px;padding:8px 14px;border:1px solid rgba(255,255,255,.25);border-radius:20px;background:rgba(8,16,12,.6);color:#fff;cursor:pointer;font:600 12px "IBM Plex Sans";backdrop-filter:blur(4px)}
+.lob-x:hover{background:#3a9d5d}
+.lob-help{position:absolute;right:14px;top:56px;display:flex;flex-direction:column;gap:4px;padding:10px 12px;background:rgba(8,16,12,.6);border-radius:10px;font-size:12px;backdrop-filter:blur(4px);transition:opacity .3s,transform .3s;pointer-events:none}
+.lob-help.off{opacity:0;transform:translateX(20px)}
+.lob-help small{opacity:.6}
+.lob kbd{display:inline-block;min-width:18px;padding:0 5px;border-radius:4px;background:rgba(255,255,255,.18);border-bottom:2px solid rgba(0,0,0,.4);font:600 11px ui-monospace,monospace;text-align:center}
+.lob-prompt{position:absolute;left:50%;bottom:110px;transform:translateX(-50%);padding:8px 16px;border-radius:20px;background:rgba(8,16,12,.75);font-weight:600;animation:lobpop .25s cubic-bezier(.3,1.6,.5,1)}
+.lob-prompt[hidden]{display:none}
+@keyframes lobpop{from{transform:translateX(-50%) scale(.6);opacity:0}}
+.lob-speed{position:absolute;left:50%;bottom:62px;transform:translateX(-50%);font:700 26px "Chakra Petch",monospace;text-shadow:0 2px 10px rgba(0,0,0,.7);font-variant-numeric:tabular-nums}
+.lob-speed[hidden]{display:none}
+.lob-mini{position:absolute;right:14px;bottom:14px;width:220px;height:152px;border-radius:10px;border:2px solid rgba(255,255,255,.25);box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.lob-chat{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);width:min(460px,calc(100vw - 280px))}
+.lob-chat[hidden]{display:none}
+.lob-chat input{width:100%;padding:11px 16px;border-radius:22px;border:2px solid #ffd27a;background:rgba(8,16,12,.85);color:#fff;font:500 14px "IBM Plex Sans";outline:0}
+.lob-touch{display:none}
+.lob-touch.on{display:block}
+.lob-touch .stick{position:absolute;left:24px;bottom:24px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.25);display:grid;place-items:center;touch-action:none}
+.lob-touch .stick i{width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.5)}
+.lob-touch .btns{position:absolute;right:250px;bottom:30px;display:flex;gap:10px}
+.lob-touch .btns button{width:54px;height:54px;border-radius:50%;border:2px solid rgba(255,255,255,.4);background:rgba(8,16,12,.6);color:#fff;font:700 16px sans-serif}
+@media (max-width:700px){.lob-mini{width:140px;height:97px}.lob-help{display:none}.lob-touch .btns{right:160px}.lob-chat{width:calc(100vw - 40px)}}

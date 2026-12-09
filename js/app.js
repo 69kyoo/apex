@@ -88,6 +88,7 @@ $('#search').addEventListener('submit', e => {
   if (up === '42') { unlock('answer'); toast('42. A kérdés viszont továbbra is ismeretlen. 🐬', 4500); spinPage(); return; }
   if (up === '1337') { hackerMode(); return; }
   if (up === 'REFLOW' || up === 'NYOMVONAL') { launchGame(); return; }
+  if (up === 'UDVAR' || up === 'YARD') { launchLobby(); return; }
   if (type === 'ref') { if (!highlightRef(up)) toast(`A(z) <b>${esc(up)}</b> nem szerepel ezen a rajzon.`, 3000, 'err'); return; }
   const job = findJob(q);
   if (!job) { toast(`Nincs ilyen ${type === 'pn' ? 'cikkszám' : 'munkaszám'}: <b>${esc(q)}</b>. Próbáld: ${JOBS.map(j => j.job).join(', ')}`, 5200, 'err'); shake($('#q')); return; }
@@ -537,6 +538,7 @@ async function send(text) {
     if (c === '/muszak') { sysMsg(shiftLeft()); return; }
     if (c === '/reflow' || c === '/nyomvonal') { launchGame(); return; }
     if (c === '/admin') { openAdminPanel(); return; }
+    if (c === '/udvar' || c === '/cigiszunet') { launchLobby(); return; }
     if (c === '/sudo') {
       if (api.mode !== 'demo') { sysMsg('Szép próbálkozás. 😏 Ez az incidens jelentve lett az adminnak. (Nem, nem lett.)'); return; }
       await api.admin.sudo(); Object.assign(me, await api.me()); paintUser(); confetti(120);
@@ -783,6 +785,11 @@ function hackerMode() {
   clearTimeout(hackerMode.t); hackerMode.t = setTimeout(() => document.body.classList.remove('hacker'), 12000);
 }
 function launchGame() { openGame({ api, unlock, toast, chime }); }
+async function launchLobby() {
+  const { openLobby } = await import('./lobby.js');
+  $('#modal').hidden = true; umenu.hidden = true;
+  openLobby({ api, me, toast, unlock, chime });
+}
 
 // logó: 7 gyors kattintás = röntgen
 let logoHits = 0, logoT;
@@ -795,8 +802,12 @@ $('#logo').addEventListener('click', () => {
   }
 });
 
+// rejtett bejárat: dupla kattintás a „A panel betöltési iránya” nyílra (91 SELECTIVE fül) → ki az udvarra
+$('#page').addEventListener('dblclick', e => { if (e.target.closest('.parrow, .pb')) launchLobby(); });
+
 keyWatcher({
   konami: () => { unlock('konami'); launchGame(); },
+  udvar: () => launchLobby(),
   nightshift: () => { toggleNight(); unlock('night'); toast(document.body.classList.contains('night') ? '🌙 Éjszakás műszak mód' : '☀️ Nappali mód'); },
 });
 
