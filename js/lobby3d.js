@@ -261,13 +261,15 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
     <button class="lob-sw" id="lobSw" title="Váltás 2D nézetre">🗺️ 2D</button>
     <div class="lob-help" id="lobHelp">
       <b>Irányítás</b>
-      <span><kbd>WASD</kbd> mozgás · <kbd>Shift</kbd> futás · <kbd>Space</kbd> ugrás</span>
+      <span><kbd>WASD</kbd> mozgás · <kbd>Shift</kbd> futás · <kbd>Space</kbd> ugrás · <kbd>C</kbd> guggolás / csúszás</span>
+      <span>🏃 futás közben <kbd>C</kbd>: <b>csúszás</b> · <kbd>Space</kbd> nyomva tartva: <b>bunnyhop</b> (levegőben A/D + egér: gyorsulsz)</span>
+      <span>🧱 falnál ugorj és tartsd a <kbd>W</kbd>-t: <b>falfutás</b> · közben <kbd>Space</kbd>: <b>falugrás</b></span>
       <span>🖱️ egér: nézelődés · <b>bal gomb</b> lövés · <b>jobb gomb</b> célzás</span>
       <span><kbd>1</kbd>–<kbd>5</kbd> / görgő: fegyvercsere · <kbd>R</kbd> újratöltés</span>
       <span><kbd>E</kbd> beszállás / kiszállás / kávé · autóban <kbd>Space</kbd> kézifék, <kbd>H</kbd> duda</span>
       <span><kbd>Q</kbd> kitérés (dash) · <kbd>G</kbd> 🤖 Túlóra mód (robothullámok) · <kbd>K</kbd> hó be/ki</span>
       <span><kbd>T</kbd> beszéd · <kbd>6</kbd>–<kbd>9</kbd> emoji · <kbd>Tab</kbd> eredmények</span>
-      <span><kbd>V</kbd> váll csere · <kbd>C</kbd> kamera · <kbd>N</kbd> éjjel · <kbd>P</kbd> pixel · <kbd>M</kbd> hang</span>
+      <span><kbd>V</kbd> váll csere · <kbd>B</kbd> kamera · <kbd>N</kbd> éjjel · <kbd>P</kbd> pixel · <kbd>M</kbd> hang</span>
       <span><kbd>[</kbd> <kbd>]</kbd> egérérzékenység · <kbd>Esc</kbd> egér elengedése, még egyszer: kilépés</span>
       ${(me.rank || 0) >= 9 ? '<span>🛠️ <kbd>F8</kbd> admin csalásmenü</span>' : ''}
       <small>F1 / ? elrejti ezt</small>
@@ -287,7 +289,7 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
     <canvas class="lob-mini" id="lobMini" width="220" height="152"></canvas>
     <form class="lob-chat" id="lobChat" hidden><input maxlength="90" placeholder="Mondj valamit… (Enter)" autocomplete="off"></form>
     <div class="lob-touch l3-touch" id="lobTouch"><div class="stick"><i></i></div><div class="btns">
-      <button data-k="fire" class="big">🔫</button><button data-k="jump">⤒</button><button data-k="e">E</button><button data-k="next">⇄</button><button data-k="reload">R</button><button data-k="t">💬</button></div></div>`;
+      <button data-k="fire" class="big">🔫</button><button data-k="jump">⤒</button><button data-k="slide">⤓</button><button data-k="e">E</button><button data-k="next">⇄</button><button data-k="reload">R</button><button data-k="t">💬</button></div></div>`;
   document.body.appendChild(root);
   document.body.classList.add('lob-open');
   const $ = s => root.querySelector(s);
@@ -394,6 +396,8 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
     }
   }
   const SOLIDS3 = [...SOLIDS, ...COVER.map(c => ({ x: c.x, y: c.y, w: c.w, h: c.h }))];
+  // falfutásra alkalmas falak (épületek + konténerek/ládák), magassággal (méter)
+  const WALLS = [...BUILDINGS.map(b => ({ x: b.x, y: b.y, w: b.w, h: b.h, h3: HEIGHT[b.kind] || 8 })), ...COVER.map(c => ({ x: c.x, y: c.y, w: c.w, h: c.h, h3: c.h3 }))];
   const WORLD_BOXES = [
     ...BUILDINGS.map(b => ({ x0: b.x * S, x1: (b.x + b.w) * S, y0: 0, y1: HEIGHT[b.kind] + .5, z0: b.y * S, z1: (b.y + b.h) * S })),
     ...COVER.filter(c => c.kind !== 'tower').map(c => ({ x0: c.x * S, x1: (c.x + c.w) * S, y0: 0, y1: c.h3, z0: c.y * S, z1: (c.y + c.h) * S })),
@@ -604,11 +608,14 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
     x: sx0, y: sy0, z: 0, vz: 0, kvx: 0, kvy: 0, a: -Math.PI / 2, walk: 0, veh: null, boostUntil: 0,
     hp: 100, dead: false, respawnAt: 0, invUntil: 0, kl: 0, dt: 0, w: 1, aimT: 0, swing: 0,
     ammo: freshAmmo(), cool: 0, reloadUntil: 0, bloom: 0, onGround: true, moving: false,
+    vx: 0, vy: 0, sliding: false, slideUntil: 0, slideCd: 0, crouchWas: false, jumpWas: false, landAt: 0, hops: 0,
+    wr: null, wrUntil: 0, wrLast: null, wrLastT: 0, crouch: false,
   };
   P.mesh = buildPerson(P.color, P.hat); scene.add(P.mesh);
   const remotes = new Map(), keys = new Set();
   let night = isNight(), muted = false, raf, last = performance.now(), sendT = 0, lastSent = '', touchVec = null;
   let yaw = P.a, pitch = -.12, sens = +(localStorage.getItem('apex3d-sens') || 1), firing = false, aiming = false, locked = false, unlockT = 0, lastMouse = 0;
+  let camLow = 0, camRoll = 0;
   let camFar = false, shoulder = 1, shake = 0, hitFlash = 0, vig = 0, scoreOpen = false;
   let intro = 3.6, timeScale = 1, slowUntil = 0, streak = 0, streakT = 0, ot = null;
   const robots = [];
@@ -728,10 +735,11 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
       id: me.id, u: me.username, c: P.color, h: P.hat, x: Math.round(v ? v.x : P.x), y: Math.round(v ? v.y : P.y), z: +P.z.toFixed(1), a: +(v ? v.a : P.a).toFixed(2),
       veh: v ? v.type : null, vc: v ? v.color : null, s: Math.round(v ? Math.hypot(v.vx, v.vy) : P.moving ? 1 : 0), k: 0, br: v?.brake ? 1 : 0, d3: 1,
       p: +pitch.toFixed(2), w: P.w, ai: P.aimT > performance.now() || aiming ? 1 : 0, hp: Math.max(0, Math.round(P.hp)), dead: P.dead ? 1 : 0, kl: P.kl, dt: P.dt,
+      mv: v ? 0 : P.sliding ? 1 : P.wr ? (P.wrSide > 0 ? 3 : 2) : P.crouch ? 4 : 0,
     };
   }
   function sendState(force) {
-    const s = state(), key = `${s.x},${s.y},${s.z},${s.a},${s.veh},${s.p},${s.w},${s.ai},${s.hp},${s.dead}`, now = performance.now();
+    const s = state(), key = `${s.x},${s.y},${s.z},${s.a},${s.veh},${s.p},${s.w},${s.ai},${s.hp},${s.dead},${s.mv}`, now = performance.now();
     const pend = pendingShots.length || pendingHits.length;
     if (force || (pend && now - sendT > 110) || (key !== lastSent && now - sendT > 125) || now - sendT > 1500) {
       if (pendingShots.length) s.sh = pendingShots.splice(0, 12);
@@ -766,7 +774,7 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
     if (k === 'tab') { e.preventDefault(); scoreOpen = e.type === 'keydown'; renderScore(); return; }
     if (e.type === 'keyup') { keys.delete(k); return; }
     if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
-    if (e.repeat && !['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd', ' ', 'shift'].includes(k)) return;
+    if (e.repeat && !['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd', ' ', 'shift', 'c'].includes(k)) return;
     keys.add(k);
     if (k === 'f8' && isAdmin) { e.preventDefault(); cheatOpen = !cheatOpen; if (cheatOpen && locked) document.exitPointerLock(); renderCheat(); return; }
     if (cheatOpen && /^[0-9]$/.test(k)) { toggleCheat(CHEATS[(+k + 9) % 10][0]); return; }
@@ -781,7 +789,7 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
     else if (k === 'n') { night = !night; applyTime(); toast(night ? '🌙 Éjszakai műszak' : '☀️ Nappal', 1500); }
     else if (k === 'm') { muted = !muted; toast(muted ? '🔇 Hang kikapcsolva' : '🔊 Hang bekapcsolva', 1500); }
     else if (k === 'p') { pix = pix === 1 ? 2 : pix === 2 ? 3 : 1; resize(); toast(['', '🖥️ Éles mód', '👾 Pixeles mód', '👾👾 Nagyon pixeles mód'][pix], 1500); }
-    else if (k === 'c') camFar = !camFar;
+    else if (k === 'b') camFar = !camFar;
     else if (k === 'q') dash();
     else if (k === 'g') startOvertime();
     else if (k === 'k') { snowing = !snowing; snow.visible = snowing; for (const c of snowCaps) c.visible = snowing; toast(snowing ? '❄️ Havazik' : '☀️ Elállt a hó', 1400); }
@@ -842,10 +850,10 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
   const btns = touch.querySelector('.btns');
   btns.addEventListener('touchstart', e => {
     const k = e.target.closest('[data-k]')?.dataset.k; if (!k) return; e.preventDefault();
-    if (k === 'fire') firing = true; if (k === 'jump') keys.add(' '); if (k === 'e') interact(); if (k === 'next') cycleWeapon(1); if (k === 'reload') reload();
+    if (k === 'fire') firing = true; if (k === 'jump') keys.add(' '); if (k === 'slide') keys.add('c'); if (k === 'e') interact(); if (k === 'next') cycleWeapon(1); if (k === 'reload') reload();
     if (k === 't') { chatForm.hidden = false; chatIn.focus(); }
   }, { passive: false });
-  btns.addEventListener('touchend', e => { const k = e.target.closest('[data-k]')?.dataset.k; if (k === 'fire') firing = false; if (k === 'jump') keys.delete(' '); });
+  btns.addEventListener('touchend', e => { const k = e.target.closest('[data-k]')?.dataset.k; if (k === 'fire') firing = false; if (k === 'jump') keys.delete(' '); if (k === 'slide') keys.delete('c'); });
 
   // ---------- fegyverek ----------
   function selectWeapon(i) {
@@ -1127,7 +1135,7 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
   }
   function respawn() {
     const [sx, sy] = SPAWNS[Math.floor(Math.random() * SPAWNS.length)], [x, y] = freeSpot(sx, sy, 12);
-    Object.assign(P, { x, y, z: 0, vz: 0, kvx: 0, kvy: 0, hp: 100, dead: false, invUntil: performance.now() + 2000, w: 1, reloadUntil: 0, cool: 0, ammo: freshAmmo(), onGround: true });
+    Object.assign(P, { x, y, z: 0, vz: 0, kvx: 0, kvy: 0, vx: 0, vy: 0, sliding: false, wr: null, hops: 0, crouch: false, hp: 100, dead: false, invUntil: performance.now() + 2000, w: 1, reloadUntil: 0, cool: 0, ammo: freshAmmo(), onGround: true });
     renderSlots(); sendState(true);
   }
   function botDamage(b, d, w, kx = 0, ky = 0) {
@@ -1153,7 +1161,7 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
     }
     if (Math.hypot(P.x - BOARD.x, P.y - BOARD.y) < 50) { toast('📋 <b>Hirdetőtábla:</b> A piros hordók robbanékonyak. · A csavarkulcs is fegyver. · Kiütés után 3 mp múlva újra munkába állsz.', 7000); return; }
     const v = nearestVeh();
-    if (v) { P.veh = v; v.taken = true; v.driver = true; P.mesh.visible = false; firing = false; aiming = false; beep([330, 392], .1, .03); sendState(true); }
+    if (v) { Object.assign(P, { vx: 0, vy: 0, z: 0, vz: 0, onGround: true, sliding: false, wr: null, hops: 0, crouch: false }); P.veh = v; v.taken = true; v.driver = true; P.mesh.visible = false; firing = false; aiming = false; beep([330, 392], .1, .03); sendState(true); }
   }
   function promptText() {
     if (P.dead) return '';
@@ -1168,7 +1176,7 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
     let s = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
     let f = (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0);
     if (touchVec) { s = touchVec.x; f = -touchVec.y; }
-    return { f, s, sprint: keys.has('shift'), jump: keys.has(' ') };
+    return { f, s, sprint: keys.has('shift'), jump: keys.has(' '), crouch: keys.has('c') };
   }
   function drive(v, inp, dt, boost) {
     const T = VT[v.type], fv = { x: Math.cos(v.a), y: Math.sin(v.a) };
@@ -1226,6 +1234,130 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
     if (!hit(b.x, b.y + dy, 9)) b.y += dy; else b.tx = 0;
     b.a = a; b.s = 1;
   }
+  // ===== MOZGÁS: lendület, csúszás, bunnyhop, falfutás, falugrás =====
+  // Quake-szerű gyorsulás: a sebességet nem felülírjuk, hanem a kívánt irányba toljuk.
+  function accelerate(wx, wy, wishSpeed, accel, dt, cap = Infinity) {
+    const cur = P.vx * wx + P.vy * wy, add = Math.min(wishSpeed, cap) - cur;
+    if (add <= 0) return;
+    const a = Math.min(accel * wishSpeed * dt, add); P.vx += wx * a; P.vy += wy * a;
+  }
+  function friction(f, dt) {
+    const sp = Math.hypot(P.vx, P.vy); if (sp < .5) { P.vx = P.vy = 0; return; }
+    const drop = Math.max(sp, 60) * f * dt, k = Math.max(0, sp - drop) / sp; P.vx *= k; P.vy *= k;
+  }
+  // a legközelebbi elég magas fal a játékos mellett → a fal normálisa (a faltól kifelé)
+  function wallNear(x, y, minH) {
+    let best = null, bd = 9 + 7;
+    for (const s of WALLS) {
+      if (s.h3 < minH) continue;
+      const cx = clamp(x, s.x, s.x + s.w), cy = clamp(y, s.y, s.y + s.h), d = Math.hypot(x - cx, y - cy);
+      if (d > 0 && d < bd) { bd = d; best = { nx: (x - cx) / d, ny: (y - cy) / d }; }
+    }
+    return best;
+  }
+  function endWallrun(now) { if (P.wr) { P.wrLast = P.wr; P.wrLastT = now; } P.wr = null; }
+  function moveOnFoot(inp, len, aimingNow, boost, dt, now) {
+    const cheat = CH.speed ? 1.8 : 1;
+    // lökések (dash, robbanás, találat) a sebességbe kerülnek
+    P.vx += P.kvx; P.vy += P.kvy; P.kvx = P.kvy = 0;
+    let wx = 0, wy = 0;
+    if (P.moving) {
+      const fx = Math.cos(yaw), fy = Math.sin(yaw), k = 1 / (len || 1);
+      wx = (fx * inp.f - fy * inp.s) * k; wy = (fy * inp.f + fx * inp.s) * k;
+    }
+    const jumpPress = inp.jump && !P.jumpWas, crouchPress = inp.crouch && !P.crouchWas;
+    P.jumpWas = inp.jump; P.crouchWas = inp.crouch;
+    let hs = Math.hypot(P.vx, P.vy);
+    P.crouch = inp.crouch && P.onGround && !P.sliding;
+    const wish = (P.crouch ? 60 : inp.sprint && !aiming && inp.f > 0 ? 190 : aiming ? 80 : 120) * boost * cheat;
+    const jumpV = CH.moon ? 24 : 9.5;
+
+    // --- csúszás indítása: futás közben C, vagy földet érve nyomva tartott C ---
+    const justLanded = P.onGround && (P.landFresh || now - P.landAt < 80);
+    if (P.onGround && !P.sliding && inp.crouch && (crouchPress || justLanded) && hs > 140 && now > P.slideCd) {
+      const nsp = Math.min(hs + 75, Math.max(hs, 330 * cheat));
+      P.vx *= nsp / hs; P.vy *= nsp / hs; hs = nsp;
+      P.sliding = true; P.slideUntil = now + 950; P.crouch = false;
+      puff(260, .32, .022); shake = Math.max(shake, .12);
+    }
+
+    if (P.onGround) {
+      if (inp.jump) {
+        // --- ugrás / bunnyhop: aki rögtön földet éréskor újra ugrik, nem veszít a lendületéből ---
+        const chain = (P.landFresh || now - P.landAt < 140) && hs > 150;
+        P.hops = chain ? P.hops + 1 : 0;
+        if (chain) { const nsp = Math.min(hs * 1.045, Math.max(hs, 380 * cheat)); P.vx *= nsp / hs; P.vy *= nsp / hs; }
+        if (P.sliding) { P.sliding = false; P.slideCd = now + 450; }
+        P.vz = jumpV; P.onGround = false; puff(chain ? 560 + Math.min(P.hops, 8) * 40 : 500, .08, .012);
+      } else if (P.sliding) {
+        friction(.75, dt); accelerate(wx, wy, 40, 4, dt);
+        hs = Math.hypot(P.vx, P.vy);
+        if (Math.random() < .5) spawn({ x: P.x * S, y: .15, z: P.y * S, vx: -P.vx * S * .2, vy: .8, vz: -P.vy * S * .2, life: .5, size: .3, grow: 1, color: 0xd8d0bc, op: .55 });
+        if (!inp.crouch || hs < 70 || now > P.slideUntil) { P.sliding = false; P.slideCd = now + 450; }
+      } else {
+        friction(8, dt); accelerate(wx, wy, wish, 11, dt);
+        if (now - P.landAt > 300) P.hops = 0;
+      }
+    } else if (P.wr) {
+      // --- falfutás ---
+      const n = wallNear(P.x, P.y, P.z + .8);
+      const tx = -P.wr.ny, ty = P.wr.nx, along = P.vx * tx + P.vy * ty;
+      if (jumpPress) {
+        // falugrás: elrugaszkodás a faltól, a lendület megmarad
+        const w0 = P.wr;
+        P.vx += w0.nx * 230 + wx * 40; P.vy += w0.ny * 230 + wy * 40;
+        P.vz = jumpV * 1.02; endWallrun(now); puff(720, .1, .02); shake = Math.max(shake, .15);
+        for (let i = 0; i < 8; i++) spawn({ x: (P.x - w0.nx * 9) * S, y: P.z + 1, z: (P.y - w0.ny * 9) * S, vx: (Math.random() - .5) * 3, vy: 1, vz: (Math.random() - .5) * 3, life: .4, size: .25, grow: .8, color: 0xdfe6ee, op: .6 });
+      } else if (!n || n.nx * P.wr.nx + n.ny * P.wr.ny < .9 || inp.f <= 0 || Math.abs(along) < 90 || now > P.wrUntil) {
+        endWallrun(now);
+      } else {
+        // a falra merőleges sebességet elvesszük, a fal mentén tartjuk a tempót
+        const dir = Math.sign(along), sp = Math.max(Math.abs(along), 200 * cheat);
+        P.vx = tx * dir * sp - P.wr.nx * 20; P.vy = ty * dir * sp - P.wr.ny * 20;
+        if (!aimingNow) P.a = angLerp(P.a, Math.atan2(ty * dir, tx * dir), Math.min(1, dt * 12));
+        P.vz = Math.max(P.vz - GRAV * .14 * dt, -1.5);
+        if (P.vz > 0) P.vz *= Math.max(0, 1 - 3 * dt);
+        if (Math.random() < .3) spawn({ x: (P.x - P.wr.nx * 9) * S, y: P.z + .4, z: (P.y - P.wr.ny * 9) * S, vy: .5, life: .4, size: .2, grow: .6, color: 0xdfe6ee, op: .5 });
+      }
+    } else {
+      // --- levegő: kis irányítás, A/D + egérrel gyorsítható (strafe-jump) ---
+      accelerate(wx, wy, wish, 10, dt, 24);
+      // --- falfutás indítása ---
+      const n = P.z > .5 && inp.f > 0 && hs > 120 ? wallNear(P.x, P.y, P.z + 1.2) : null;
+      if (n) {
+        const into = (P.vx * n.nx + P.vy * n.ny) / hs;
+        const same = P.wrLast && now - P.wrLastT < 900 && n.nx * P.wrLast.nx + n.ny * P.wrLast.ny > .9;
+        const tang = Math.abs(-P.vx * n.ny + P.vy * n.nx);
+        if (into < .3 && tang > 110 && !same) {
+          P.wr = n; P.wrUntil = now + 1600; P.vz = Math.max(P.vz, 2.5);
+          const right = { x: -Math.sin(yaw), y: Math.cos(yaw) };
+          P.wrSide = -(n.nx * right.x + n.ny * right.y) > 0 ? 1 : -1;
+          puff(640, .1, .016);
+        }
+      }
+    }
+
+    P.landFresh = false;
+    // vízszintes mozgás és ütközés
+    const dx = P.vx * dt, dy = P.vy * dt;
+    if (!hit(P.x + dx, P.y, 9)) P.x += dx; else P.vx = 0;
+    if (!hit(P.x, P.y + dy, 9)) P.y += dy; else P.vy = 0;
+    hs = Math.hypot(P.vx, P.vy);
+    // függőleges mozgás
+    if (!P.onGround) {
+      if (!P.wr) P.vz -= GRAV * (CH.moon ? .35 : 1) * dt;
+      P.z += P.vz * dt;
+      if (P.z <= 0) {
+        P.z = 0; P.vz = 0; P.onGround = true; P.landAt = now; P.landFresh = true; endWallrun(now); P.wrLast = null;
+        if (!inp.jump && !inp.crouch && hs > 230) puff(300, .08, .012);
+      }
+    }
+    // animáció, irány
+    if (P.moving || hs > 20) P.walk += dt * (P.sliding ? 0 : P.wr ? 16 : inp.sprint ? 14 : 10) * boost;
+    if (P.moving && !aimingNow && !P.wr && !P.sliding) P.a = angLerp(P.a, Math.atan2(wy, wx), Math.min(1, dt * 12));
+    if (aimingNow) P.a = angLerp(P.a, yaw, Math.min(1, dt * 20));
+    if (P.onGround && !P.sliding && inp.sprint && P.moving && Math.random() < .15) spawn({ x: P.x * S, y: .2, z: P.y * S, vy: .6, life: .5, size: .25, grow: .8, color: 0xc8c0a8, op: .5 });
+  }
   function update(dt, now) {
     const inp = input(), boost = P.boostUntil > now ? 1.4 : 1;
     P.recoil = Math.max(0, (P.recoil || 0) - dt * 7);
@@ -1240,23 +1372,7 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
       const len = Math.hypot(inp.f, inp.s);
       P.moving = len > .1;
       const aimingNow = aiming || P.aimT > now;
-      const speed = (inp.sprint && !aiming && inp.f > 0 ? 190 : aiming ? 80 : 120) * boost * (CH.speed ? 1.8 : 1);
-      let mx = 0, my = 0;
-      if (P.moving) {
-        const fx = Math.cos(yaw), fy = Math.sin(yaw), k = Math.min(1, len) / (len || 1);
-        mx = (fx * inp.f - fy * inp.s) * k; my = (fy * inp.f + fx * inp.s) * k;
-        P.walk += dt * (inp.sprint ? 14 : 10) * boost;
-        if (!aimingNow) P.a = angLerp(P.a, Math.atan2(my, mx), Math.min(1, dt * 12));
-        if (P.onGround && inp.sprint && Math.random() < .15) spawn({ x: P.x * S, y: .2, z: P.y * S, vy: .6, life: .5, size: .25, grow: .8, color: 0xc8c0a8, op: .5 });
-      }
-      if (aimingNow) P.a = angLerp(P.a, yaw, Math.min(1, dt * 20));
-      const ctl = P.onGround ? 1 : .6;
-      const dx = (mx * speed * ctl + P.kvx) * dt, dy = (my * speed * ctl + P.kvy) * dt;
-      if (!hit(P.x + dx, P.y, 9)) P.x += dx; else P.kvx *= -.3;
-      if (!hit(P.x, P.y + dy, 9)) P.y += dy; else P.kvy *= -.3;
-      const kd = P.onGround ? 6 : 1; P.kvx *= Math.max(0, 1 - kd * dt); P.kvy *= Math.max(0, 1 - kd * dt);
-      if (inp.jump && P.onGround) { P.vz = CH.moon ? 24 : 9.5; P.onGround = false; puff(500, .08, .012); }
-      if (!P.onGround) { P.vz -= GRAV * (CH.moon ? .35 : 1) * dt; P.z += P.vz * dt; if (P.z <= 0) { P.z = 0; P.vz = 0; P.onGround = true; } }
+      moveOnFoot(inp, len, aimingNow, boost, dt, now);
       if (CH.aim && (aiming || firing)) aimAssist(dt);
       if (CH.trigger && chatForm.hidden && !cheatOpen && triggerCheck()) fire(now);
       if (firing && chatForm.hidden) fire(now);
@@ -1328,14 +1444,22 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
   // ---------- jelenet frissítése ----------
   function placePerson(m, x, y, z, a, walk, t, o = {}) {
     const u = m.userData;
-    m.position.set(x * S, z, y * S); m.rotation.set(0, -a, 0);
+    m.position.set(x * S, z, y * S); m.rotation.order = 'YXZ';
+    // mozgási póz: 1 csúszás, 2/3 falfutás (bal/jobb fal), 4 guggolás
+    u.mvLean = lerp(u.mvLean || 0, o.mv === 1 ? .95 : 0, .25);
+    u.mvRoll = lerp(u.mvRoll || 0, o.mv === 3 ? .38 : o.mv === 2 ? -.38 : 0, .2);
+    u.mvLow = lerp(u.mvLow || 0, o.mv === 4 ? 1 : 0, .25);
+    m.rotation.set(u.mvRoll, -a, u.mvLean);
+    m.scale.y = 1 - u.mvLow * .28;
     if (o.dead) {
       const k = clamp((t * 1000 - (o.deadAt || 0)) / 450, 0, 1), e = 1 - (1 - k) * (1 - k);
       m.rotation.z = Math.PI / 2 * .95 * e; m.position.y = z * (1 - e) + Math.sin(k * Math.PI) * .9 + .35 * e; m.visible = true; return;
     }
-    const sw = Math.sin(walk || 0) * (o.air ? .2 : .7);
-    u.legs[0].rotation.z = o.air ? .5 : sw; u.legs[1].rotation.z = o.air ? -.3 : -sw;
-    m.position.y = z + (o.air ? 0 : Math.abs(Math.sin(walk || 0)) * .08);
+    const run = o.mv === 2 || o.mv === 3, air = o.air && !run;
+    const sw = Math.sin(walk || 0) * (air ? .2 : .7);
+    u.legs[0].rotation.z = air ? .5 : sw; u.legs[1].rotation.z = air ? -.3 : -sw;
+    if (o.mv === 1) { u.legs[0].rotation.z = 1.25; u.legs[1].rotation.z = .85; }
+    m.position.y = z + (air || o.mv === 1 ? 0 : Math.abs(Math.sin(walk || 0)) * .08) + u.mvLean * .12;
     const gunId = o.w >= 0 ? WEAPONS[o.w]?.id : ''; setGun(m, gunId);
     const p = o.pitch || 0;
     if (!gunId) { u.arms[0].rotation.set(0, 0, -sw * .8); u.arms[1].rotation.set(0, 0, sw * .8); }
@@ -1422,13 +1546,13 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
       placeVehicle(v.mesh, v.x, v.y, v.z, v.a, sp * fwdSign, v === P.veh ? v.steer : 0, dt);
       v.mesh.userData.tailMat.emissiveIntensity = v.wreck ? 0 : v.brake ? 1.6 : .3;
     }
-    if (!P.veh) placePerson(P.mesh, P.x, P.y, P.z, P.a, P.walk, t, { w: P.w, aim: aiming || P.aimT > now, pitch, swing: P.swing, air: !P.onGround, dead: P.dead, deadAt: P.deadAt, recoil: P.recoil, blink: P.invUntil > now });
+    if (!P.veh) placePerson(P.mesh, P.x, P.y, P.z, P.a, P.walk, t, { w: P.w, aim: aiming || P.aimT > now, pitch, swing: P.swing, air: !P.onGround, dead: P.dead, deadAt: P.deadAt, recoil: P.recoil, blink: P.invUntil > now, mv: state().mv });
     const px = P.veh ? P.veh.x : P.x, py = P.veh ? P.veh.y : P.y;
     placeTag(P.tag, px * S, (P.veh ? 3.6 : 3.2) + P.z, py * S, { name: P.u, say: P.say, sayUntil: P.sayUntil, emo: P.emo, emoUntil: P.emoUntil, dead: P.dead }, now);
     for (const r of remotes.values()) {
       ensureRemote(r);
       if (r.veh) placeVehicle(r.vm, r.rx, r.ry, 0, r.ra, r.s || 0, 0, dt);
-      else placePerson(r.pm, r.rx, r.ry, r.rz || 0, r.ra, r.walk, t, { w: r.d3 ? r.w ?? 1 : -1, aim: r.ai || r.aimLocal > now, pitch: r.p || 0, air: (r.rz || 0) > .2, dead: !!r.dead, deadAt: r.deadAt });
+      else placePerson(r.pm, r.rx, r.ry, r.rz || 0, r.ra, r.walk, t, { w: r.d3 ? r.w ?? 1 : -1, aim: r.ai || r.aimLocal > now, pitch: r.p || 0, air: (r.rz || 0) > .2, dead: !!r.dead, deadAt: r.deadAt, mv: r.mv || 0 });
       if (r.hitT > now && r.pm) r.pm.position.y += .12;
       placeTag(r.tag, r.rx * S, (r.veh ? 3.6 : 3.2) + (r.rz || 0), r.ry * S, { name: r.u + (r.d3 ? '' : ' 🗺️'), say: r.say, sayUntil: r.sayUntil, emo: r.emo, emoUntil: r.emoUntil, dead: !!r.dead, hp: r.d3 ? r.hp ?? 100 : null, esp: true, veh: !!r.veh }, now);
     }
@@ -1487,7 +1611,10 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
     if (P.veh && now - lastMouse > 1200) { yaw = angLerp(yaw, P.veh.a, Math.min(1, dt * 2.5)); pitch = lerp(pitch, -.22, Math.min(1, dt * 2)); }
     const aimNow = aiming && !P.veh && !P.dead;
     const dist = P.veh ? (11 + sp / 40) * (camFar ? 1.6 : 1) : aimNow ? 3.2 : P.dead ? 9 : (camFar ? 9 : 6.2);
-    const head = new THREE.Vector3(px * S, (P.veh ? 2.6 : 2.35) + P.z, py * S);
+    camLow = lerp(camLow, !P.veh && (P.sliding || P.crouch) ? 1 : 0, Math.min(1, dt * 12));
+    camRoll = lerp(camRoll, !P.veh && P.wr ? -P.wrSide * .12 : 0, Math.min(1, dt * 8));
+    const footSp = P.veh || P.dead ? 0 : Math.hypot(P.vx, P.vy);
+    const head = new THREE.Vector3(px * S, (P.veh ? 2.6 : 2.35 - camLow * .95) + P.z, py * S);
     const f3 = camForward(), right = new THREE.Vector3(-Math.sin(yaw), 0, Math.cos(yaw));
     const sh = P.veh || P.dead ? 0 : (aimNow ? 1 : 1.05) * shoulder;
     let want = head.clone().addScaledVector(right, sh).addScaledVector(f3, -dist);
@@ -1501,7 +1628,8 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
     camera.position.copy(camPos);
     if (shake) camera.position.add(tmpV.set((Math.random() - .5) * shake * .3, (Math.random() - .5) * shake * .3, (Math.random() - .5) * shake * .3));
     camera.lookAt(tmpV.copy(camPos).add(f3));
-    const fovT = aimNow ? 42 : 62 + Math.min(16, sp / 22);
+    if (Math.abs(camRoll) > .002) camera.rotateZ(camRoll);
+    const fovT = aimNow ? 42 : 62 + Math.min(16, sp / 22) + clamp((footSp - 190) / 14, 0, 12);
     if (Math.abs(camera.fov - fovT) > .05) { camera.fov = lerp(camera.fov, fovT, Math.min(1, dt * 10)); camera.updateProjectionMatrix(); }
     sky.position.copy(camera.position); stars.position.copy(camera.position);
     tmpV.set(-30, night ? 45 : 60, -20).normalize().multiplyScalar(650).add(camera.position);
@@ -1519,7 +1647,12 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
     const pr = promptText(), pe = $('#lobPrompt');
     if (pe.dataset.v !== pr) { pe.dataset.v = pr; pe.innerHTML = pr; pe.hidden = !pr; }
     const spd = $('#lobSpeed');
-    if (P.veh) { spd.hidden = false; spd.textContent = `${Math.round(sp * .36)} km/h${P.boostUntil > now ? ' ☕' : ''}`; } else spd.hidden = true;
+    if (P.veh) { spd.hidden = false; spd.textContent = `${Math.round(sp * .36)} km/h${P.boostUntil > now ? ' ☕' : ''}`; }
+    else if (footSp > 215 || P.hops >= 2 || P.wr) {
+      spd.hidden = false;
+      const tag = P.wr ? ' 🧱 falfutás' : P.sliding ? ' 🛝 csúszás' : P.hops >= 2 ? ` 🐇 ×${P.hops}` : '';
+      spd.textContent = `${Math.round(footSp * .36)} km/h${tag}`;
+    } else spd.hidden = true;
     const w = WEAPONS[P.w], cross = $('#l3Cross');
     const gap = 5 + (w.melee ? 0 : w.spread * 260 * (1 + P.bloom) * (aimNow ? .45 : 1) * (P.moving ? 1.4 : 1) * (P.onGround ? 1 : 2));
     cross.style.setProperty('--g', gap.toFixed(1) + 'px'); cross.hidden = !!P.veh || P.dead;
