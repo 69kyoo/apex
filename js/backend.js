@@ -27,6 +27,11 @@ const HU_ERRORS = [
   [/database error saving new user/i, 'Ez a felhasználónév már foglalt.'],
   [/failed to fetch|network/i, 'Nem érem el a szervert. Ellenőrizd az internetkapcsolatot.'],
   [/row-level security/i, 'Ezt most nem teheted meg. Lehet, hogy le vagy némítva. 🤐'],
+  [/megjelenített nevet nem használhatod/i, 'Ezt a megjelenített nevet nem használhatod (más felhasználó neve, vagy foglalt szó).'],
+  [/érvénytelen profilkép/i, 'Érvénytelen profilkép.'],
+  [/bucket not found/i, 'A profilképek tárolója még nincs beállítva (supabase/migrations/008_profile_custom.sql).'],
+  [/column .*(display_name|avatar_url|bio|status_|banner_color).* does not exist|could not find the '(display_name|avatar_url|bio|status_\w+|banner_color)' column/i, 'A profil-testreszabás adatbázisa még nincs beállítva (supabase/migrations/008_profile_custom.sql).'],
+  [/exceeded the maximum allowed size|payload too large/i, 'A kép túl nagy.'],
   [/invalid email|unable to validate email/i, 'Ez a felhasználónév nem használható. Csak betű, szám, pont, kötőjel és aláhúzás lehet benne.'],
 ];
 export function huError(err) {
@@ -39,6 +44,9 @@ export function huError(err) {
 // nem valódi e-mail-cím, senkitől nem kérjük be, és sehol nem jelenik meg.
 const LOGIN_DOMAIN = 'apex.richardatkari.hu';
 export const loginId = username => `${username.trim().toLowerCase()}@${LOGIN_DOMAIN}`;
+
+// Az online listába ennyi kerül ki magunkról
+const presenceOf = me => ({ id: me.id, username: me.username, display_name: me.display_name || null, avatar_url: me.avatar_url || null, role_label: me.role_label, color: me.color, at: Date.now() });
 
 const configured = Boolean(SUPABASE_URL && SUPABASE_KEY);
 export const api = configured ? await makeSupabase() : makeDemo();
@@ -110,6 +118,22 @@ async function makeSupabase() {
       ok(await sb.from('profiles').update(fields).eq('id', s.user.id));
       profileCache.delete(s.user.id);
     },
+    // Profilkép: avatars/<saját id>/<időbélyeg>.webp — a régieket töröljük (supabase/migrations/008_profile_custom.sql)
+    async uploadAvatar(blob) {
+      const s = ok(await sb.auth.getSession()).session, uid = s.user.id;
+      const ext = blob.type === 'image/png' ? 'png' : blob.type === 'image/jpeg' ? 'jpg' : 'webp';
+      const path = `${uid}/${Date.now()}.${ext}`;
+      const st = sb.storage.from('avatars');
+      const old = ((await st.list(uid)).data || []).map(f => `${uid}/${f.name}`);
+      ok(await st.upload(path, blob, { contentType: blob.type, cacheControl: '31536000', upsert: false }));
+      if (old.length) await st.remove(old).catch(() => {});
+      return st.getPublicUrl(path).data.publicUrl;
+    },
+    async removeAvatar() {
+      const s = ok(await sb.auth.getSession()).session, uid = s.user.id, st = sb.storage.from('avatars');
+      const old = ((await st.list(uid)).data || []).map(f => `${uid}/${f.name}`);
+      if (old.length) await st.remove(old).catch(() => {});
+    },
     profile,
     forget(id) { id ? profileCache.delete(id) : profileCache.clear(); rolesCache = null; },
     async channels() { return ok(await sb.from('channels').select('*').order('sort')); },
@@ -150,10 +174,11 @@ async function makeSupabase() {
         .on('broadcast', { event: 'typing' }, ({ payload }) => onTyping?.(payload))
         .on('broadcast', { event: 'signal' }, ({ payload }) => onSignal?.(payload))
         .subscribe(async status => {
-          if (status === 'SUBSCRIBED') await ch.track({ id: me.id, username: me.username, role_label: me.role_label, color: me.color, at: Date.now() });
+          if (status === 'SUBSCRIBED') await ch.track(presenceOf(me));
         });
       return {
-        typing: channel => ch.send({ type: 'broadcast', event: 'typing', payload: { id: me.id, username: me.username, channel } }),
+        typing: channel => ch.send({ type: 'broadcast', event: 'typing', payload: { id: me.id, username: me.username, display_name: me.display_name, channel } }),
+        retrack: () => ch.track(presenceOf(me)),
         signal: payload => ch.send({ type: 'broadcast', event: 'signal', payload: { ...payload, from: me.username } }),
       };
     },
@@ -312,6 +337,8 @@ function makeDemo() {
     async signOut() { localStorage.removeItem(SKEY); },
     async me() { return deco(load().users.find(u => u.id === meId())); },
     async updateMe(fields) { const db = load(); Object.assign(db.users.find(u => u.id === meId()), fields); save(db); },
+    async uploadAvatar(blob) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(blob); }); },
+    async removeAvatar() {},
     async profile(id) { return deco(load().users.find(u => u.id === id)); },
     forget() {},
     async channels() { const db = load(), me = deco(db.users.find(u => u.id === meId())); return db.channels.filter(c => c.min_rank <= (me?.rank || 0)).sort((a, b) => a.sort - b.sort); },
@@ -347,7 +374,7 @@ function makeDemo() {
         for (const [k, v] of peers) if (t - v.at > 7000) peers.delete(k);
         onPresence?.([me, ...bots, ...[...peers.values()].filter(p => p.id !== me.id)]);
       };
-      const beat = () => emit({ type: 'presence', p: { id: me.id, username: me.username, role_label: me.role_label, color: me.color, at: Date.now() } });
+      const beat = () => emit({ type: 'presence', p: presenceOf(me) });
       listeners.add(ev => {
         if (ev.type === 'presence') { peers.set(ev.p.id, ev.p); sync(); }
         if (ev.type === 'typing') onTyping?.(ev.payload);
@@ -355,7 +382,8 @@ function makeDemo() {
       });
       beat(); sync(); setInterval(() => { beat(); sync(); }, 3000);
       return {
-        typing: channel => emit({ type: 'typing', payload: { id: me.id, username: me.username, channel } }),
+        typing: channel => emit({ type: 'typing', payload: { id: me.id, username: me.username, display_name: me.display_name, channel } }),
+        retrack: beat,
         signal: payload => emit({ type: 'signal', payload: { ...payload, from: me.username } }),
       };
     },

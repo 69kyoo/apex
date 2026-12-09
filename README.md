@@ -14,6 +14,8 @@ Munkautasítás-nézet és csapatchat gyártósorra. Statikus weboldal (GitHub P
 **Funkciók**
 - Regisztráció csak felhasználónévvel, beosztással és jelszóval; belépés felhasználónévvel. Nem kérünk és nem tárolunk teljes nevet, törzsszámot vagy e-mail-címet.
 - Beosztások: Operátor, Technikus, Minőségellenőr, Folyamatmérnök, Csoportvezető, Műszakvezető (+ Adminisztrátor, ezt csak az adatbázisban lehet kiosztani).
+- Profil: megjelenített név, profilkép, státusz (emoji + szöveg), bemutatkozás, kártyaszín. Névre vagy profilképre kattintva előjön a profilkártya.
+- Reakciók: egérrel ráhúzva (telefonon hosszan nyomva) látszik, ki reagált.
 - Valós idejű chat csatornákkal (#általános, #91-szelektív, #100-fa, #minőség, #műszakátadás, és egy csak vezetőknek látható #vezetői csatorna), reakciókkal, @említésekkel, „ír…” jelzéssel, online-listával.
 - Az üzenetekben az alkatrész-azonosítók (pl. `C951`, `U12`, `J2`) kattinthatók: a rajzon kiemelődnek. A munkaszámok (pl. `LF003638117`) betöltik a munkát.
 - Munkautasítás-rajz: nagyítás, forgatás, húzással mozgatás, rétegek ki-be kapcsolása (jelmagyarázatra kattintva), jelölő toll visszavonással, SVG letöltés, nyomtatás.
@@ -75,6 +77,8 @@ A publikus kulcs nyugodtan lehet a kódban: a jogosultságokat az adatbázis Row
 ```sql
 update public.app_settings set signups_open = true;   -- false = újra lezárva
 ```
+
+**Profil testreszabása:** a `supabase/migrations/008_profile_custom.sql` hozzáadja a megjelenített nevet, profilképet (Supabase Storage, `avatars` tároló), bemutatkozást, státuszt és kártyaszínt. SQL Editorban egyszer le kell futtatni.
 
 **Admin kinevezése:** SQL Editorban:
 ```sql

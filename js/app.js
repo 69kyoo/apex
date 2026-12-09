@@ -20,6 +20,13 @@ const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const initials = n => (n || '?').split(/[\s._-]+/).filter(Boolean).map(w => w[0]).slice(0, 2).join('').toUpperCase();
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// megjelenített név (ha nincs beállítva, a felhasználónév)
+const dname = p => p?.display_name || p?.username || 'Törölt felhasználó';
+function avatarHtml(p, cls = 'av') {
+  const n = dname(p), uid = p?.id ? ` data-uid="${esc(p.id)}"` : '';
+  if (p?.avatar_url) return `<span class="${cls} has-img"${uid} title="${esc(n)}"><img src="${esc(p.avatar_url)}" alt="" loading="lazy" decoding="async"></span>`;
+  return `<span class="${cls}"${uid} style="background:${esc(p?.color || '#888')}" title="${esc(n)}">${initials(n)}</span>`;
+}
 
 // ---------- belépés ellenőrzése ----------
 const me = await api.me().catch(() => null);
@@ -45,9 +52,11 @@ function paintUser() {
   $('#role span').textContent = me.role_label;
   $('#role i').style.background = me.role_color;
   $('#role').title = `Beosztás: ${me.role_label}`;
-  $('#uname').textContent = me.username;
-  $('#m-name').textContent = me.username;
-  $('#m-meta').textContent = me.role_label;
+  $('#uname').textContent = dname(me);
+  $('#m-name').textContent = dname(me);
+  $('#m-meta').textContent = `@${me.username} · ${me.role_label}`;
+  const uav = $('#uAv'); uav.outerHTML = avatarHtml({ ...me, id: null }, 'u-av').replace('class="u-av', 'id="uAv" class="u-av');
+  $('#user svg').style.display = 'none';
   $('#m-color').value = me.color || '#2f855a';
   $('#mAdmin').hidden = me.rank < 9;
   $('#composer')?.classList.toggle('muted', isMuted());
@@ -70,13 +79,14 @@ document.addEventListener('click', e => {
   if (!e.target.closest('#pop') && !e.target.closest('.cmp')) $('#pop').hidden = true;
 });
 $('#m-color').addEventListener('change', async e => {
-  try { await api.updateMe({ color: e.target.value }); me.color = e.target.value; toast('Szín elmentve.'); renderMsgs(); }
+  try { await api.updateMe({ color: e.target.value }); await refreshProfile(me.id); room?.retrack?.(); room?.signal({ type: 'profile', id: me.id }); toast('Szín elmentve.'); }
   catch (err) { toast(huError(err), 3000, 'err'); }
 });
 umenu.addEventListener('click', async e => {
   const act = e.target.closest('[data-act]')?.dataset.act;
   if (!act) return;
   umenu.hidden = true;
+  if (act === 'profile') openProfileEditor();
   if (act === 'logout') { await api.signOut(); location.replace('index.html'); }
   if (act === 'admin') openAdminPanel();
   if (act === 'secrets') showSecrets();
@@ -438,17 +448,17 @@ const mentionsMe = t => new RegExp(`@${me.username.replace(/[.]/g, '\\.')}\\b`, 
 
 function msgHtml(m, prev) {
   const p = m.profile, sys = !m.user_id || m.local;
-  const name = sys ? 'Apex rendszer' : (p?.username || 'Törölt felhasználó');
+  const name = sys ? 'Apex rendszer' : dname(p);
   const cont = prev && prev.user_id === m.user_id && !prev.local && !m.local && new Date(m.created_at) - new Date(prev.created_at) < 5 * 60e3 && fmtDay(prev.created_at) === fmtDay(m.created_at);
   const mine = m.user_id === me.id;
   let body;
-  if (m.content.startsWith('/me ')) body = `<span class="me-act">${esc(p?.username || '')} ${format(m.content.slice(4))}</span>`;
+  if (m.content.startsWith('/me ')) body = `<span class="me-act">${esc(dname(p))} ${format(m.content.slice(4))}</span>`;
   else body = format(m.content);
   const reacts = groupReacts(m.reactions || []);
   const canDel = !m.local && (mine || me.rank >= 5);
   return `<div class="msg ${cont ? 'cont' : ''} ${mine ? 'mine' : ''} ${!mine && mentionsMe(m.content) ? 'mention' : ''}" data-id="${m.id}">
-    <div class="av ${sys ? 'sys' : ''}" style="background:${sys ? '' : (p?.color || '#888')}" title="${esc(name)}">${sys ? 'A' : initials(name)}</div>
-    <div class="mh"><b title="${esc(p?.username || '')}">${esc(name)}</b>${!sys && p?.rank >= 9 ? '<span class="crown" title="Adminisztrátor">👑</span>' : ''}${!sys && p?.title ? `<span class="title-chip">${esc(p.title)}</span>` : ''}${sys ? '<span class="badge" style="background:#1d3a2d">Rendszer</span>' : p ? `<span class="badge" style="background:${p.role_color}">${esc(p.role_label)}</span>` : ''}<time datetime="${m.created_at}" title="${new Date(m.created_at).toLocaleString('hu-HU')}">${fmtTime(m.created_at)}</time></div>
+    ${sys ? '<div class="av sys" title="Apex rendszer">A</div>' : avatarHtml(p || { id: m.user_id })}
+    <div class="mh"><b ${p ? `data-uid="${esc(p.id)}" class="who"` : ''} title="${p ? '@' + esc(p.username) : ''}">${esc(name)}</b>${!sys && p?.status_emoji ? `<span class="st-emo" title="${esc(p.status_text || '')}">${esc(p.status_emoji)}</span>` : ''}${!sys && p?.rank >= 9 ? '<span class="crown" title="Adminisztrátor">👑</span>' : ''}${!sys && p?.title ? `<span class="title-chip">${esc(p.title)}</span>` : ''}${sys ? '<span class="badge" style="background:#1d3a2d">Rendszer</span>' : p ? `<span class="badge" style="background:${p.role_color}">${esc(p.role_label)}</span>` : ''}<time datetime="${m.created_at}" title="${new Date(m.created_at).toLocaleString('hu-HU')}">${fmtTime(m.created_at)}</time></div>
     <div class="mb"><div class="bubble">${body}</div>${reacts}</div>
     ${m.local ? '' : `<div class="tools">${['👍', '✅', '👀', '😂', '🔥'].map(e => `<button data-react="${e}" title="Reakció">${e}</button>`).join('')}${canDel ? '<button data-del title="Törlés">🗑</button>' : ''}</div>`}
   </div>`;
@@ -457,7 +467,8 @@ function groupReacts(list) {
   if (!list.length) return '';
   const g = {};
   for (const r of list) (g[r.emoji] ||= []).push(r.user_id);
-  return `<div class="reacts">${Object.entries(g).map(([e, us]) => `<button class="${us.includes(me.id) ? 'on' : ''}" data-react="${e}" title="${us.length} reakció">${e} ${us.length}</button>`).join('')}</div>`;
+  const names = us => us.map(id => id === me.id ? 'te' : dname(state.profiles.get(id))).join(', ');
+  return `<div class="reacts">${Object.entries(g).map(([e, us]) => `<button class="${us.includes(me.id) ? 'on' : ''}" data-react="${e}" aria-label="${e} – ${esc(names(us))}">${e} ${us.length}</button>`).join('')}</div>`;
 }
 function renderMsgs(keepScroll) {
   if (!state.msgs.length) { msgsEl.innerHTML = '<div class="empty">Még nincs üzenet ebben a csatornában.<br>Írd meg az elsőt!</div>'; return; }
@@ -510,9 +521,11 @@ async function switchChannel(id) {
 msgsEl.addEventListener('click', async e => {
   const rf = e.target.closest('.rf'); if (rf) { if (!highlightRef(rf.dataset.ref)) toast(`A(z) <b>${rf.dataset.ref}</b> nincs ezen a rajzon.`, 2500); return; }
   const jb = e.target.closest('.jb'); if (jb) { const j = findJob(jb.dataset.job); j ? openJob(j) : toast('Ez a munkaszám nincs a rendszerben.', 2500, 'err'); return; }
+  const who = e.target.closest('[data-uid]'); if (who) { e.stopPropagation(); showCard(who.dataset.uid, who); return; }
   const msgEl = e.target.closest('.msg'); if (!msgEl) return;
   const id = Number(msgEl.dataset.id), m = state.msgs.find(x => x.id === id);
   const rb = e.target.closest('[data-react]');
+  if (rb && m && rb.closest('.reacts') && whoSuppress) { whoSuppress = false; return; }
   if (rb && m) {
     const emoji = rb.dataset.react, mine = (m.reactions || []).some(r => r.emoji === emoji && r.user_id === me.id);
     rb.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.4)' }, { transform: 'scale(1)' }], { duration: 250 });
@@ -641,7 +654,7 @@ api.live({
     if (m.channel_id === state.channel) appendMsg(m);
     else if (state.channels.some(c => c.id === m.channel_id)) { state.unread[m.channel_id] = (state.unread[m.channel_id] || 0) + 1; renderChanList(); }
     if (m.user_id !== me.id) {
-      if (mentionsMe(m.content)) { chime([988, 1319]); toast(`💬 <b>${esc(m.profile?.username || 'Valaki')}</b> megemlített a #${esc(m.channel_id)} csatornán.`, 4500); }
+      if (mentionsMe(m.content)) { chime([988, 1319]); toast(`💬 <b>${esc(m.profile ? dname(m.profile) : 'Valaki')}</b> megemlített a #${esc(m.channel_id)} csatornán.`, 4500); }
       else if (m.channel_id === state.channel && document.hidden) chime([660], .06);
       if (m.content.startsWith('🎉')) confetti(90);
       clearTyping(m.user_id);
@@ -651,7 +664,7 @@ api.live({
   onReaction(r) {
     const m = state.msgs.find(x => x.id === r.message_id); if (!m) return;
     m.reactions = (m.reactions || []).filter(x => !(x.user_id === r.user_id && x.emoji === r.emoji));
-    if (!r.removed) m.reactions.push({ emoji: r.emoji, user_id: r.user_id });
+    if (!r.removed) { m.reactions.push({ emoji: r.emoji, user_id: r.user_id }); profileOf(r.user_id); }
     const el = msgsEl.querySelector(`.msg[data-id="${m.id}"] .mb`);
     if (el) { el.querySelector('.reacts')?.remove(); el.insertAdjacentHTML('beforeend', groupReacts(m.reactions)); }
   },
@@ -659,7 +672,7 @@ api.live({
 
 const typers = new Map();
 function renderTyping() {
-  const names = [...typers.values()].filter(t => t.channel === state.channel).map(t => t.username);
+  const names = [...typers.values()].filter(t => t.channel === state.channel).map(t => t.display_name || t.username);
   $('#typing').innerHTML = names.length ? `${esc(names.join(', '))} ír <i></i><i></i><i></i>` : '';
 }
 function clearTyping(id) { const t = typers.get(id); if (t) { clearTimeout(t.timer); typers.delete(id); renderTyping(); } }
@@ -668,8 +681,8 @@ const room = api.room(me, {
     state.online = list.filter(Boolean);
     const uniq = [...new Map(state.online.map(p => [p.id, p])).values()];
     $('#onlineTxt').textContent = `${uniq.length} online`;
-    $('#stack').innerHTML = uniq.slice(0, 4).map(p => `<i style="background:${p.color || '#888'}" title="${esc(p.username)}">${initials(p.username)}</i>`).join('');
-    $('#onlineList').innerHTML = uniq.map(p => `<li><i class="dot"></i>${esc(p.username)}${p.id === me.id ? ' (te)' : ''}<span>${esc(p.role_label || '')}</span></li>`).join('');
+    $('#stack').innerHTML = uniq.slice(0, 4).map(p => avatarHtml(p, 'st-av').replace(/ data-uid="[^"]*"/, '')).join('');
+    $('#onlineList').innerHTML = uniq.map(p => `<li data-uid="${esc(p.id)}"><i class="dot"></i>${avatarHtml(p, 'av-s').replace(/ data-uid="[^"]*"/, '')}${esc(dname(p))}${p.id === me.id ? ' (te)' : ''}<span>${esc(p.role_label || '')}</span></li>`).join('');
   },
   onTyping(t) {
     if (t.id === me.id) return;
@@ -678,6 +691,7 @@ const room = api.room(me, {
     renderTyping();
   },
   onSignal(s) {
+    if (s.type === 'profile' && s.id && s.id !== me.id) { refreshProfile(s.id); return; }
     if (s.type === 'buzz' && s.to === me.username.toLowerCase()) {
       const c = $('#chat'); c.classList.remove('buzz'); void c.offsetWidth; c.classList.add('buzz');
       chime([200, 260, 200, 260], .07, 'square', .04);
@@ -697,20 +711,233 @@ initEffects({
     if (minutes > 0) { toast(`🤐 Az admin lenémított ${minutes} percre. Addig csak olvasni tudsz.`, 5000, 'err'); chime([300, 200], .1, 'square', .05); }
     else toast('🗣 Újra írhatsz a chatbe!', 3500);
   },
-  async onProfile(id) {
-    api.forget(id);
-    if (id === me.id) {
-      const fresh = await api.me().catch(() => null);
-      if (fresh) { const oldRank = me.rank; Object.assign(me, fresh); paintUser(); if (fresh.rank !== oldRank) { toast(`🎖 Új beosztásod: <b>${esc(me.role_label)}</b>`, 4500); loadChannels(); } }
-    }
-    const p = await api.profile(id).catch(() => null);
-    if (p) { state.profiles.set(id, p); state.msgs.forEach(m => { if (m.user_id === id) m.profile = p; }); renderMsgs(true); }
-  },
+  onProfile: id => refreshProfile(id, true),
   onChannels() { loadChannels(); },
   onCleared(ch) { if (ch === state.channel) switchChannel(ch); },
 });
 
 $('#online').addEventListener('click', () => { const l = $('#onlineList'); l.hidden = !l.hidden; $('#online').setAttribute('aria-expanded', !l.hidden); });
+
+// =====================================================================
+//  PROFILOK: ki reagált, profilkártya, profil szerkesztése
+// =====================================================================
+async function profileOf(id) {
+  if (!id) return null;
+  if (state.profiles.has(id)) return state.profiles.get(id);
+  const p = await api.profile(id).catch(() => null);
+  if (p) state.profiles.set(id, p);
+  return p;
+}
+async function refreshProfile(id, fromAdmin = false) {
+  api.forget(id);
+  if (id === me.id) {
+    const fresh = await api.me().catch(() => null);
+    if (fresh) {
+      const oldRank = me.rank; Object.assign(me, fresh); paintUser();
+      if (fromAdmin && fresh.rank !== oldRank) { toast(`🎖 Új beosztásod: <b>${esc(me.role_label)}</b>`, 4500); loadChannels(); }
+    }
+  }
+  const p = id === me.id ? me : await api.profile(id).catch(() => null);
+  if (p) { state.profiles.set(id, p); state.msgs.forEach(m => { if (m.user_id === id) m.profile = p; }); renderMsgs(true); }
+}
+
+// ---- ki reagált? (egérrel: rávisz; telefonon: hosszan nyomva) ----
+const rwho = Object.assign(document.createElement('div'), { className: 'rwho', hidden: true });
+document.body.append(rwho);
+let whoTimer, whoSuppress = false, whoBtn = null;
+function placeNear(el, box) {
+  const r = el.getBoundingClientRect();
+  box.style.left = '0px'; box.style.top = '0px'; box.hidden = false;
+  const w = box.offsetWidth, h = box.offsetHeight;
+  box.style.left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8)) + 'px';
+  box.style.top = (r.top - h - 8 > 8 ? r.top - h - 8 : Math.min(r.bottom + 8, innerHeight - h - 8)) + 'px';
+}
+async function showWho(btn, msgId = btn.closest('.msg')?.dataset.id) {
+  if (!btn.isConnected) btn = msgsEl.querySelector(`.msg[data-id="${msgId}"] .reacts button[data-react="${btn.dataset.react}"]`);
+  if (!btn) return;
+  const m = state.msgs.find(x => x.id === Number(msgId)); if (!m) return;
+  const emoji = btn.dataset.react;
+  const ids = (m.reactions || []).filter(r => r.emoji === emoji).map(r => r.user_id);
+  if (!ids.length) return;
+  whoBtn = btn;
+  const ps = await Promise.all(ids.map(profileOf));
+  if (whoBtn !== btn) return;
+  rwho.innerHTML = `<div class="rw-h"><span>${esc(emoji)}</span> ${ids.length} reakció</div><ul>${ps.map((p, i) => `<li data-uid="${esc(ids[i])}">${avatarHtml(p || { id: ids[i] }, 'av-s').replace(/ data-uid="[^"]*"/, '')}<span>${esc(dname(p))}${ids[i] === me.id ? ' <small>(te)</small>' : ''}</span></li>`).join('')}</ul>`;
+  placeNear(btn, rwho);
+}
+function hideWho() { clearTimeout(whoTimer); whoBtn = null; rwho.hidden = true; }
+msgsEl.addEventListener('pointerover', e => {
+  if (e.pointerType !== 'mouse') return;
+  const b = e.target.closest('.reacts button'); if (!b || b === whoBtn) return;
+  const mid = b.closest('.msg')?.dataset.id; clearTimeout(whoTimer); whoTimer = setTimeout(() => showWho(b, mid), 350);
+});
+msgsEl.addEventListener('pointerout', e => {
+  if (e.pointerType !== 'mouse' || !e.target.closest('.reacts button') || e.relatedTarget?.closest?.('.reacts button') === whoBtn) return;
+  if (!e.relatedTarget?.closest?.('.rwho')) hideWho();
+});
+rwho.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hideWho(); });
+msgsEl.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'mouse') return;
+  const b = e.target.closest('.reacts button'); if (!b) return;
+  whoSuppress = false; clearTimeout(whoTimer);
+  const mid = b.closest('.msg')?.dataset.id;
+  whoTimer = setTimeout(() => { whoSuppress = true; navigator.vibrate?.(15); showWho(b, mid); }, 450);
+});
+['pointerup', 'pointercancel', 'pointermove'].forEach(t => msgsEl.addEventListener(t, e => { if (e.pointerType !== 'mouse' && (t !== 'pointermove' || Math.abs(e.movementX) + Math.abs(e.movementY) > 6)) clearTimeout(whoTimer); }));
+msgsEl.addEventListener('contextmenu', e => { if (e.target.closest('.reacts button')) e.preventDefault(); });
+msgsEl.addEventListener('scroll', () => { hideWho(); hideCard(); }, { passive: true });
+rwho.addEventListener('click', e => { const li = e.target.closest('[data-uid]'); if (li) { e.stopPropagation(); const anchor = whoBtn || li; hideWho(); showCard(li.dataset.uid, anchor); } });
+document.addEventListener('click', e => { if (!e.target.closest('.rwho') && !e.target.closest('.reacts')) hideWho(); });
+
+// ---- profilkártya ----
+const pcard = Object.assign(document.createElement('div'), { className: 'pcard', hidden: true });
+document.body.append(pcard);
+function hideCard() { pcard.hidden = true; }
+document.addEventListener('click', e => { if (!e.target.closest('.pcard') && !e.target.closest('[data-uid]')) hideCard(); });
+function cardHtml(p, { preview = false } = {}) {
+  const banner = p.banner_color || p.color || '#2f855a';
+  const since = p.created_at ? new Date(p.created_at).toLocaleDateString('hu-HU', { year: 'numeric', month: 'long', day: 'numeric' }) : '';
+  const self = p.id === me.id;
+  return `<div class="pc-banner" style="background:linear-gradient(135deg, ${esc(banner)}, ${esc(p.color || banner)})"></div>
+    <div class="pc-body">
+      ${avatarHtml({ ...p, id: null }, 'pc-av')}
+      <div class="pc-name">${esc(dname(p))}${p.rank >= 9 ? ' <span title="Adminisztrátor">👑</span>' : ''}</div>
+      <div class="pc-handle">@${esc(p.username)}</div>
+      <div class="pc-tags">${p.role_label ? `<span class="badge" style="background:${esc(p.role_color)}">${esc(p.role_label)}</span>` : ''}${p.title ? `<span class="title-chip">${esc(p.title)}</span>` : ''}</div>
+      ${p.status_emoji || p.status_text ? `<div class="pc-status">${esc(p.status_emoji || '💬')} ${esc(p.status_text || '')}</div>` : ''}
+      ${p.bio ? `<div class="pc-sec"><h5>Bemutatkozás</h5><p>${esc(p.bio).replace(/\n/g, '<br>')}</p></div>` : ''}
+      ${since ? `<div class="pc-sec"><h5>Apex tag</h5><p>${since} óta</p></div>` : ''}
+      ${preview ? '' : `<div class="pc-act">${self
+        ? '<button data-pc="edit">✏️ Profil szerkesztése</button>'
+        : `<button data-pc="mention">@ Megemlítés</button><button data-pc="buzz">📳 Megbökés</button>`}</div>`}
+    </div>`;
+}
+async function showCard(id, anchor) {
+  hideWho();
+  const p = id === me.id ? me : await profileOf(id);
+  if (!p) return toast('Ez a felhasználó már nem létezik.', 2500, 'err');
+  pcard.innerHTML = cardHtml(p);
+  pcard.dataset.uid = id;
+  const r = anchor.getBoundingClientRect();
+  pcard.hidden = false;
+  const w = pcard.offsetWidth, h = pcard.offsetHeight;
+  let left = r.right + 10; if (left + w > innerWidth - 8) left = Math.max(8, r.left - w - 10);
+  if (innerWidth < 560) left = (innerWidth - w) / 2;
+  pcard.style.left = left + 'px';
+  pcard.style.top = Math.max(8, Math.min(r.top - 20, innerHeight - h - 8)) + 'px';
+}
+pcard.addEventListener('click', async e => {
+  const a = e.target.closest('[data-pc]')?.dataset.pc; if (!a) return;
+  const p = state.profiles.get(pcard.dataset.uid) || me;
+  hideCard();
+  if (a === 'edit') openProfileEditor();
+  if (a === 'mention') { input.value = (input.value && !input.value.endsWith(' ') ? input.value + ' ' : input.value) + '@' + p.username + ' '; input.focus(); autosize(); }
+  if (a === 'buzz') send('/buzz @' + p.username);
+});
+$('#onlineList').addEventListener('click', e => { const li = e.target.closest('[data-uid]'); if (li) { e.stopPropagation(); showCard(li.dataset.uid, li); } });
+
+// ---- profil szerkesztése ----
+const STATUS_PICKS = [['☕', 'Kávészünet'], ['🔧', 'Javítok valamit'], ['🍔', 'Ebédelek'], ['🎧', 'Fókuszban'], ['🚬', 'Cigiszünet'], ['😴', 'Fáradt vagyok'], ['🏠', 'Szabadnapos'], ['🔥', 'Tűzoltás']];
+const BANNERS = ['#2f855a', '#2b6cb0', '#6b46c1', '#be185d', '#c53030', '#b7791f', '#0f766e', '#1a202c', '#e3a15e', '#16c7d6'];
+
+// kép → 256×256, középre vágva, webp (ha a böngésző nem tud, jpeg)
+async function squareImage(file, size = 256) {
+  const bmp = await createImageBitmap(file).catch(() => null);
+  if (!bmp) throw new Error('Ezt a képet nem sikerült beolvasni. Próbálj JPG-t vagy PNG-t.');
+  const c = Object.assign(document.createElement('canvas'), { width: size, height: size });
+  const s = Math.min(bmp.width, bmp.height);
+  c.getContext('2d').drawImage(bmp, (bmp.width - s) / 2, (bmp.height - s) / 2, s, s, 0, 0, size, size);
+  const blob = t => new Promise(r => c.toBlob(r, t, .86));
+  let b = await blob('image/webp');
+  if (!b || b.type !== 'image/webp') b = await blob('image/jpeg');
+  return b;
+}
+
+function openProfileEditor() {
+  umenu.hidden = true; hideCard();
+  const draft = {
+    display_name: me.display_name || '', bio: me.bio || '', status_emoji: me.status_emoji || '', status_text: me.status_text || '',
+    color: me.color || '#2f855a', banner_color: me.banner_color || '', avatar_url: me.avatar_url || null,
+  };
+  let newAvatar = null, previewUrl = null;
+  const view = () => ({ ...me, ...draft, display_name: draft.display_name.trim() || null, avatar_url: previewUrl || draft.avatar_url });
+  modal(`<h2>Profilom</h2><p class="lead">Ezt látják rólad a többiek a chatben. Belépni továbbra is a felhasználóneveddel (<b>@${esc(me.username)}</b>) tudsz.</p>
+    <div class="pe">
+      <form class="pe-form" id="peForm" autocomplete="off">
+        <div class="pe-av-row">
+          <div id="peAv"></div>
+          <div class="pe-av-btns">
+            <label class="pe-btn">📷 Kép feltöltése<input type="file" id="peFile" accept="image/*" hidden></label>
+            <button type="button" class="pe-btn ghost" id="peNoAv">Kép eltávolítása</button>
+            <small>Négyzetesre vágjuk, 256×256 px.</small>
+          </div>
+        </div>
+        <label class="pe-f"><span class="pe-l">Megjelenített név <small><span id="peDnN">0</span>/32</small></span>
+          <input name="display_name" maxlength="32" placeholder="${esc(me.username)}" value="${esc(draft.display_name)}"></label>
+        <div class="pe-f">Státusz
+          <div class="pe-status"><input name="status_emoji" maxlength="8" placeholder="💬" value="${esc(draft.status_emoji)}" class="pe-emo"><input name="status_text" maxlength="60" placeholder="Mit csinálsz most?" value="${esc(draft.status_text)}"><button type="button" class="pe-x" id="peStX" title="Státusz törlése">✕</button></div>
+          <div class="pe-picks">${STATUS_PICKS.map(([e, t]) => `<button type="button" data-st="${e}|${esc(t)}" title="${esc(t)}">${e}</button>`).join('')}</div>
+        </div>
+        <label class="pe-f"><span class="pe-l">Bemutatkozás <small><span id="peBioN">0</span>/160</small></span>
+          <textarea name="bio" maxlength="160" rows="3" placeholder="Pár szó magadról: melyik soron vagy, mit szeretsz csinálni…">${esc(draft.bio)}</textarea></label>
+        <div class="pe-colors">
+          <label class="pe-f">Saját szín <input type="color" name="color" value="${esc(draft.color)}"></label>
+          <div class="pe-f">Kártya színe
+            <div class="pe-sw">${BANNERS.map(c => `<button type="button" data-bn="${c}" style="background:${c}" class="${draft.banner_color === c ? 'on' : ''}"></button>`).join('')}<button type="button" data-bn="" class="auto ${draft.banner_color ? '' : 'on'}" title="Ugyanaz, mint a saját szín">A</button></div>
+          </div>
+        </div>
+        <div class="pe-foot"><span id="peMsg"></span><button type="submit" class="pe-save">Mentés</button></div>
+      </form>
+      <div class="pe-prev"><small>Előnézet</small><div class="pcard static" id="pePrev"></div></div>
+    </div>`);
+  $('#modal .modal-box').classList.add('wide');
+  const f = $('#peForm');
+  const paint = () => {
+    $('#peAv').innerHTML = avatarHtml({ ...view(), id: null }, 'pe-av');
+    $('#pePrev').innerHTML = cardHtml(view(), { preview: true });
+    $('#peDnN').textContent = draft.display_name.length;
+    $('#peBioN').textContent = draft.bio.length;
+    $('#peNoAv').hidden = !(previewUrl || draft.avatar_url);
+    f.querySelectorAll('[data-bn]').forEach(b => b.classList.toggle('on', b.dataset.bn === draft.banner_color));
+  };
+  paint();
+  f.addEventListener('input', e => { if (e.target.name && e.target.name in draft) { draft[e.target.name] = e.target.value; paint(); } });
+  f.addEventListener('click', e => {
+    const st = e.target.closest('[data-st]');
+    if (st) { [draft.status_emoji, draft.status_text] = st.dataset.st.split('|'); f.status_emoji.value = draft.status_emoji; f.status_text.value = draft.status_text; paint(); }
+    const bn = e.target.closest('[data-bn]'); if (bn) { draft.banner_color = bn.dataset.bn; paint(); }
+  });
+  $('#peStX').onclick = () => { draft.status_emoji = draft.status_text = ''; f.status_emoji.value = f.status_text.value = ''; paint(); };
+  $('#peFile').onchange = async e => {
+    const file = e.target.files[0]; if (!file) return;
+    if (file.size > 15e6) return toast('Ez a kép túl nagy (max. 15 MB).', 3000, 'err');
+    try {
+      newAvatar = await squareImage(file);
+      if (previewUrl?.startsWith('blob:')) URL.revokeObjectURL(previewUrl);
+      previewUrl = URL.createObjectURL(newAvatar); paint();
+    } catch (err) { toast(huError(err), 3500, 'err'); }
+  };
+  $('#peNoAv').onclick = () => { newAvatar = null; previewUrl = null; draft.avatar_url = null; $('#peFile').value = ''; paint(); };
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = f.querySelector('.pe-save'), msg = $('#peMsg');
+    btn.disabled = true; msg.textContent = 'Mentés…';
+    try {
+      const fields = {
+        display_name: draft.display_name.trim() || null, bio: draft.bio.trim() || null,
+        status_emoji: draft.status_emoji.trim() || null, status_text: draft.status_text.trim() || null,
+        color: draft.color, banner_color: draft.banner_color || null, avatar_url: draft.avatar_url,
+      };
+      if (newAvatar) { msg.textContent = 'Kép feltöltése…'; fields.avatar_url = await api.uploadAvatar(newAvatar); }
+      else if (!draft.avatar_url && me.avatar_url) await api.removeAvatar();
+      await api.updateMe(fields);
+      await refreshProfile(me.id);
+      room?.retrack?.(); room?.signal({ type: 'profile', id: me.id });
+      $('#modal').hidden = true;
+      toast('Profil elmentve. ✨'); chime([523, 784]);
+    } catch (err) { msg.textContent = huError(err); btn.disabled = false; }
+  });
+}
 
 // =====================================================================
 //  MVR
@@ -740,6 +967,7 @@ async function loadMvrLog() {
 //  TITKOK ÉS MODÁLOK
 // =====================================================================
 function modal(html) {
+  $('#modal .modal-box')?.classList.remove('wide');
   $('#modalBody').innerHTML = html; $('#modal').hidden = false;
   $('#modal .modal-x').focus();
 }
