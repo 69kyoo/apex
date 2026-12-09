@@ -18,6 +18,7 @@ export const SIGNUPS_CLOSED_MSG = 'Új fiókot most nem lehet létrehozni. Ha ke
 
 const HU_ERRORS = [
   [/regisztráció jelenleg le van zárva/i, SIGNUPS_CLOSED_MSG],
+  [/could not find the function public\.casino_(pay|transfers_list|inbox|freespin)|function public\.casino_(pay|transfers_list|inbox|freespin).* does not exist/i, 'Az utalás és az ingyen pörgetés adatbázisa még nincs beállítva (supabase/migrations/010_pay_freespin.sql).'],
   [/could not find the function public\.casino|function public\.casino_\w+.* does not exist/i, 'A kaszinó adatbázisa még nincs beállítva (supabase/migrations/005_casino.sql).'],
   [/invalid login credentials/i, 'Hibás belépési adatok. Ellenőrizd a felhasználónevet és a jelszót.'],
   [/already registered|already exists/i, 'Ez a felhasználónév már foglalt.'],

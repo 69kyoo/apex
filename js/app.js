@@ -69,6 +69,11 @@ api.casino?.('casino_state').then(st => {
   if (!st) return;
   $('#czBal').textContent = Math.floor(st.balance).toLocaleString('hu-HU');
   $('#czDot').hidden = !st.daily_ready;
+  // új bejövő coin utalások (010_pay_freespin.sql)
+  return api.casino('casino_inbox').then(rows => (rows || []).forEach(t => {
+    const from = state.profiles.get(t.from_id)?.username || t.from_name || 'Valaki';
+    toast(`🪙 <b>${esc(from)}</b> küldött neked <b>${Math.floor(t.amount).toLocaleString('hu-HU')} coint</b>${t.note ? `: „${esc(t.note)}”` : '.'}`, 6000);
+  }));
 }).catch(() => {});
 if (api.mode === 'demo') { const p = $('#modePill'); p.hidden = false; p.textContent = 'Demó mód'; p.title = 'Nincs Supabase beállítva: az adatok csak ebben a böngészőben tárolódnak.'; }
 
@@ -815,7 +820,7 @@ function cardHtml(p, { preview = false } = {}) {
       ${since ? `<div class="pc-sec"><h5>Apex tag</h5><p>${since} óta</p></div>` : ''}
       ${preview ? '' : `<div class="pc-act">${self
         ? '<button data-pc="edit">✏️ Profil szerkesztése</button>'
-        : `<button data-pc="mention">@ Megemlítés</button><button data-pc="buzz">📳 Megbökés</button><button data-pc="troll" title="Trollkodás coinért">😈</button>`}</div>`}
+        : `<button data-pc="mention">@ Megemlítés</button><button data-pc="buzz">📳 Megbökés</button><button data-pc="pay" title="Coin küldése">🪙</button><button data-pc="troll" title="Trollkodás coinért">😈</button>`}</div>`}
     </div>`;
 }
 async function showCard(id, anchor) {
@@ -840,6 +845,7 @@ pcard.addEventListener('click', async e => {
   if (a === 'mention') { input.value = (input.value && !input.value.endsWith(' ') ? input.value + ' ' : input.value) + '@' + p.username + ' '; input.focus(); autosize(); }
   if (a === 'buzz') send('/buzz @' + p.username);
   if (a === 'troll') openTrollShop(p.id);
+  if (a === 'pay') location.href = 'casino.html?pay=' + encodeURIComponent(p.id);
 });
 $('#onlineList').addEventListener('click', e => { const li = e.target.closest('[data-uid]'); if (li) { e.stopPropagation(); showCard(li.dataset.uid, li); } });
 

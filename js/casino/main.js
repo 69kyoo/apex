@@ -3,6 +3,7 @@
 // =====================================================================
 import { api } from '../backend.js';
 import { $, call, setBalance, balance, toast, sfx, coinBurst, fmt, esc, reduce, sleep } from './core.js';
+import { payModal, transfersCard, checkInbox, freespinSection, freespinModal, startCountdowns } from './extras.js';
 
 const GAMES = {
   plinko:    { title: 'Plinko',          sub: 'Ejtsd le a golyót a tüskék között.',              load: () => import('./games/plinko.js') },
@@ -86,6 +87,7 @@ async function refresh() {
   const btn = $('#dailyBtn');
   btn.hidden = !state.daily_ready;
   $('#dailyTxt').textContent = `Napi bónusz +${fmt(state.daily_amount)}`;
+  $('#fsBtn').hidden = !Object.values(state.freespins || {}).some(f => f.ready);
   return state;
 }
 async function claimDaily(fromEl) {
@@ -111,8 +113,20 @@ function dailyModal() {
 }
 $('#dailyBtn').addEventListener('click', dailyModal);
 
+// ---------------------------------------------------------------- utalás + ingyen pörgetés
+const openPay = to => payModal({ me, to, onDone: async () => { await refresh(); if (!unmount) renderLobby(); } });
+$('#payBtn').addEventListener('click', () => openPay());
+function openSpin(kind) {
+  if (!state?.freespins) return;
+  freespinModal(kind, state.freespins, { onDone: async () => { await refresh(); if (!unmount) renderLobby(); } });
+}
+$('#fsBtn').addEventListener('click', () => {
+  const k = ['weekly', 'daily', 'hourly'].find(k => state?.freespins?.[k]?.ready);
+  if (k) openSpin(k);
+});
+
 // ---------------------------------------------------------------- lobbi
-const GAME_LABEL = { plinko: 'Plinko', wheel: 'Káosz Kerék', crash: 'Crash', avia: 'Tengeri Pilóta', roulette: 'Rulett', blackjack: 'Blackjack', daily: 'Napi bónusz', admin: 'Admin jóváírás', gift: 'Ajándék' };
+const GAME_LABEL = { plinko: 'Plinko', wheel: 'Káosz Kerék', crash: 'Crash', avia: 'Tengeri Pilóta', roulette: 'Rulett', blackjack: 'Blackjack', daily: 'Napi bónusz', admin: 'Admin jóváírás', gift: 'Ajándék', freespin: 'Ingyen pörgetés', pay_in: 'Kapott utalás', pay_out: 'Küldött utalás', troll: 'Troll bolt' };
 const ago = iso => { const s = (Date.now() - new Date(iso)) / 1000; return s < 60 ? 'most' : s < 3600 ? `${Math.floor(s / 60)} perce` : s < 86400 ? `${Math.floor(s / 3600)} órája` : new Date(iso).toLocaleDateString('hu-HU'); };
 
 async function renderLobby() {
@@ -129,13 +143,19 @@ async function renderLobby() {
         <div class="s-foot">${ready ? `Ma még felveheted: <b>+${fmt(state.daily_amount)} coin</b>` : `Mai bónusz felvéve. Holnap: <b>+${fmt(state?.daily_amount || 250)} coin</b>`}</div>
       </aside>
     </section>
+    <section class="fs" id="fsSec" aria-label="Ingyen pörgetések"></section>
+    <h2 class="sec-h">Játékok</h2>
     <section class="games" aria-label="Játékok">
       ${Object.entries(GAMES).map(([id, g]) => `<button class="chip" data-game="${id}"><span class="pin1"></span><span class="art">${ART[id]}</span><span class="txt"><b>${g.title}</b><span>${g.sub}</span></span></button>`).join('')}
     </section>
     <section class="board">
       <div class="card"><h2>Ranglista</h2><ol class="rank" id="rank"><li class="empty">Betöltés…</li></ol></div>
       <div class="card"><h2>Az utolsó köreid</h2>${state?.history?.length ? `<ul class="hist">${state.history.map(h => { const d = h.payout - h.bet; return `<li><span>${GAME_LABEL[h.game] || h.game}</span><span class="d ${d >= 0 ? 'plus' : 'minus'}">${d >= 0 ? '+' : '−'}${fmt(Math.abs(d))}</span><time>${ago(h.created_at)}</time></li>`; }).join('')}</ul>` : '<p class="empty">Még nem játszottál. Válassz egy játékot fent.</p>'}</div>
+      <div class="card" id="trCard"></div>
     </section>`;
+  freespinSection($('#fsSec'), state?.freespins, { onSpin: openSpin });
+  startCountdowns(async () => { await refresh(); if (!unmount) renderLobby(); });
+  transfersCard($('#trCard'), { me, onPay: () => openPay() });
   // kurzorra dőlő chipek
   view.querySelectorAll('.chip').forEach(c => {
     c.addEventListener('pointermove', e => {
@@ -172,5 +192,8 @@ $('#home').addEventListener('click', () => { location.hash = ''; });
 await refresh();
 await route();
 document.body.classList.remove('booting');
-if (state?.daily_ready) { await sleep(500); dailyModal(); }
+checkInbox();
+const payTo = new URLSearchParams(location.search).get('pay');
+if (payTo) { history.replaceState(null, '', location.pathname + location.hash); openPay(payTo); }
+else if (state?.daily_ready) { await sleep(500); dailyModal(); }
 if (api.mode === 'demo') toast('Demó mód: a coinok csak ebben a böngészőben tárolódnak.', '', 4200);

@@ -19,7 +19,6 @@ function wallet(d, uid) {
 }
 function take(w, bet) {
   if (!Number.isFinite(bet) || bet < 1) fail('A tét legalább 1 coin.');
-  if (bet > 1e6) fail('A tét legfeljebb 1 000 000 coin.');
   if (w.balance < bet) fail('Nincs elég coinod ehhez a téthez.');
   w.balance -= bet;
 }
@@ -31,6 +30,21 @@ function settle(d, w, uid, game, bet, pay) {
   return w.balance;
 }
 const dailyAmount = s => 250 * Math.min(Math.max(s, 1), 7);
+
+// Ingyen pörgetés (ugyanaz, mint a 010_pay_freespin.sql casino_fs_config-ja)
+const FS = {
+  hourly: { secs: 3600, values: [20, 30, 50, 75, 100, 150, 250, 500, 1000] },
+  daily: { secs: 86400, values: [200, 300, 500, 750, 1000, 1500, 2500, 5000, 10000] },
+  weekly: { secs: 604800, values: [1500, 2500, 4000, 6000, 8000, 12000, 20000, 40000, 100000] },
+};
+const FS_WEIGHTS = [24, 20, 18, 13, 10, 7, 5, 2, 1];
+function fsStatus(w) {
+  w.fs ??= {};
+  return Object.fromEntries(Object.entries(FS).map(([k, c]) => {
+    const nxt = w.fs[k] ? w.fs[k] + c.secs * 1000 : 0, ready = !w.fs[k] || nxt <= Date.now();
+    return [k, { ready, next: ready ? null : new Date(nxt).toISOString(), values: c.values, weights: FS_WEIGHTS }];
+  }));
+}
 
 const PLINKO = {
   '8low': [5.6, 2.1, 1.1, 1, 0.5, 1, 1.1, 2.1, 5.6], '8mid': [13, 3, 1.3, 0.7, 0.4, 0.7, 1.3, 3, 13], '8high': [29, 4, 1.5, 0.3, 0.2, 0.3, 1.5, 4, 29],
@@ -96,7 +110,7 @@ const FN = {
     return {
       balance: w.balance, streak: w.last_daily && w.last_daily >= dayBefore(t) ? w.streak : 0,
       daily_ready: w.last_daily !== t, daily_amount: dailyAmount(w.last_daily === t ? w.streak + 1 : next),
-      next_daily: tomorrow.toISOString(), won_total: w.won_total,
+      next_daily: tomorrow.toISOString(), won_total: w.won_total, freespins: fsStatus(w),
       history: d.rounds.filter(r => r.uid === uid).slice(0, 12),
     };
   },
@@ -107,6 +121,38 @@ const FN = {
     Object.assign(w, { streak: s, last_daily: t }); w.balance += amt;
     d.rounds.unshift({ uid, game: 'daily', bet: 0, payout: amt, created_at: new Date().toISOString() });
     return { balance: w.balance, amount: amt, streak: s };
+  },
+  casino_freespin(d, w, uid, { p_kind }) {
+    const c = FS[p_kind] || fail('Ismeretlen pörgetés.');
+    if (!fsStatus(w)[p_kind].ready) fail('Ezt a pörgetést még nem használhatod. Nézz vissza később.');
+    const index = pick(c.values.map((_, i) => i), FS_WEIGHTS), amount = c.values[index];
+    w.fs[p_kind] = Date.now(); w.balance += amount;
+    d.rounds.unshift({ uid, game: 'freespin', bet: 0, payout: amount, created_at: new Date().toISOString() });
+    return { balance: w.balance, amount, index, kind: p_kind, freespins: fsStatus(w) };
+  },
+  casino_pay(d, w, uid, { p_to, p_amount, p_note }) {
+    if (!p_to) fail('Válaszd ki, kinek küldöd.');
+    if (p_to === uid) fail('Saját magadnak nem küldhetsz coint.');
+    if (!Number.isFinite(p_amount) || p_amount < 1) fail('Legalább 1 coint küldj.');
+    if (w.balance < p_amount) fail(`Nincs elég coinod. Egyenleg: ${w.balance}`);
+    const to = wallet(d, p_to), note = String(p_note || '').trim().slice(0, 80) || null, at = new Date().toISOString();
+    w.balance -= p_amount; to.balance += p_amount;
+    d.transfers ??= []; d.transfers.unshift({ id: Date.now(), from: uid, to: p_to, amount: p_amount, note, created_at: at });
+    d.rounds.unshift({ uid, game: 'pay_out', bet: p_amount, payout: 0, created_at: at }, { uid: p_to, game: 'pay_in', bet: 0, payout: p_amount, created_at: at });
+    return { balance: w.balance, amount: p_amount, to: null };
+  },
+  casino_transfers_list(d, w, uid) {
+    return (d.transfers || []).filter(t => t.from === uid || t.to === uid).slice(0, 20).map(t => ({
+      id: t.id, amount: t.amount, note: t.note, created_at: t.created_at, dir: t.from === uid ? 'out' : 'in',
+      other_id: t.from === uid ? t.to : t.from, other_name: null, other_color: '#5bf0e0',
+    }));
+  },
+  casino_inbox(d, w, uid) {
+    const seen = w.pay_seen_at || '';
+    const res = (d.transfers || []).filter(t => t.to === uid && t.created_at > seen).reverse()
+      .map(t => ({ amount: t.amount, note: t.note, created_at: t.created_at, from_id: t.from, from_name: null }));
+    w.pay_seen_at = new Date().toISOString();
+    return res;
   },
   casino_top(d) {
     return Object.entries(d.w || {}).map(([uid, w]) => ({ username: uid === 'me' ? 'te' : uid.replace(/^u-/, '').slice(0, 8), balance: w.balance, won_total: w.won_total }))

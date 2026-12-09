@@ -79,7 +79,7 @@ main{transition:opacity .4s}
 .chip .txt span{color:var(--muted);font-size:14px}
 .chip .pin1{position:absolute;top:12px;left:14px;width:7px;height:7px;border-radius:50%;background:rgba(233,236,226,.45)}
 
-.board{margin-top:34px;display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.board{margin-top:34px;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:22px}
 .card{padding:18px 20px;border-radius:12px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line)}
 .card h2{font:600 17px var(--display);margin-bottom:12px}
 .rank{list-style:none;padding:0;display:grid;gap:6px;counter-reset:r}
@@ -204,6 +204,60 @@ main{transition:opacity .4s}
 .wbets .chipv{position:absolute;right:-4px;top:-6px;min-width:24px;height:22px;padding:0 5px;border-radius:11px;display:grid;place-items:center;
   font:700 11px/1 var(--display);color:#2a1405;background:radial-gradient(circle at 35% 30%,#ffe2b4,var(--copper) 60%,var(--copper-d));box-shadow:0 2px 5px rgba(0,0,0,.5)}
 
+/* ---------- utalás + ingyen pörgetés ---------- */
+.paybtn,.fsbtn{display:flex;align-items:center;gap:7px;height:38px;padding:0 14px;border:0;border-radius:19px;cursor:pointer;
+  font:700 14px var(--display);background:#123d2f;color:var(--silk);box-shadow:inset 0 0 0 1px var(--line)}
+.paybtn svg{width:17px;height:17px}
+.paybtn:hover,.fsbtn:hover{background:#18503e}
+.fsbtn{background:linear-gradient(180deg,#8ff8ec,var(--led) 55%,#2bbfb1);color:#03211d;box-shadow:0 0 14px rgba(91,240,224,.35)}
+.fsbtn:hover{background:linear-gradient(180deg,#a9fbf2,#7af5e8 55%,#3fd3c5)}
+.fsbtn[hidden]{display:none}
+.sec-h{font:700 20px var(--display);margin:0 0 14px;display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.sec-h small{font:400 14px var(--body);color:var(--muted)}
+.fs{margin-bottom:34px}
+.fs-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}
+.fs-card{display:grid;grid-template-columns:92px 1fr;gap:14px;align-items:center;padding:14px 16px;border:0;border-radius:12px;text-align:left;
+  background:var(--panel);box-shadow:inset 0 0 0 1px var(--line);cursor:pointer;transition:transform .2s var(--ease),box-shadow .2s}
+.fs-card.ready{box-shadow:inset 0 0 0 1px rgba(91,240,224,.45),0 0 26px rgba(91,240,224,.12)}
+.fs-card.ready:hover{transform:translateY(-3px);box-shadow:inset 0 0 0 1px var(--led),0 12px 30px rgba(0,0,0,.35)}
+.fs-card:disabled{cursor:default;opacity:.62}
+.fs-wheel svg{width:92px;height:92px;display:block}
+.fs-card.ready .fs-wheel svg{animation:fsspin 9s linear infinite}
+@keyframes fsspin{to{transform:rotate(360deg)}}
+.fs-txt{display:grid;gap:2px}
+.fs-txt b{font:700 19px var(--display)}
+.fs-txt>span{color:var(--muted);font-size:13px}
+.fs-top b{font-size:13px;color:var(--copper-l)}
+.fs-st{margin-top:6px;font:700 14px var(--display)!important;color:var(--led)!important;font-variant-numeric:tabular-nums}
+.fs-card:disabled .fs-st{color:var(--muted)!important}
+
+.modal-box{position:relative}
+.modal-box .x{position:absolute;top:10px;right:12px;width:34px;height:34px;border:0;border-radius:8px;background:none;color:var(--muted);font-size:24px;line-height:1;cursor:pointer}
+.modal-box .x:hover{background:rgba(255,255,255,.06);color:var(--silk)}
+.modal-box.pay{width:min(460px,94vw);text-align:left;display:grid;gap:14px}
+.modal-box.pay p{margin:0}
+.txt-in{width:100%;height:42px;padding:0 12px;border:0;border-radius:8px;background:#020c09;color:var(--silk);box-shadow:inset 0 0 0 1px var(--line)}
+.txt-in:focus{outline:none;box-shadow:inset 0 0 0 2px var(--copper)}
+.who{display:grid;gap:3px;max-height:190px;overflow:auto;padding:4px;border-radius:8px;background:#020c09;box-shadow:inset 0 0 0 1px var(--line)}
+.who button{display:grid;grid-template-columns:12px 1fr auto;align-items:center;gap:10px;padding:8px 10px;border:0;border-radius:6px;background:none;cursor:pointer;text-align:left}
+.who button:hover{background:rgba(255,255,255,.05)}
+.who button[aria-selected="true"]{background:#18503e;box-shadow:inset 0 0 0 1px rgba(227,161,94,.55)}
+.who i{width:10px;height:10px;border-radius:50%}
+.who small{color:var(--muted);font-size:12px}
+.who .empty{padding:8px 10px}
+.pay-amt{grid-template-columns:1fr auto auto auto}
+.pay-bal{color:var(--muted);font-size:13px}.pay-bal b{color:var(--led)}
+.modal-box.pay .go{font-size:16px}
+.card h2 .pay-new{float:right;height:30px;font-size:13px;margin-top:-4px}
+.hist.tr li span small{color:var(--muted)}
+.fs-box{width:min(460px,94vw)}
+.fs-big{position:relative;width:min(340px,76vw);aspect-ratio:1;margin:4px auto 10px}
+.fs-big canvas{width:100%;height:100%;display:block;filter:drop-shadow(0 12px 30px rgba(0,0,0,.5))}
+.fs-ptr{position:absolute;left:50%;top:-6px;width:28px;height:34px;transform:translateX(-50%);
+  background:linear-gradient(180deg,#8ff8ec,var(--led));clip-path:polygon(0 0,100% 0,50% 100%);filter:drop-shadow(0 2px 4px rgba(0,0,0,.6))}
+.fs-amt{min-height:46px;opacity:0;transform:scale(.6);transition:opacity .3s,transform .4s var(--pop)}
+.fs-amt.show{opacity:1;transform:none}
+
 @media (max-width:900px){
   .game{grid-template-columns:minmax(0,1fr)}
   .rt{gap:2px}.rt button{min-width:0;padding:0}
@@ -216,6 +270,7 @@ main{transition:opacity .4s}
 @media (max-width:560px){
   .brand{font-size:17px}.back span{display:none}.led{font-size:18px;min-width:5ch}
   .daily #dailyTxt{display:none}
+  .paybtn .lbl,.fsbtn .lbl{display:none}.paybtn,.fsbtn{padding:0 11px}.cz-top{gap:10px}.top-right{gap:8px}
 }
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
