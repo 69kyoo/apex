@@ -365,6 +365,8 @@ export function openLobby({ api, me, toast, unlock, chime }) {
   }
   net.event({ id: me.id, k: 'hi', u: me.username }); sendState(true);
   setTimeout(() => sendState(true), 600);
+  // háttérbe tett lapon a rajzolás leáll, de a jelenlétet továbbra is küldjük
+  const beat = setInterval(() => sendState(false), 1000);
 
   // demóban két „kolléga” sétálgat, hogy ne legyen üres
   const bots = api.mode === 'demo' ? [
@@ -643,7 +645,7 @@ export function openLobby({ api, me, toast, unlock, chime }) {
   toast('🏭 Üdv az <b>Apex udvaron</b>! Aki most bent van, azt itt látod.', 3500);
 
   function close() {
-    cancelAnimationFrame(raf); engineOff();
+    cancelAnimationFrame(raf); clearInterval(beat); engineOff();
     try { net.event({ id: me.id, k: 'bye' }); } catch { }
     setTimeout(() => net.leave(), 150);
     removeEventListener('keydown', onKey, true); removeEventListener('keyup', onKey, true);
