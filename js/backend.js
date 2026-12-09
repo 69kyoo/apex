@@ -22,6 +22,7 @@ const HU_ERRORS = [
   [/rate limit|too many/i, 'Túl sok próbálkozás. Várj egy percet, és próbáld újra.'],
   [/database error saving new user/i, 'Ez a felhasználónév már foglalt.'],
   [/failed to fetch|network/i, 'Nem érem el a szervert. Ellenőrizd az internetkapcsolatot.'],
+  [/row-level security/i, 'Ezt most nem teheted meg. Lehet, hogy le vagy némítva. 🤐'],
   [/invalid email|unable to validate email/i, 'Ez a felhasználónév nem használható. Csak betű, szám, pont, kötőjel és aláhúzás lehet benne.'],
 ];
 export function huError(err) {
@@ -98,6 +99,7 @@ async function makeSupabase() {
       profileCache.delete(s.user.id);
     },
     profile,
+    forget(id) { id ? profileCache.delete(id) : profileCache.clear(); rolesCache = null; },
     async channels() { return ok(await sb.from('channels').select('*').order('sort')); },
     async messages(channelId, limit = 80) {
       const rows = ok(await sb.from('messages')
@@ -143,6 +145,33 @@ async function makeSupabase() {
         signal: payload => ch.send({ type: 'broadcast', event: 'signal', payload: { ...payload, from: me.username } }),
       };
     },
+    events(onEvent) {
+      return sb.channel('apex-events')
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'admin_events' }, ({ new: e }) => onEvent?.(e))
+        .subscribe();
+    },
+    async banner() {
+      const rows = ok(await sb.from('admin_events').select('*').eq('kind', 'banner').order('created_at', { ascending: false }).limit(1));
+      return rows[0] || null;
+    },
+    admin: {
+      users: async () => Promise.all((ok(await sb.rpc('admin_users')) || []).map(decorate)),
+      stats: async () => ok(await sb.rpc('admin_stats')),
+      setRole: async (id, role) => { ok(await sb.rpc('admin_set_role', { p_user: id, p_role: role })); profileCache.delete(id); },
+      setTitle: async (id, title) => { ok(await sb.rpc('admin_set_title', { p_user: id, p_title: title || '' })); profileCache.delete(id); },
+      mute: async (id, minutes) => { ok(await sb.rpc('admin_mute', { p_user: id, p_minutes: minutes })); profileCache.delete(id); },
+      deleteUser: async id => { ok(await sb.rpc('admin_delete_user', { p_user: id })); profileCache.delete(id); },
+      saveChannel: async c => ok(await sb.rpc('admin_save_channel', { p_id: c.id, p_name: c.name, p_description: c.description || '', p_min_rank: +c.min_rank || 0, p_sort: +c.sort || 100 })),
+      allChannels: async () => ok(await sb.from('channels').select('*').order('sort')),
+      deleteChannel: async id => ok(await sb.rpc('admin_delete_channel', { p_id: id })),
+      clearChannel: async id => ok(await sb.rpc('admin_clear_channel', { p_id: id })),
+      announce: async (channel, text) => ok(await sb.rpc('admin_announce', { p_channel: channel, p_content: text })),
+      event: async (kind, target = null, payload = {}) => ok(await sb.rpc('admin_event', { p_kind: kind, p_target: target, p_payload: payload })),
+      log: async () => {
+        const rows = ok(await sb.from('admin_log').select('*').order('created_at', { ascending: false }).limit(150));
+        return Promise.all(rows.map(async r => ({ ...r, actor_name: (await profile(r.actor))?.username || '—' })));
+      },
+    },
     async submitScore(score, game = 'nyomvonal') { ok(await sb.from('highscores').insert({ score, game })); },
     async topScores(game = 'nyomvonal') {
       const rows = ok(await sb.from('highscores').select('score, user_id, created_at').eq('game', game).order('score', { ascending: false }).limit(40));
@@ -185,12 +214,9 @@ function makeDemo() {
       { id: 10, channel_id: 'vezetoi', user_id: null, content: 'Ezt a csatornát csak csoportvezetőtől felfelé látjátok. 🤫', created_at: new Date(now - 280 * min).toISOString() },
     ],
     reactions: [{ message_id: 4, user_id: 'u-bela', emoji: '👀' }, { message_id: 3, user_id: 'u-anna', emoji: '😂' }],
+    channels: null, events: [], log: [],
     scores: [{ user_id: 'u-tomi', score: 340, created_at: new Date(now - 2e8).toISOString() }, { user_id: 'u-anna', score: 210, created_at: new Date(now - 3e8).toISOString() }],
   });
-  const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || seed(); } catch { return seed(); } };
-  const save = db => localStorage.setItem(KEY, JSON.stringify(db));
-  if (!localStorage.getItem(KEY)) save(seed());
-
   const CHANNELS = [
     { id: 'altalanos', name: 'általános', description: 'Mindenkinek, mindenről', min_rank: 0 },
     { id: '91-szelektiv', name: '91-szelektív', description: 'Szelektív forrasztó állomás', min_rank: 0 },
@@ -199,12 +225,21 @@ function makeDemo() {
     { id: 'muszakatadas', name: 'műszakátadás', description: 'Átadás-átvétel, MVR bejegyzések', min_rank: 0 },
     { id: 'vezetoi', name: 'vezetői', description: 'Csak csoportvezetőtől felfelé', min_rank: 4 },
   ];
+  const load = () => {
+    let db; try { db = JSON.parse(localStorage.getItem(KEY)) || seed(); } catch { db = seed(); }
+    db.channels ||= CHANNELS.map((c, i) => ({ ...c, sort: (i + 1) * 10 }));
+    db.events ||= []; db.log ||= [];
+    return db;
+  };
+  const save = db => localStorage.setItem(KEY, JSON.stringify(db));
+  if (!localStorage.getItem(KEY)) save(seed());
+
   const sha = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('apex:' + s)))].map(b => b.toString(16).padStart(2, '0')).join('');
   const deco = u => {
     if (!u) return null;
     const r = DEFAULT_ROLES.find(x => x.key === u.role) || DEFAULT_ROLES[0];
     const { pw, ...rest } = u;
-    return { ...rest, organization: 'Debrecen Mfg', role_label: r.label, role_color: r.color, rank: r.rank };
+    return { title: null, muted_until: null, ...rest, organization: 'Debrecen Mfg', role_label: r.label, role_color: r.color, rank: r.rank };
   };
   const meId = () => localStorage.getItem(SKEY);
   const full = (db, m) => ({ ...m, profile: deco(db.users.find(u => u.id === m.user_id)), reactions: db.reactions.filter(r => r.message_id === m.id) });
@@ -249,10 +284,13 @@ function makeDemo() {
     async me() { return deco(load().users.find(u => u.id === meId())); },
     async updateMe(fields) { const db = load(); Object.assign(db.users.find(u => u.id === meId()), fields); save(db); },
     async profile(id) { return deco(load().users.find(u => u.id === id)); },
-    async channels() { const me = deco(load().users.find(u => u.id === meId())); return CHANNELS.filter(c => c.min_rank <= (me?.rank || 0)); },
+    forget() {},
+    async channels() { const db = load(), me = deco(db.users.find(u => u.id === meId())); return db.channels.filter(c => c.min_rank <= (me?.rank || 0)).sort((a, b) => a.sort - b.sort); },
     async messages(channelId, limit = 80) { const db = load(); return db.messages.filter(m => m.channel_id === channelId).slice(-limit).map(m => full(db, m)); },
     async send(channelId, content) {
-      const db = load(); const m = { id: ++db.seq, channel_id: channelId, user_id: meId(), content, created_at: new Date().toISOString() };
+      const db = load(), u = db.users.find(x => x.id === meId());
+      if (u?.muted_until && new Date(u.muted_until) > new Date()) throw new Error('row-level security');
+      const m = { id: ++db.seq, channel_id: channelId, user_id: meId(), content, created_at: new Date().toISOString() };
       db.messages.push(m); save(db); emit({ type: 'insert', m: full(db, m) });
       if (!content.startsWith('/')) botReply(channelId);
     },
@@ -292,6 +330,47 @@ function makeDemo() {
         signal: payload => emit({ type: 'signal', payload: { ...payload, from: me.username } }),
       };
     },
+    events(onEvent) {
+      const fn = ev => { if (ev.type === 'admin_event' && (!ev.e.target || ev.e.target === meId())) onEvent?.(ev.e); };
+      listeners.add(fn);
+      return { unsubscribe: () => listeners.delete(fn) };
+    },
+    async banner() { return [...load().events].reverse().find(e => e.kind === 'banner') || null; },
+    admin: (() => {
+      const guard = () => { const db = load(), me = deco(db.users.find(u => u.id === meId())); if ((me?.rank || 0) < 9) throw new Error('Nincs jogosultságod ehhez (csak adminisztrátor).'); return db; };
+      const note = (db, action, detail) => db.log.unshift({ id: Date.now() + Math.random(), actor: meId(), action, detail, created_at: new Date().toISOString() });
+      const fire = (db, kind, target = null, payload = {}) => { const e = { id: Date.now() + Math.random(), kind, target, payload, created_by: meId(), created_at: new Date().toISOString() }; db.events.push(e); db.events = db.events.slice(-60); return e; };
+      const uname = (db, id) => db.users.find(u => u.id === id)?.username || 'mindenki';
+      const commit = (db, ...evs) => { save(db); evs.filter(Boolean).forEach(e => emit({ type: 'admin_event', e })); };
+      return {
+        async users() { const db = guard(); return db.users.map(u => ({ ...deco(u), messages: db.messages.filter(m => m.user_id === u.id).length, last_message: db.messages.filter(m => m.user_id === u.id).at(-1)?.created_at || null, created_at: u.created_at || new Date(now - 864e5 * 30).toISOString() })); },
+        async stats() {
+          const db = guard(), t = Date.now(), day = new Date(); day.setHours(0, 0, 0, 0);
+          const cnt = {}; for (const m of db.messages) if (m.user_id) cnt[m.user_id] = (cnt[m.user_id] || 0) + 1;
+          return {
+            users: db.users.length, messages: db.messages.length, today: db.messages.filter(m => new Date(m.created_at) >= day).length,
+            muted: db.users.filter(u => u.muted_until && new Date(u.muted_until) > t).length, events: db.events.length,
+            hours: Array.from({ length: 24 }, (_, g) => db.messages.filter(m => { const d = t - new Date(m.created_at); return d < (24 - g) * 36e5 && d >= (23 - g) * 36e5; }).length),
+            channels: db.channels.map(c => ({ id: c.id, name: c.name, cnt: db.messages.filter(m => m.channel_id === c.id).length })).sort((a, b) => b.cnt - a.cnt),
+            top: Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, c]) => ({ username: uname(db, id), color: db.users.find(u => u.id === id)?.color, cnt: c })),
+            roles: DEFAULT_ROLES.map(r => ({ ...r, cnt: db.users.filter(u => u.role === r.key).length })),
+          };
+        },
+        async setRole(id, role) { const db = guard(), u = db.users.find(x => x.id === id); if (role !== 'admin' && u.role === 'admin' && db.users.filter(x => x.role === 'admin').length <= 1) throw new Error('Az utolsó adminisztrátort nem lehet lefokozni.'); u.role = role; note(db, 'beosztás', `${u.username} → ${role}`); commit(db, fire(db, 'profile', null, { id })); },
+        async setTitle(id, title) { const db = guard(), u = db.users.find(x => x.id === id); u.title = (title || '').trim().slice(0, 40) || null; note(db, 'címke', `${u.username}: ${u.title || '(törölve)'}`); commit(db, fire(db, 'profile', null, { id })); },
+        async mute(id, minutes) { const db = guard(), u = db.users.find(x => x.id === id); if (id === meId() && minutes > 0) throw new Error('Saját magadat nem némíthatod le.'); u.muted_until = minutes > 0 ? new Date(Date.now() + minutes * 6e4).toISOString() : null; note(db, minutes > 0 ? 'némítás' : 'némítás feloldva', u.username); commit(db, fire(db, 'muted', id, { until: u.muted_until, minutes })); },
+        async deleteUser(id) { const db = guard(); if (id === meId()) throw new Error('Saját magadat nem törölheted.'); note(db, 'fiók törölve', uname(db, id)); db.users = db.users.filter(u => u.id !== id); db.messages.forEach(m => { if (m.user_id === id) m.user_id = null; }); commit(db); },
+        async allChannels() { return load().channels.sort((a, b) => a.sort - b.sort); },
+        async saveChannel(c) { const db = guard(), i = db.channels.findIndex(x => x.id === c.id), row = { id: c.id, name: c.name, description: c.description || '', min_rank: +c.min_rank || 0, sort: +c.sort || 100 }; i >= 0 ? db.channels[i] = row : db.channels.push(row); note(db, 'csatorna mentve', '#' + c.id); commit(db, fire(db, 'channels')); },
+        async deleteChannel(id) { const db = guard(); if (id === 'altalanos') throw new Error('Az #általános csatorna nem törölhető.'); db.channels = db.channels.filter(c => c.id !== id); db.messages = db.messages.filter(m => m.channel_id !== id); note(db, 'csatorna törölve', '#' + id); commit(db, fire(db, 'channels')); },
+        async clearChannel(id) { const db = guard(), n = db.messages.filter(m => m.channel_id === id).length; db.messages = db.messages.filter(m => m.channel_id !== id); const m = { id: ++db.seq, channel_id: id, user_id: null, content: '🧹 Az adminisztrátor kitakarította a csatornát.', created_at: new Date().toISOString() }; db.messages.push(m); note(db, 'csatorna ürítve', `#${id} (${n} üzenet)`); commit(db, fire(db, 'cleared', null, { channel: id })); emit({ type: 'insert', m: full(db, m) }); return n; },
+        async announce(channel, text) { const db = guard(), m = { id: ++db.seq, channel_id: channel, user_id: null, content: '📢 ' + text, created_at: new Date().toISOString() }; db.messages.push(m); note(db, 'közlemény', `#${channel}: ${text}`); save(db); emit({ type: 'insert', m: full(db, m) }); },
+        async event(kind, target = null, payload = {}) { const db = guard(); note(db, 'esemény: ' + kind, uname(db, target)); commit(db, fire(db, kind, target, payload)); },
+        async log() { const db = guard(); return db.log.slice(0, 150).map(r => ({ ...r, actor_name: uname(db, r.actor) })); },
+        // csak demóban: a /sudo parancs adminná tesz, hogy ki lehessen próbálni a panelt
+        async sudo() { const db = load(), u = db.users.find(x => x.id === meId()); u.role = 'admin'; save(db); },
+      };
+    })(),
     async submitScore(score) { const db = load(); db.scores.push({ user_id: meId(), score, created_at: new Date().toISOString() }); save(db); },
     async topScores() {
       const db = load(), best = new Map();

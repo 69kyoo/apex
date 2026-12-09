@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/admin.css">
 </head>
 <body class="booting">
 <div class="boot" id="boot"><div class="boot-bar"><i></i></div><span>Apex betöltése…</span></div>
@@ -40,6 +41,7 @@
     <div class="menu" id="umenu" role="menu" hidden>
       <div class="menu-head"><b id="m-name"></b><span id="m-meta"></span></div>
       <label class="menu-row">Saját szín <input type="color" id="m-color"></label>
+      <button role="menuitem" data-act="admin" class="admin-item" id="mAdmin" hidden>Admin panel</button>
       <button role="menuitem" data-act="secrets">Titkok</button>
       <button role="menuitem" data-act="scores">Ranglista</button>
       <button role="menuitem" data-act="night">Éjszakai mód</button>

@@ -6,6 +6,14 @@ import { JOBS, ORGS, OPS, findJob } from './data.js';
 import { renderBoard } from './board.js';
 import { openGame } from './game.js';
 import { SECRETS, found, unlock, toast, chime, confetti, keyWatcher, consoleHello } from './eggs.js';
+import { initEffects, transformOutgoing } from './troll.js';
+
+let adminMod;
+async function openAdminPanel() {
+  if (me.rank < 9) return toast('Ehhez adminisztrátori jog kell. 🔒', 2500, 'err');
+  adminMod ||= await import('./admin.js');
+  adminMod.openAdmin({ api, me, toast, chime, getOnline: () => state.online });
+}
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -41,7 +49,10 @@ function paintUser() {
   $('#m-name').textContent = me.username;
   $('#m-meta').textContent = me.role_label;
   $('#m-color').value = me.color || '#2f855a';
+  $('#mAdmin').hidden = me.rank < 9;
+  $('#composer')?.classList.toggle('muted', isMuted());
 }
+const isMuted = () => !!me.muted_until && new Date(me.muted_until) > new Date();
 paintUser();
 if (api.mode === 'demo') { const p = $('#modePill'); p.hidden = false; p.textContent = 'Demó mód'; p.title = 'Nincs Supabase beállítva: az adatok csak ebben a böngészőben tárolódnak.'; }
 
@@ -61,6 +72,7 @@ umenu.addEventListener('click', async e => {
   if (!act) return;
   umenu.hidden = true;
   if (act === 'logout') { await api.signOut(); location.replace('index.html'); }
+  if (act === 'admin') openAdminPanel();
   if (act === 'secrets') showSecrets();
   if (act === 'scores') showScores();
   if (act === 'keys') showKeys();
@@ -427,7 +439,7 @@ function msgHtml(m, prev) {
   const canDel = !m.local && (mine || me.rank >= 5);
   return `<div class="msg ${cont ? 'cont' : ''} ${mine ? 'mine' : ''} ${!mine && mentionsMe(m.content) ? 'mention' : ''}" data-id="${m.id}">
     <div class="av ${sys ? 'sys' : ''}" style="background:${sys ? '' : (p?.color || '#888')}" title="${esc(name)}">${sys ? 'A' : initials(name)}</div>
-    <div class="mh"><b title="${esc(p?.username || '')}">${esc(name)}</b>${sys ? '<span class="badge" style="background:#1d3a2d">Rendszer</span>' : p ? `<span class="badge" style="background:${p.role_color}">${esc(p.role_label)}</span>` : ''}<time datetime="${m.created_at}" title="${new Date(m.created_at).toLocaleString('hu-HU')}">${fmtTime(m.created_at)}</time></div>
+    <div class="mh"><b title="${esc(p?.username || '')}">${esc(name)}</b>${!sys && p?.rank >= 9 ? '<span class="crown" title="Adminisztrátor">👑</span>' : ''}${!sys && p?.title ? `<span class="title-chip">${esc(p.title)}</span>` : ''}${sys ? '<span class="badge" style="background:#1d3a2d">Rendszer</span>' : p ? `<span class="badge" style="background:${p.role_color}">${esc(p.role_label)}</span>` : ''}<time datetime="${m.created_at}" title="${new Date(m.created_at).toLocaleString('hu-HU')}">${fmtTime(m.created_at)}</time></div>
     <div class="mb"><div class="bubble">${body}</div>${reacts}</div>
     ${m.local ? '' : `<div class="tools">${['👍', '✅', '👀', '😂', '🔥'].map(e => `<button data-react="${e}" title="Reakció">${e}</button>`).join('')}${canDel ? '<button data-del title="Törlés">🗑</button>' : ''}</div>`}
   </div>`;
@@ -524,6 +536,12 @@ async function send(text) {
     if (c === '/clear') { state.msgs = []; renderMsgs(); return; }
     if (c === '/muszak') { sysMsg(shiftLeft()); return; }
     if (c === '/reflow' || c === '/nyomvonal') { launchGame(); return; }
+    if (c === '/admin') { openAdminPanel(); return; }
+    if (c === '/sudo') {
+      if (api.mode !== 'demo') { sysMsg('Szép próbálkozás. 😏 Ez az incidens jelentve lett az adminnak. (Nem, nem lett.)'); return; }
+      await api.admin.sudo(); Object.assign(me, await api.me()); paintUser(); confetti(120);
+      sysMsg('⚡ **Demó módban** mostantól adminisztrátor vagy. A felhasználói menüben megjelent az **Admin panel**. (Élesben ez nem működik.)'); return;
+    }
     if (c === '/roll') { const n = Math.max(2, Math.min(1000, parseInt(arg) || 6)); text = `🎲 dobott egyet: **${1 + Math.floor(Math.random() * n)}** (1–${n})`; }
     else if (c === '/flip') text = `🪙 feldobott egy érmét: **${Math.random() < .5 ? 'Fej' : 'Írás'}**`;
     else if (c === '/kave') { text = '☕ kávészünetre ment, mindjárt jön.'; unlock('coffee'); coffee(); }
@@ -538,6 +556,8 @@ async function send(text) {
     else if (c === '/me') { if (!arg) return; text = '/me ' + arg; }
     else { sysMsg(`Ismeretlen parancs: \`${esc(c)}\`. Írd be: \`/help\``); return; }
   }
+  if (isMuted()) { sysMsg(`🤐 Le vagy némítva eddig: **${new Date(me.muted_until).toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' })}**. Addig csak olvasni tudsz.`); return; }
+  if (!c.startsWith('/')) text = transformOutgoing(text);
   const before = state.msgs.length;
   $('.send').classList.remove('fly'); void $('.send').offsetWidth; $('.send').classList.add('fly');
   try {
@@ -654,6 +674,31 @@ const room = api.room(me, {
     }
   },
 });
+// ---- admin események (troll effektek, némítás, közlemény sáv, kirúgás) ----
+initEffects({
+  api, me, toast, chime, confetti,
+  onKick() {
+    toast('👢 Az adminisztrátor kijelentkeztetett. Viszlát!', 2500, 'err');
+    setTimeout(async () => { await api.signOut(); location.replace('index.html'); }, 2200);
+  },
+  onMuted(until, minutes) {
+    me.muted_until = until; paintUser();
+    if (minutes > 0) { toast(`🤐 Az admin lenémított ${minutes} percre. Addig csak olvasni tudsz.`, 5000, 'err'); chime([300, 200], .1, 'square', .05); }
+    else toast('🗣 Újra írhatsz a chatbe!', 3500);
+  },
+  async onProfile(id) {
+    api.forget(id);
+    if (id === me.id) {
+      const fresh = await api.me().catch(() => null);
+      if (fresh) { const oldRank = me.rank; Object.assign(me, fresh); paintUser(); if (fresh.rank !== oldRank) { toast(`🎖 Új beosztásod: <b>${esc(me.role_label)}</b>`, 4500); loadChannels(); } }
+    }
+    const p = await api.profile(id).catch(() => null);
+    if (p) { state.profiles.set(id, p); state.msgs.forEach(m => { if (m.user_id === id) m.profile = p; }); renderMsgs(true); }
+  },
+  onChannels() { loadChannels(); },
+  onCleared(ch) { if (ch === state.channel) switchChannel(ch); },
+});
+
 $('#online').addEventListener('click', () => { const l = $('#onlineList'); l.hidden = !l.hidden; $('#online').setAttribute('aria-expanded', !l.hidden); });
 
 // =====================================================================
