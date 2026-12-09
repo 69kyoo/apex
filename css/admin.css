@@ -328,3 +328,21 @@ body.lob-open{overflow:hidden}
 .lob-touch .btns{position:absolute;right:250px;bottom:30px;display:flex;gap:10px}
 .lob-touch .btns button{width:54px;height:54px;border-radius:50%;border:2px solid rgba(255,255,255,.4);background:rgba(8,16,12,.6);color:#fff;font:700 16px sans-serif}
 @media (max-width:700px){.lob-mini{width:140px;height:97px}.lob-help{display:none}.lob-touch .btns{right:160px}.lob-chat{width:calc(100vw - 40px)}}
+
+/* ---------- APEX UDVAR 3D ---------- */
+.lob-sw{position:absolute;right:196px;top:12px;padding:8px 14px;border:1px solid rgba(255,210,122,.6);border-radius:20px;background:rgba(8,16,12,.6);color:#ffd27a;cursor:pointer;font:700 12px "IBM Plex Sans";backdrop-filter:blur(4px)}
+.lob-sw:hover{background:#ffd27a;color:#1b2a20}
+.l3{background:#9fd3e6}
+.l3-c{image-rendering:pixelated;image-rendering:crisp-edges;cursor:grab}
+.l3-c:active{cursor:grabbing}
+.lob-title em{font-style:normal;color:#7fe0ff;text-shadow:2px 2px 0 #1b4f6b}
+.l3-tags{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.l3-tag{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;gap:3px;white-space:nowrap;will-change:transform}
+.l3-tag i{font:600 11px "IBM Plex Sans";font-style:normal;padding:1px 7px;border-radius:7px;background:rgba(10,20,15,.7);color:#fff}
+.l3-tag.me i{color:#ffd27a}
+.l3-tag .e{font-size:24px;line-height:1;animation:l3e .6s ease-in-out infinite alternate}
+.l3-tag .e:empty{display:none}
+@keyframes l3e{to{transform:translateY(-5px)}}
+.l3-tag .b{max-width:220px;white-space:pre;padding:5px 10px;border-radius:9px;background:#fff;color:#1d2327;font:500 12px "IBM Plex Sans";text-align:center;box-shadow:3px 3px 0 rgba(0,0,0,.25)}
+.l3-tag .b[hidden]{display:none}
+@media (max-width:700px){.lob-sw{right:auto;left:14px;top:auto;bottom:180px}}

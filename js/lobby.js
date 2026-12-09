@@ -66,7 +66,7 @@ function initialVehicles() {
 
 // ---------------------------------------------------------------- RAJZOLÁS: TALAJ
 function rr(g, x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); }
-function buildGround() {
+function buildGround(flat = false) {
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d'), r = rng(3);
   g.fillStyle = '#4a7436'; g.fillRect(0, 0, W, H);
@@ -126,8 +126,10 @@ function buildGround() {
   g.strokeStyle = 'rgba(80,60,40,.25)'; g.lineWidth = 1;
   for (let x = Z.x; x < Z.x + Z.w; x += 20) for (let y = Z.y; y < Z.y + Z.h; y += 20) g.strokeRect(x + ((y / 20) % 2) * 10, y, 20, 20);
   // épületek árnyéka + teteje
-  for (const b of BUILDINGS) { g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(b.x + 14, b.y + 16, b.w, b.h); }
-  for (const b of BUILDINGS) drawRoof(g, b, r);
+  if (!flat) {
+    for (const b of BUILDINGS) { g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(b.x + 14, b.y + 16, b.w, b.h); }
+    for (const b of BUILDINGS) drawRoof(g, b, r);
+  }
   // kerítés
   g.strokeStyle = '#2b2f33'; g.lineWidth = 4; g.strokeRect(4, 4, W - 8, H - 8);
   g.fillStyle = '#2b2f33'; for (let x = 4; x < W; x += 60) { g.fillRect(x - 3, 1, 6, 8); g.fillRect(x - 3, H - 9, 6, 8); }
@@ -265,7 +267,7 @@ function wrap(s, n) { const out = []; let cur = ''; for (const w of s.split(/\s+
 // ---------------------------------------------------------------- JÁTÉK
 let G = null;
 
-export function openLobby({ api, me, toast, unlock, chime }) {
+export function openLobby({ api, me, toast, unlock, chime, onSwitch }) {
   if (G) return;
   const root = document.createElement('div');
   root.className = 'lob';
@@ -276,6 +278,7 @@ export function openLobby({ api, me, toast, unlock, chime }) {
       <ul class="lob-list" id="lobList"></ul>
     </div>
     <button class="lob-x" id="lobX">Vissza a munkához (Esc)</button>
+    <button class="lob-sw" id="lobSw" title="Váltás 3D nézetre">🧊 3D</button>
     <div class="lob-help" id="lobHelp">
       <b>Irányítás</b>
       <span><kbd>WASD</kbd> / <kbd>nyilak</kbd> mozgás</span>
@@ -418,6 +421,7 @@ export function openLobby({ api, me, toast, unlock, chime }) {
     net.event({ id: me.id, k: 'say', text: t });
   });
   root.querySelector('#lobX').onclick = close;
+  root.querySelector('#lobSw').onclick = () => { close(); setTimeout(() => onSwitch?.(), 420); };
 
   // ---------- érintés ----------
   const touch = root.querySelector('#lobTouch'), stick = touch.querySelector('.stick'), knob = stick.firstElementChild;
@@ -636,7 +640,7 @@ export function openLobby({ api, me, toast, unlock, chime }) {
     if (P.veh) { spd.hidden = false; spd.textContent = `${Math.round(Math.hypot(P.veh.vx, P.veh.vy) * .36)} km/h${P.boostUntil > now ? ' ☕' : ''}`; } else spd.hidden = true;
   }
   function renderList() {
-    const all = [{ u: me.username, c: P.color, me: true }, ...[...remotes.values()].map(r => ({ u: r.u, c: r.c }))];
+    const all = [{ u: me.username, c: P.color, me: true }, ...[...remotes.values()].map(r => ({ u: r.u + (r.d3 ? ' 🧊' : ''), c: r.c }))];
     root.querySelector('#lobOn').textContent = `${all.length} bent`;
     root.querySelector('#lobList').innerHTML = all.map(p => `<li><i style="background:${p.c || '#888'}"></i>${esc(p.u)}${p.me ? ' (te)' : ''}</li>`).join('');
   }
@@ -662,3 +666,6 @@ export function openLobby({ api, me, toast, unlock, chime }) {
   }
   G = { close };
 }
+
+// a 3D változat ugyanazt a világot és hálózati formátumot használja
+export { W, H, BUILDINGS, TREES, LAMPS, KIOSK, BOARD, SPAWN, SOLIDS, VT, initialVehicles, buildGround, rng, clamp, lerp, angLerp, esc, wrap };

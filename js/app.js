@@ -89,6 +89,7 @@ $('#search').addEventListener('submit', e => {
   if (up === '1337') { hackerMode(); return; }
   if (up === 'REFLOW' || up === 'NYOMVONAL') { launchGame(); return; }
   if (up === 'UDVAR' || up === 'YARD') { launchLobby(); return; }
+  if (up === 'UDVAR3D' || up === 'APEX3D' || up === '3D') { launchLobby3d(); return; }
   if (type === 'ref') { if (!highlightRef(up)) toast(`A(z) <b>${esc(up)}</b> nem szerepel ezen a rajzon.`, 3000, 'err'); return; }
   const job = findJob(q);
   if (!job) { toast(`Nincs ilyen ${type === 'pn' ? 'cikkszám' : 'munkaszám'}: <b>${esc(q)}</b>. Próbáld: ${JOBS.map(j => j.job).join(', ')}`, 5200, 'err'); shake($('#q')); return; }
@@ -539,6 +540,7 @@ async function send(text) {
     if (c === '/reflow' || c === '/nyomvonal') { launchGame(); return; }
     if (c === '/admin') { openAdminPanel(); return; }
     if (c === '/udvar' || c === '/cigiszunet') { launchLobby(); return; }
+    if (c === '/udvar3d' || c === '/3d') { launchLobby3d(); return; }
     if (c === '/sudo') {
       if (api.mode !== 'demo') { sysMsg('Szép próbálkozás. 😏 Ez az incidens jelentve lett az adminnak. (Nem, nem lett.)'); return; }
       await api.admin.sudo(); Object.assign(me, await api.me()); paintUser(); confetti(120);
@@ -788,7 +790,14 @@ function launchGame() { openGame({ api, unlock, toast, chime }); }
 async function launchLobby() {
   const { openLobby } = await import('./lobby.js');
   $('#modal').hidden = true; umenu.hidden = true;
-  openLobby({ api, me, toast, unlock, chime });
+  openLobby({ api, me, toast, unlock, chime, onSwitch: launchLobby3d });
+}
+async function launchLobby3d() {
+  $('#modal').hidden = true; umenu.hidden = true;
+  try {
+    const { openLobby3D } = await import('./lobby3d.js');
+    openLobby3D({ api, me, toast, unlock, chime, onSwitch: launchLobby });
+  } catch (e) { console.error(e); toast('A 3D udvar most nem tölthető be (internet kell hozzá).', 4000, 'warn'); }
 }
 
 // logó: 7 gyors kattintás = röntgen
@@ -808,6 +817,7 @@ $('#page').addEventListener('dblclick', e => { if (e.target.closest('.parrow, .p
 keyWatcher({
   konami: () => { unlock('konami'); launchGame(); },
   udvar: () => launchLobby(),
+  apex3d: () => launchLobby3d(),
   nightshift: () => { toggleNight(); unlock('night'); toast(document.body.classList.contains('night') ? '🌙 Éjszakás műszak mód' : '☀️ Nappali mód'); },
 });
 

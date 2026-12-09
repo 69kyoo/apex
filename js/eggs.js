@@ -15,6 +15,7 @@ export const SECRETS = {
   overclock: { title: 'Túlhajtás',           hint: 'A belépőkártya bal felső sarkában van egy pötty.' },
   night:     { title: 'Éjszakás',            hint: 'Írd be valahol (nem mezőbe): nightshift' },
   yard:      { title: 'Udvari séta',         hint: 'Az üzem mögött van egy udvar. Keresd meg… és ülj be valamibe.' },
+  yard3d:    { title: 'Új dimenzió',         hint: 'Az udvarnak van egy harmadik dimenziója is. Gépeld be: apex3d' },
 };
 const KEY = 'apex-secrets';
 export const found = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
