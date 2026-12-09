@@ -421,3 +421,34 @@ body.hacker .tb-sel,body.hacker .tb-in,body.hacker .role{background:#000;color:#
 .pe-save:disabled{opacity:.6;cursor:wait}
 .pe-prev small{display:block;color:var(--muted);font-size:11px;margin-bottom:6px}
 @media (max-width:680px){.pe{grid-template-columns:1fr}.pe-prev{order:-1}.pe-prev .pcard{margin:0 auto}}
+
+/* ---------- troll bolt ---------- */
+.ts-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:4px 0 12px}
+.ts-bal{font-size:14px}
+.ts-earn{font-size:12px;color:var(--green);text-decoration:none;font-weight:600}
+.ts-earn:hover{text-decoration:underline}
+.ts-tgt{padding:12px;border:1px solid var(--line);border-radius:10px;background:rgba(58,157,93,.06);margin-bottom:14px}
+.ts-tgt label{display:grid;gap:5px;font-weight:600;font-size:12.5px}
+.ts-tgt select{font:inherit;font-weight:400;font-size:14px;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--ink)}
+.ts-who{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;flex-wrap:wrap}
+.ts-who em{font-style:normal;font-size:11.5px;color:#b7791f}
+.ts-who em.off{color:var(--muted)}
+.ts-grid,.ts-self{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:9px}
+.ts-card{display:flex;flex-direction:column;gap:4px;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--panel);transition:transform .15s,border-color .15s}
+.ts-card:hover{transform:translateY(-2px);border-color:var(--green)}
+.ts-card.poor{opacity:.55}
+.ts-card.self{border-style:dashed}
+.ts-ico{font-size:26px;line-height:1}
+.ts-card b{font:600 13.5px "Chakra Petch",sans-serif}
+.ts-card p{flex:1;color:var(--muted);font-size:11.5px;line-height:1.35;margin:0}
+.ts-card p i{font-style:normal;color:var(--ink);font-weight:600;white-space:nowrap}
+.ts-card select,.ts-card input{font:inherit;font-size:12px;padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:100%;box-sizing:border-box}
+.ts-buy{margin-top:3px;border:1px solid #c98a3e;background:rgba(227,161,94,.14);color:#8a5418;border-radius:7px;padding:7px 6px;font-weight:700;font-size:12.5px;cursor:pointer;transition:background .15s,color .15s}
+body.night .ts-buy{color:var(--copper)}
+.ts-buy:hover:not(:disabled){background:var(--copper);color:#1b0f04}
+.ts-buy.armed{background:#c53030;border-color:#c53030;color:#fff;animation:tsarm .4s}
+.ts-buy:disabled{cursor:not-allowed}
+.ts-buy .free{color:var(--green)}
+@keyframes tsarm{30%{transform:scale(1.06)}}
+.ts-h{font:700 15px "Chakra Petch",sans-serif;margin:18px 0 8px}
+@media (max-width:520px){.ts-grid,.ts-self{grid-template-columns:repeat(2,1fr)}}

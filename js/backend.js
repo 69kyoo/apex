@@ -29,6 +29,7 @@ const HU_ERRORS = [
   [/row-level security/i, 'Ezt most nem teheted meg. Lehet, hogy le vagy némítva. 🤐'],
   [/megjelenített nevet nem használhatod/i, 'Ezt a megjelenített nevet nem használhatod (más felhasználó neve, vagy foglalt szó).'],
   [/érvénytelen profilkép/i, 'Érvénytelen profilkép.'],
+  [/could not find the function public\.troll_|function public\.troll_\w+.* does not exist/i, 'A troll bolt adatbázisa még nincs beállítva (supabase/migrations/009_troll_shop.sql).'],
   [/bucket not found/i, 'A profilképek tárolója még nincs beállítva (supabase/migrations/008_profile_custom.sql).'],
   [/column .*(display_name|avatar_url|bio|status_|banner_color).* does not exist|could not find the '(display_name|avatar_url|bio|status_\w+|banner_color)' column/i, 'A profil-testreszabás adatbázisa még nincs beállítva (supabase/migrations/008_profile_custom.sql).'],
   [/exceeded the maximum allowed size|payload too large/i, 'A kép túl nagy.'],
@@ -47,6 +48,13 @@ export const loginId = username => `${username.trim().toLowerCase()}@${LOGIN_DOM
 
 // Az online listába ennyi kerül ki magunkról
 const presenceOf = me => ({ id: me.id, username: me.username, display_name: me.display_name || null, avatar_url: me.avatar_url || null, role_label: me.role_label, color: me.color, at: Date.now() });
+
+// Demó mód árlistája (élesben az adatbázis troll_prices táblája számít)
+const DEMO_TROLL_PRICES = Object.fromEntries(Object.entries({
+  compliment: 50, duck: 150, airhorn: 200, quake: 200, barrel: 200, snow: 200, rain: 250, eyes: 250, medal: 250, invert: 300, tiny: 300,
+  disco: 350, flip: 400, mirror: 400, slowmo: 400, gravity: 500, runaway: 500, popups: 500, shout: 600, matrix: 700, call: 800, update: 900, bsod: 1000,
+  typo: [800, 2], cursor: [900, 5], comic: [1000, 5], caps: [1200, 5], uwu: [1200, 5], pirate: [1200, 5], yoda: [1200, 5], shield: [1500, 15], cleanse: 600,
+}).map(([k, v]) => [k, Array.isArray(v) ? { price: v[0], minutes: v[1] } : { price: v, minutes: null }]));
 
 const configured = Boolean(SUPABASE_URL && SUPABASE_KEY);
 export const api = configured ? await makeSupabase() : makeDemo();
@@ -135,6 +143,13 @@ async function makeSupabase() {
       if (old.length) await st.remove(old).catch(() => {});
     },
     profile,
+    // Mindenki (a troll bolt célpont-listájához)
+    async users() { return Promise.all((ok(await sb.from('profiles').select('*').order('username')) || []).map(decorate)); },
+    // Troll bolt (supabase/migrations/009_troll_shop.sql)
+    troll: {
+      shop: async () => ok(await sb.rpc('troll_shop')),
+      buy: async (kind, target, payload = {}) => ok(await sb.rpc('troll_buy', { p_kind: kind, p_target: target, p_payload: payload })),
+    },
     forget(id) { id ? profileCache.delete(id) : profileCache.clear(); rolesCache = null; },
     async channels() { return ok(await sb.from('channels').select('*').order('sort')); },
     async messages(channelId, limit = 80) {
@@ -340,6 +355,34 @@ function makeDemo() {
     async uploadAvatar(blob) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(blob); }); },
     async removeAvatar() {},
     async profile(id) { return deco(load().users.find(u => u.id === id)); },
+    async users() { return load().users.map(deco); },
+    troll: {
+      async shop() {
+        const db = load(), me = deco(db.users.find(u => u.id === meId()));
+        const st = await (await import('./casino/demo.js')).call('casino_state', {}, meId());
+        const t = Date.now(), shields = Object.fromEntries(Object.entries(db.shields || {}).filter(([, v]) => new Date(v) > t));
+        return { balance: st.balance, admin: (me?.rank || 0) >= 9, prices: DEMO_TROLL_PRICES, shields };
+      },
+      async buy(kind, target, payload = {}) {
+        const db = load(), me = deco(db.users.find(u => u.id === meId())), adm = (me?.rank || 0) >= 9, pr = DEMO_TROLL_PRICES[kind];
+        if (!pr) throw new Error('Ilyen trollkodás nincs a boltban.');
+        const self = kind === 'shield' || kind === 'cleanse';
+        if (!self && !target) throw new Error('Válassz célpontot.');
+        if (!self && target === meId()) throw new Error('Saját magadat nem trollkodhatod. 😅');
+        if (!adm && !self && db.shields?.[target] && new Date(db.shields[target]) > Date.now()) throw new Error('Neki most védőpajzsa van. 🛡️ Próbáld később.');
+        const casino = await import('./casino/demo.js');
+        let balance = (await casino.call('casino_state', {}, meId())).balance;
+        if (!adm) { if (balance < pr.price) throw new Error(`Nincs elég coinod. Ez ${pr.price} coinba kerül.`); balance = casino.adminGive([meId()], -pr.price).balance; }
+        if (kind === 'shield') { db.shields ||= {}; db.shields[meId()] = new Date(Math.max(Date.now(), new Date(db.shields[meId()] || 0)) + pr.minutes * 6e4).toISOString(); save(db); }
+        else {
+          const kinds = kind === 'cleanse' ? ['typo', 'cursor', 'comic', 'caps', 'uwu', 'pirate', 'yoda'] : [kind];
+          const pay = kind === 'cleanse' ? { minutes: 0, self: true } : { ...(pr.minutes ? { minutes: pr.minutes } : {}), ...(kind === 'rain' ? { emoji: payload.emoji } : {}), ...(kind === 'shout' ? { text: String(payload.text || '').slice(0, 40) } : {}), paid: true, price: adm ? 0 : pr.price };
+          for (const k of kinds) { const e = { id: Date.now() + Math.random(), kind: k, target: self ? meId() : target, payload: pay, created_by: meId(), created_at: new Date().toISOString() }; db.events.push(e); emit({ type: 'admin_event', e }); }
+          db.events = db.events.slice(-60); save(db);
+        }
+        return { balance, free: adm, price: adm ? 0 : pr.price, shield_until: db.shields?.[meId()] || null };
+      },
+    },
     forget() {},
     async channels() { const db = load(), me = deco(db.users.find(u => u.id === meId())); return db.channels.filter(c => c.min_rank <= (me?.rank || 0)).sort((a, b) => a.sort - b.sort); },
     async messages(channelId, limit = 80) { const db = load(); return db.messages.filter(m => m.channel_id === channelId).slice(-limit).map(m => full(db, m)); },

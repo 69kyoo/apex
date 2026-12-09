@@ -15,6 +15,7 @@ Munkautasítás-nézet és csapatchat gyártósorra. Statikus weboldal (GitHub P
 - Regisztráció csak felhasználónévvel, beosztással és jelszóval; belépés felhasználónévvel. Nem kérünk és nem tárolunk teljes nevet, törzsszámot vagy e-mail-címet.
 - Beosztások: Operátor, Technikus, Minőségellenőr, Folyamatmérnök, Csoportvezető, Műszakvezető (+ Adminisztrátor, ezt csak az adatbázisban lehet kiosztani).
 - Profil: megjelenített név, profilkép, státusz (emoji + szöveg), bemutatkozás, kártyaszín. Névre vagy profilképre kattintva előjön a profilkártya.
+- Troll bolt (menü → 😈 Troll bolt, vagy `/troll @név`): coinért trollkodás, a célpont látja, ki küldte. Védőpajzs és tisztítás magadra.
 - Reakciók: egérrel ráhúzva (telefonon hosszan nyomva) látszik, ki reagált.
 - Valós idejű chat csatornákkal (#általános, #91-szelektív, #100-fa, #minőség, #műszakátadás, és egy csak vezetőknek látható #vezetői csatorna), reakciókkal, @említésekkel, „ír…” jelzéssel, online-listával.
 - Az üzenetekben az alkatrész-azonosítók (pl. `C951`, `U12`, `J2`) kattinthatók: a rajzon kiemelődnek. A munkaszámok (pl. `LF003638117`) betöltik a munkát.
@@ -79,6 +80,8 @@ update public.app_settings set signups_open = true;   -- false = újra lezárva
 ```
 
 **Profil testreszabása:** a `supabase/migrations/008_profile_custom.sql` hozzáadja a megjelenített nevet, profilképet (Supabase Storage, `avatars` tároló), bemutatkozást, státuszt és kártyaszínt. SQL Editorban egyszer le kell futtatni.
+
+**Troll bolt:** a `supabase/migrations/009_troll_shop.sql` után bárki vehet kaszinó-coinért troll effektet egy másik felhasználóra (adminnak ingyenes). Van védőpajzs és tisztítás is. Az árak a `troll_prices` táblában vannak, SQL-lel átírhatók.
 
 **Admin kinevezése:** SQL Editorban:
 ```sql

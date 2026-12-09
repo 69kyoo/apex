@@ -291,7 +291,8 @@ export async function initEffects(c) {
 
   ctx.api.events(async e => {
     const p = e.payload || {};
-    const from = e.created_by ? (await ctx.api.profile(e.created_by).catch(() => null))?.username : '';
+    const fp = e.created_by ? await ctx.api.profile(e.created_by).catch(() => null) : null;
+    const from = fp ? (fp.display_name || fp.username) : '';
     switch (e.kind) {
       case 'banner': sessionStorage.removeItem('apex-banner-hide'); banner(p.text); if (p.text) tone([660, 880], .1); return;
       case 'refresh': ctx.toast('🔄 Az admin frissítést kért. Újratöltés…', 2000); setTimeout(() => location.reload(), 1800); return;
@@ -300,7 +301,11 @@ export async function initEffects(c) {
       case 'profile': ctx.onProfile?.(p.id); return;
       case 'channels': ctx.onChannels?.(); return;
       case 'cleared': ctx.onCleared?.(p.channel); return;
-      default: runEffect(e.kind, p, from);
+      default:
+        runEffect(e.kind, p, from);
+        // coinért vett trollkodásnál megmondjuk, ki volt (a perces módoknál ezt a runEffect már kiírja)
+        if (p.paid && from && !TIMED.has(e.kind) && e.created_by !== ctx.me.id)
+          setTimeout(() => ctx.toast(`😈 Ezt <b>${esc(from)}</b> küldte neked${p.price ? ` <b>${p.price}</b> coinért` : ''}. Visszavágás? A Troll boltban megteheted.`, 5500), e.kind === 'bsod' || e.kind === 'update' || e.kind === 'call' ? 6500 : 1500);
     }
   });
 }

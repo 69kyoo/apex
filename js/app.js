@@ -6,7 +6,7 @@ import { JOBS, ORGS, OPS, findJob } from './data.js';
 import { renderBoard } from './board.js';
 import { openGame } from './game.js';
 import { SECRETS, found, unlock, toast, chime, confetti, keyWatcher, consoleHello } from './eggs.js';
-import { initEffects, transformOutgoing } from './troll.js';
+import { initEffects, transformOutgoing, EFFECTS } from './troll.js';
 
 let adminMod;
 async function openAdminPanel() {
@@ -87,6 +87,7 @@ umenu.addEventListener('click', async e => {
   if (!act) return;
   umenu.hidden = true;
   if (act === 'profile') openProfileEditor();
+  if (act === 'troll') openTrollShop();
   if (act === 'logout') { await api.signOut(); location.replace('index.html'); }
   if (act === 'admin') openAdminPanel();
   if (act === 'secrets') showSecrets();
@@ -547,7 +548,7 @@ function removeMsg(id) {
 const COMMANDS = [
   ['/help', 'parancsok listája'], ['/me', 'cselekvés harmadik személyben'], ['/roll', 'kockadobás (pl. /roll 20)'],
   ['/flip', 'pénzfeldobás'], ['/kave', 'kávészünet'], ['/party', 'ünneplés'], ['/shrug', '¯\\_(ツ)_/¯'],
-  ['/muszak', 'mennyi van hátra a műszakból'], ['/buzz', 'megböksz valakit (/buzz @név)'], ['/clear', 'nézet ürítése (csak nálad)'],
+  ['/muszak', 'mennyi van hátra a műszakból'], ['/buzz', 'megböksz valakit (/buzz @név)'], ['/troll', 'troll bolt: coinért trollkodás (/troll @név)'], ['/clear', 'nézet ürítése (csak nálad)'],
 ];
 async function send(text) {
   const ch = state.channel;
@@ -559,6 +560,7 @@ async function send(text) {
     if (c === '/muszak') { sysMsg(shiftLeft()); return; }
     if (c === '/reflow' || c === '/nyomvonal') { launchGame(); return; }
     if (c === '/admin') { openAdminPanel(); return; }
+    if (c === '/troll') { const u = arg.replace('@', '').toLowerCase(); const p = u && [...state.profiles.values()].find(x => x?.username?.toLowerCase() === u); openTrollShop(p?.id); return; }
     if (c === '/udvar' || c === '/cigiszunet') { launchLobby(); return; }
     if (c === '/udvar3d' || c === '/3d') { launchLobby3d(); return; }
     if (c === '/sudo') {
@@ -809,7 +811,7 @@ function cardHtml(p, { preview = false } = {}) {
       ${since ? `<div class="pc-sec"><h5>Apex tag</h5><p>${since} óta</p></div>` : ''}
       ${preview ? '' : `<div class="pc-act">${self
         ? '<button data-pc="edit">✏️ Profil szerkesztése</button>'
-        : `<button data-pc="mention">@ Megemlítés</button><button data-pc="buzz">📳 Megbökés</button>`}</div>`}
+        : `<button data-pc="mention">@ Megemlítés</button><button data-pc="buzz">📳 Megbökés</button><button data-pc="troll" title="Trollkodás coinért">😈</button>`}</div>`}
     </div>`;
 }
 async function showCard(id, anchor) {
@@ -833,8 +835,89 @@ pcard.addEventListener('click', async e => {
   if (a === 'edit') openProfileEditor();
   if (a === 'mention') { input.value = (input.value && !input.value.endsWith(' ') ? input.value + ' ' : input.value) + '@' + p.username + ' '; input.focus(); autosize(); }
   if (a === 'buzz') send('/buzz @' + p.username);
+  if (a === 'troll') openTrollShop(p.id);
 });
 $('#onlineList').addEventListener('click', e => { const li = e.target.closest('[data-uid]'); if (li) { e.stopPropagation(); showCard(li.dataset.uid, li); } });
+
+// =====================================================================
+//  TROLL BOLT: coinért trollkodás (adminnak ingyen)
+// =====================================================================
+async function openTrollShop(targetId = null) {
+  umenu.hidden = true; hideCard();
+  modal('<h2>😈 Troll bolt</h2><p class="lead">Betöltés…</p>');
+  $('#modal .modal-box').classList.add('wide');
+  let shop, users;
+  try { [shop, users] = await Promise.all([api.troll.shop(), api.users()]); }
+  catch (err) { modal(`<h2>😈 Troll bolt</h2><p class="lead">${esc(huError(err))}</p>`); return; }
+  for (const u of users) if (!state.profiles.has(u.id)) state.profiles.set(u.id, u);
+  const onIds = new Set(state.online.map(p => p.id));
+  const others = users.filter(u => u.id !== me.id).sort((a, b) => onIds.has(b.id) - onIds.has(a.id) || dname(a).localeCompare(dname(b), 'hu'));
+  let target = others.some(u => u.id === targetId) ? targetId : (others.find(u => onIds.has(u.id)) || others[0])?.id || null;
+  const fxList = EFFECTS.filter(fx => shop.prices[fx.key]).sort((a, b) => shop.prices[a.key].price - shop.prices[b.key].price);
+  const coin = n => Math.floor(n).toLocaleString('hu-HU');
+  const shielded = id => shop.shields?.[id] && new Date(shop.shields[id]) > new Date();
+  const left = id => Math.max(1, Math.ceil((new Date(shop.shields[id]) - Date.now()) / 60e3));
+  const priceTag = k => shop.admin ? '<span class="free">ingyen</span>' : `🪙 ${coin(shop.prices[k].price)}`;
+
+  const draw = () => {
+    const t = users.find(u => u.id === target);
+    $('#modalBody').innerHTML = `<h2>😈 Troll bolt</h2>
+      <div class="ts-top">
+        <div class="ts-bal">${shop.admin ? '👑 Admin vagy: nálad minden <b>ingyenes</b>.' : `Egyenleged: <b>🪙 ${coin(shop.balance)}</b> coin`}</div>
+        <a class="ts-earn" href="casino.html">Coin szerzése a kaszinóban →</a>
+      </div>
+      <div class="ts-tgt">
+        <label>🎯 Kit trollkodsz?
+          <select id="tsTgt">${others.map(u => `<option value="${esc(u.id)}" ${u.id === target ? 'selected' : ''}>${onIds.has(u.id) ? '🟢 ' : ''}${esc(dname(u))}${u.display_name ? ` (@${esc(u.username)})` : ''}${shielded(u.id) ? ' 🛡️' : ''}</option>`).join('')}</select>
+        </label>
+        ${t ? `<div class="ts-who">${avatarHtml({ ...t, id: null }, 'av-s')}<span>${esc(dname(t))}</span>${shielded(t.id) && !shop.admin ? `<em>🛡️ Pajzs még ${left(t.id)} percig</em>` : !onIds.has(t.id) ? '<em class="off">Most nincs online. Az egyszeri trollokat csak akkor látja, ha épp fent van.</em>' : ''}</div>` : ''}
+      </div>
+      <div class="ts-grid">${fxList.map(fx => {
+        const pr = shop.prices[fx.key], poor = !shop.admin && shop.balance < pr.price;
+        return `<div class="ts-card ${poor ? 'poor' : ''}" data-k="${fx.key}">
+          <div class="ts-ico">${fx.icon}</div><b>${esc(fx.name)}</b><p>${esc(fx.desc.replace(/ \d+ perc\.?$/, ''))}${pr.minutes ? ` <i>${pr.minutes} perc</i>` : ''}</p>
+          ${fx.param?.options ? `<select data-p="${fx.param.name}">${fx.param.options.map(o => `<option>${o}</option>`).join('')}</select>` : ''}
+          ${fx.param && !fx.param.options ? `<input data-p="${fx.param.name}" placeholder="${esc(fx.param.placeholder || '')}" maxlength="40">` : ''}
+          <button class="ts-buy" ${poor ? 'disabled' : ''}>${priceTag(fx.key)}</button></div>`;
+      }).join('')}</div>
+      <h3 class="ts-h">🛡️ Magadnak</h3>
+      <div class="ts-self">
+        ${shop.prices.shield ? `<div class="ts-card self" data-k="shield"><div class="ts-ico">🛡️</div><b>Védőpajzs</b><p>${shop.prices.shield.minutes} percig senki nem trollkodhat téged (csak az admin).${shielded(me.id) ? ` <i>Most aktív még ${left(me.id)} percig, ez hozzáadódik.</i>` : ''}</p><button class="ts-buy" ${!shop.admin && shop.balance < shop.prices.shield.price ? 'disabled' : ''}>${priceTag('shield')}</button></div>` : ''}
+        ${shop.prices.cleanse ? `<div class="ts-card self" data-k="cleanse"><div class="ts-ico">🧯</div><b>Tisztítás</b><p>Leveszi rólad az összes perces trollt (Comic Sans, UwU, kalóz…).</p><button class="ts-buy" ${!shop.admin && shop.balance < shop.prices.cleanse.price ? 'disabled' : ''}>${priceTag('cleanse')}</button></div>` : ''}
+      </div>`;
+    $('#tsTgt').onchange = e => { target = e.target.value; draw(); };
+  };
+  draw();
+
+  let armed = null, armTimer;
+  $('#modalBody').onclick = async e => {
+    const btn = e.target.closest('.ts-buy'); if (!btn || btn.disabled) return;
+    const card = btn.closest('.ts-card'), kind = card.dataset.k;
+    const self = kind === 'shield' || kind === 'cleanse';
+    if (!self && !target) return toast('Válassz célpontot.', 2500, 'err');
+    // két lépés: első koppintás = „Biztos?”, második = vásárlás
+    if (armed !== btn) {
+      if (armed) armed.innerHTML = armed.dataset.label;
+      btn.dataset.label = btn.innerHTML; btn.innerHTML = 'Megveszem! ✔'; btn.classList.add('armed'); armed = btn;
+      clearTimeout(armTimer); armTimer = setTimeout(() => { if (armed === btn) { btn.innerHTML = btn.dataset.label; btn.classList.remove('armed'); armed = null; } }, 3000);
+      return;
+    }
+    armed = null; clearTimeout(armTimer);
+    const payload = {};
+    card.querySelectorAll('[data-p]').forEach(el => payload[el.dataset.p] = el.value.trim());
+    btn.disabled = true; btn.innerHTML = '…';
+    try {
+      const r = await api.troll.buy(kind, self ? null : target, payload);
+      shop.balance = r.balance;
+      if (r.shield_until) shop.shields = { ...shop.shields, [me.id]: r.shield_until };
+      $('#czBal').textContent = coin(r.balance);
+      const fx = EFFECTS.find(f => f.key === kind), t = users.find(u => u.id === target);
+      const label = kind === 'shield' ? '🛡️ Védőpajzs bekapcsolva.' : kind === 'cleanse' ? '🧯 Megtisztultál. Minden perces troll lekerült rólad.' : `${fx.icon} <b>${esc(fx.name)}</b> elküldve neki: <b>${esc(dname(t))}</b>`;
+      toast(label + (r.price ? ` (−${coin(r.price)} coin)` : ''), 3500); chime([523, 659, 784]);
+      draw();
+    } catch (err) { toast(huError(err), 4000, 'err'); draw(); }
+  };
+}
 
 // ---- profil szerkesztése ----
 const STATUS_PICKS = [['☕', 'Kávészünet'], ['🔧', 'Javítok valamit'], ['🍔', 'Ebédelek'], ['🎧', 'Fókuszban'], ['🚬', 'Cigiszünet'], ['😴', 'Fáradt vagyok'], ['🏠', 'Szabadnapos'], ['🔥', 'Tűzoltás']];
