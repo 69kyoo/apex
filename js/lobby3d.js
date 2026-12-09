@@ -268,6 +268,7 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
       <span><kbd>T</kbd> beszéd · <kbd>6</kbd>–<kbd>9</kbd> emoji · <kbd>Tab</kbd> eredmények</span>
       <span><kbd>V</kbd> váll csere · <kbd>C</kbd> kamera · <kbd>N</kbd> éjjel · <kbd>P</kbd> pixel · <kbd>M</kbd> hang</span>
       <span><kbd>[</kbd> <kbd>]</kbd> egérérzékenység · <kbd>Esc</kbd> egér elengedése, még egyszer: kilépés</span>
+      ${(me.rank || 0) >= 9 ? '<span>🛠️ <kbd>F8</kbd> admin csalásmenü</span>' : ''}
       <small>F1 / ? elrejti ezt</small>
     </div>
     <div class="l3-lock" id="l3Lock">🖱️ Kattints a játékba az egér befogásához</div>
@@ -275,6 +276,8 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
     <div class="l3-slots" id="l3Slots"></div>
     <div class="l3-dead" id="l3Dead" hidden></div>
     <div class="l3-score" id="l3Score" hidden></div>
+    <div class="l3-cheat" id="l3Cheat" hidden></div>
+    <div class="l3-chon" id="l3ChOn" hidden>🛠️ ADMIN</div>
     <div class="lob-prompt" id="lobPrompt" hidden></div>
     <div class="lob-speed" id="lobSpeed" hidden></div>
     <canvas class="lob-mini" id="lobMini" width="220" height="152"></canvas>
@@ -562,6 +565,35 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
   let yaw = P.a, pitch = -.12, sens = +(localStorage.getItem('apex3d-sens') || 1), firing = false, aiming = false, locked = false, unlockT = 0, lastMouse = 0;
   let camFar = false, shoulder = 1, shake = 0, hitFlash = 0, vig = 0, scoreOpen = false;
   const pendingShots = [], pendingHits = [];
+  // ---------- ADMIN CSALÁSOK (csak rank 9) ----------
+  const isAdmin = (me.rank || 0) >= 9;
+  const CHEATS = [
+    ['aim', 'Aimbot', 'célzáskor/lövéskor ráfordul a legközelebbi fejre'],
+    ['trigger', 'Triggerbot', 'magától lő, ha valaki a célkeresztben van'],
+    ['esp', 'Falonátlátás (ESP)', 'mindenkit látsz kerettel, távolsággal, életerővel'],
+    ['god', 'Halhatatlanság', 'nem sebződsz'],
+    ['ammo', 'Végtelen lőszer', 'minden fegyver, nincs újratöltés'],
+    ['rapid', 'Gyorstüzelés', '3× gyorsabb lövés'],
+    ['oneshot', 'Egylövéses', '10× sebzés'],
+    ['boom', 'Robbanó lövedék', 'minden golyó kis robbanás'],
+    ['speed', 'Gyorsaság', '1,8× gyorsabb futás és autó'],
+    ['moon', 'Holdugrás', 'hatalmas ugrás, lassú esés'],
+  ];
+  const CH = Object.fromEntries(CHEATS.map(c => [c[0], false]));
+  let cheatOpen = false;
+  function renderCheat() {
+    const el = $('#l3Cheat'); el.hidden = !cheatOpen;
+    $('#l3ChOn').hidden = !isAdmin || !Object.values(CH).some(Boolean);
+    if (!cheatOpen) return;
+    el.innerHTML = `<h3>🛠️ Admin csalások <small>F8</small></h3>${CHEATS.map(([k, n, d], i) => `<button data-ch="${k}" class="${CH[k] ? 'on' : ''}"><kbd>${i === 9 ? 0 : i + 1}</kbd><b>${n}</b><small>${d}</small><i>${CH[k] ? 'BE' : 'KI'}</i></button>`).join('')}<div class="row"><button data-ch="all">Mind be</button><button data-ch="none">Mind ki</button></div><small class="tip">Menü nyitva: a számokkal is kapcsolhatsz. Csak adminok látják.</small>`;
+  }
+  function toggleCheat(k) {
+    if (k === 'all' || k === 'none') { for (const c of CHEATS) CH[c[0]] = k === 'all'; }
+    else CH[k] = !CH[k];
+    if (CH.ammo) for (const w of WEAPONS) { const a = P.ammo[w.id]; a.has = true; if (w.mag) a.mag = w.mag; }
+    if (CH.god) P.hp = 100;
+    beep([CH[k] === false ? 440 : 660], .08, .02); renderCheat(); renderSlots();
+  }
   const camPos = new THREE.Vector3(), tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3();
   function isNight() { const h = new Date().getHours(); return h >= 19 || h < 6; }
 
@@ -629,7 +661,7 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
   });
   function dropRemote(id) {
     const r = remotes.get(id); if (!r || r.bot) return;
-    if (r.pm) scene.remove(r.pm); if (r.vm) scene.remove(r.vm); r.tag?.remove();
+    if (r.pm) scene.remove(r.pm); if (r.vm) scene.remove(r.vm); r.tag?._box?.remove(); r.tag?.remove();
     remotes.delete(id); renderList();
   }
   function state() {
@@ -677,6 +709,9 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
     if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
     if (e.repeat && !['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd', ' ', 'shift'].includes(k)) return;
     keys.add(k);
+    if (k === 'f8' && isAdmin) { e.preventDefault(); cheatOpen = !cheatOpen; if (cheatOpen && locked) document.exitPointerLock(); renderCheat(); return; }
+    if (cheatOpen && /^[0-9]$/.test(k)) { toggleCheat(CHEATS[(+k + 9) % 10][0]); return; }
+    if (cheatOpen && k === 'escape') { cheatOpen = false; renderCheat(); return; }
     if (k === 'escape') { if (locked) document.exitPointerLock(); else if (performance.now() - unlockT > 400) close(); }
     else if (k === 'e') interact();
     else if (k === 'h' && P.veh) doHonk();
@@ -700,6 +735,7 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
     if (!t) return; P.say = t; P.sayUntil = performance.now() + 6000; net.event({ id: me.id, k: 'say', text: t });
   });
   $('#lobX').onclick = close;
+  $('#l3Cheat').addEventListener('click', e => { const k = e.target.closest('[data-ch]')?.dataset.ch; if (k) toggleCheat(k); });
   $('#lobSw').onclick = () => { close(); setTimeout(() => onSwitch?.(), 420); };
 
   // egér: befogás, nézelődés, lövés, célzás
@@ -786,7 +822,7 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
     return best;
   }
   function damageTarget(tg, dmg, w, from, point) {
-    let d = dmg, crit = false;
+    let d = dmg * (CH.oneshot ? 10 : 1), crit = false;
     if (!tg.veh && point && point.y > tg.y0 + 2.15 && w !== 'rocket' && w !== 'barrel') { d *= 1.5; crit = true; }
     if (tg.veh) d *= .5;
     hitMarker(crit);
@@ -796,13 +832,30 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
     if (r.bot) botDamage(r, d, w, kx / kl * push, kz / kl * push);
     else pendingHits.push({ to: r.id, dmg: d, w, kx: kx / kl * push, ky: kz / kl * push });
   }
+  function visibleHead(tg) {
+    const o = camera.position, h = new THREE.Vector3(tg.x, tg.veh ? 1.6 : tg.y0 + 2.3, tg.z), d = h.clone().sub(o), len = d.length(); d.normalize();
+    for (const b of WORLD_BOXES) if (rayBox(o, d, b, len) < len - .5) return null;
+    return { h, d, len };
+  }
+  function aimAssist(dt) {
+    const f = camForward(); let best = null, bs = .55;
+    for (const tg of targets()) { const v = visibleHead(tg); if (!v || v.len > 220) continue; const sc = 1 - v.d.dot(f); if (sc < bs) { bs = sc; best = v; } }
+    if (!best) return;
+    const ty = Math.atan2(best.d.z, best.d.x), tp = Math.asin(clamp(best.d.y, -1, 1));
+    yaw = angLerp(yaw, ty, Math.min(1, dt * 25)); pitch = lerp(pitch, tp, Math.min(1, dt * 25));
+  }
+  function triggerCheck() {
+    if (P.veh || P.dead || WEAPONS[P.w].melee) return false;
+    const h = castRay(camera.position.clone(), camForward(), 220, null);
+    return h.type === 'player';
+  }
   function fire(now) {
     const w = WEAPONS[P.w], a = P.ammo[w.id];
     if (P.cool > 0 || P.reloadUntil || P.veh || P.dead) return;
     if (!w.melee && a.mag <= 0) { if (a.res > 0) reload(); else { P.cool = .3; beep([300], .06, .02); if (!w.auto) firing = false; } return; }
-    P.cool = w.rate; P.aimT = now + 1200; P.a = yaw;
+    P.cool = w.rate * (CH.rapid ? .33 : 1); P.aimT = now + 1200; P.a = yaw;
     if (w.melee) { P.swing = .3; setTimeout(meleeHit, 110); puff(500, .1, .02); if (!w.auto) firing = false; return; }
-    a.mag--; renderSlots();
+    if (!CH.ammo) a.mag--; renderSlots();
     const cf = camForward(), aimHit = castRay(camera.position.clone(), cf, 300, null);
     const mz = muzzlePos(); muzzle(mz);
     shake = Math.max(shake, w.kick * 8); pitch = clamp(pitch + w.kick * (aiming ? .5 : 1), -1.1, .9);
@@ -822,6 +875,7 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
       if (h.type === 'player') damageTarget(h.ref, w.dmg, w.id, mz, h.point);
       else if (h.type === 'barrel') damageBarrel(h.ref, w.dmg, true);
       else if (h.type === 'veh') damageVehicle(h.ref, w.dmg * .3, true);
+      if (CH.boom && h.type !== 'none' && i < 2) explode(h.point, 3.5, 40, true);
       if (pendingShots.length < 12) pendingShots.push({ w: w.id, o: [+mz.x.toFixed(1), +mz.y.toFixed(1), +mz.z.toFixed(1)], e: [+h.point.x.toFixed(1), +h.point.y.toFixed(1), +h.point.z.toFixed(1)] });
     }
     if (!w.auto) firing = false;
@@ -885,7 +939,7 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
     }
   }
   function takeDamage(dmg, by, w, kx, ky, byName) {
-    if (P.dead || P.invUntil > performance.now() || dmg <= 0) return;
+    if (P.dead || P.invUntil > performance.now() || dmg <= 0 || CH.god) return;
     P.hp -= dmg; vig = Math.min(1, vig + dmg / 40); P.kvx += kx; P.kvy += ky;
     beep([300], .1, .03);
     if (P.hp <= 0) die(by, w, byName);
@@ -1009,12 +1063,12 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
       a.mag += take; if (a.res !== Infinity) a.res -= take; P.reloadUntil = 0; renderSlots();
     }
     if (P.dead) { if (now > P.respawnAt) respawn(); }
-    else if (P.veh) drive(P.veh, { f: inp.f, s: inp.s, brake: inp.jump }, dt, boost);
+    else if (P.veh) drive(P.veh, { f: inp.f, s: inp.s, brake: inp.jump }, dt, boost * (CH.speed ? 1.8 : 1));
     else {
       const len = Math.hypot(inp.f, inp.s);
       P.moving = len > .1;
       const aimingNow = aiming || P.aimT > now;
-      const speed = (inp.sprint && !aiming && inp.f > 0 ? 190 : aiming ? 80 : 120) * boost;
+      const speed = (inp.sprint && !aiming && inp.f > 0 ? 190 : aiming ? 80 : 120) * boost * (CH.speed ? 1.8 : 1);
       let mx = 0, my = 0;
       if (P.moving) {
         const fx = Math.cos(yaw), fy = Math.sin(yaw), k = Math.min(1, len) / (len || 1);
@@ -1029,8 +1083,10 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
       if (!hit(P.x + dx, P.y, 9)) P.x += dx; else P.kvx *= -.3;
       if (!hit(P.x, P.y + dy, 9)) P.y += dy; else P.kvy *= -.3;
       const kd = P.onGround ? 6 : 1; P.kvx *= Math.max(0, 1 - kd * dt); P.kvy *= Math.max(0, 1 - kd * dt);
-      if (inp.jump && P.onGround) { P.vz = 9.5; P.onGround = false; puff(500, .08, .012); }
-      if (!P.onGround) { P.vz -= GRAV * dt; P.z += P.vz * dt; if (P.z <= 0) { P.z = 0; P.vz = 0; P.onGround = true; } }
+      if (inp.jump && P.onGround) { P.vz = CH.moon ? 24 : 9.5; P.onGround = false; puff(500, .08, .012); }
+      if (!P.onGround) { P.vz -= GRAV * (CH.moon ? .35 : 1) * dt; P.z += P.vz * dt; if (P.z <= 0) { P.z = 0; P.vz = 0; P.onGround = true; } }
+      if (CH.aim && (aiming || firing)) aimAssist(dt);
+      if (CH.trigger && chatForm.hidden && !cheatOpen && triggerCheck()) fire(now);
       if (firing && chatForm.hidden) fire(now);
     }
     // parkoló járművek (lökés után gurulnak), roncsok
@@ -1142,9 +1198,16 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
     return { x: (v3.x + 1) / 2 * cw, y: (1 - v3.y) / 2 * ch, d: camera.position.distanceTo(tmpV2.set(x, y, z)) };
   }
   function placeTag(el, x, y, z, o, now) {
-    const pr = project(x, y, z), vis = pr && pr.d < 140;
-    el.style.display = vis ? '' : 'none'; if (!vis) return;
+    const pr = project(x, y, z), vis = pr && (pr.d < 140 || (CH.esp && o.esp));
+    el.style.display = vis ? '' : 'none'; if (!vis) { if (el._box) el._box.style.display = 'none'; return; }
     el.style.transform = `translate(${pr.x}px,${pr.y}px) translate(-50%,-100%) scale(${clamp(20 / pr.d, .7, 1.05)})`;
+    el.classList.toggle('esp', !!(CH.esp && o.esp));
+    if (o.esp) {
+      let bx = el._box; if (!bx) { bx = el._box = document.createElement('div'); bx.className = 'l3-espbox'; tagsEl.appendChild(bx); }
+      const foot = CH.esp && !o.dead ? project(x, y - (o.veh ? 3.6 : 3.2), z) : null;
+      bx.style.display = foot ? '' : 'none';
+      if (foot) { const hgt = Math.max(8, foot.y - pr.y), wd = hgt * (o.veh ? 1.3 : .45); bx.style.cssText = `left:${pr.x - wd / 2}px;top:${pr.y}px;width:${wd}px;height:${hgt}px`; bx.dataset.d = Math.round(pr.d) + ' m'; }
+    }
     const i = el.querySelector('i'); if (i.textContent !== o.name) i.textContent = o.name;
     const b = el.querySelector('.b'), sayOn = o.say && o.sayUntil > now;
     if (sayOn) { const txt = wrap(o.say, 26).slice(0, 3).join('\n'); if (b.textContent !== txt) b.textContent = txt; }
@@ -1187,7 +1250,7 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
       if (r.veh) placeVehicle(r.vm, r.rx, r.ry, 0, r.ra, r.s || 0, 0, dt);
       else placePerson(r.pm, r.rx, r.ry, r.rz || 0, r.ra, r.walk, t, { w: r.d3 ? r.w ?? 1 : -1, aim: r.ai || r.aimLocal > now, pitch: r.p || 0, air: (r.rz || 0) > .2, dead: !!r.dead });
       if (r.hitT > now && r.pm) r.pm.position.y += .12;
-      placeTag(r.tag, r.rx * S, (r.veh ? 3.6 : 3.2) + (r.rz || 0), r.ry * S, { name: r.u + (r.d3 ? '' : ' 🗺️'), say: r.say, sayUntil: r.sayUntil, emo: r.emo, emoUntil: r.emoUntil, dead: !!r.dead, hp: r.d3 ? r.hp ?? 100 : null }, now);
+      placeTag(r.tag, r.rx * S, (r.veh ? 3.6 : 3.2) + (r.rz || 0), r.ry * S, { name: r.u + (r.d3 ? '' : ' 🗺️'), say: r.say, sayUntil: r.sayUntil, emo: r.emo, emoUntil: r.emoUntil, dead: !!r.dead, hp: r.d3 ? r.hp ?? 100 : null, esp: true, veh: !!r.veh }, now);
     }
     for (let i = nums.length - 1; i >= 0; i--) {
       const n = nums[i]; n.t += dt; const pr = project(n.p.x, n.p.y + n.t * 1.5, n.p.z);
@@ -1305,7 +1368,7 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
   }
   renderList(); renderSlots();
   // csak demó módban: tesztelési kapaszkodó
-  if (api.mode === 'demo') window.__apex3d = { P, remotes, vehicles, setFiring: v => { firing = v; }, look: (y, p) => { yaw = y; pitch = p; }, get yaw() { return yaw; } };
+  if (api.mode === 'demo') window.__apex3d = { P, CH, toggleCheat, remotes, vehicles, setFiring: v => { firing = v; }, look: (y, p) => { yaw = y; pitch = p; }, get yaw() { return yaw; } };
   camPos.set(P.x * S - 6, 3, P.y * S);
   if (isTouch) $('#l3Lock').hidden = true;
 
