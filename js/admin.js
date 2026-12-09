@@ -156,7 +156,9 @@ const VIEWS = {
   // ---------------------------------------------------------- FELHASZNÁLÓK
   async users() {
     users = await ctx.api.admin.users();
-    const coins = await ctx.api.admin.casinoBalances?.().catch(() => null) || null;
+    let coins = null;
+    if (!ctx.api.admin.casinoBalances) ctx.toast('A coin kezeléshez frissítsd az oldalt: <b>Ctrl+F5</b> (a böngésző egy régi fájlt tárolt el).', 6000, 'err');
+    else coins = await ctx.api.admin.casinoBalances().catch(err => { ctx.toast('Coin egyenlegek: ' + esc(huError(err)), 5000, 'err'); return null; });
     const onIds = new Set(online().map(p => p.id));
     body().innerHTML = `
       <div class="adm-tools"><input id="uq" placeholder="🔎 Keresés felhasználónévre…" autocomplete="off"><span class="muted">${users.length} fiók</span>${coins ? '<button class="adm-btn" data-coinall title="Coin jóváírás minden fióknak">🪙 Coin mindenkinek</button>' : ''}</div>
