@@ -427,3 +427,17 @@ body.lob-open{overflow:hidden}
 .l3-tag.esp i{color:#ff6b6b}
 .l3-espbox{position:absolute;border:2px solid #ff4d6d;box-shadow:0 0 0 1px rgba(0,0,0,.6),0 0 8px rgba(255,77,109,.6);pointer-events:none}
 .l3-espbox::after{content:attr(data-d);position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:2px;font:700 10px "Chakra Petch";color:#ff8fa3;text-shadow:0 1px 2px #000;white-space:nowrap}
+
+/* ---------- 3D: nyitókép, bannerek, túlóra ---------- */
+.l3-intro{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;font:800 clamp(40px,8vw,96px) "Chakra Petch",sans-serif;letter-spacing:.06em;color:#fff;text-shadow:0 6px 0 rgba(0,0,0,.45),0 0 40px rgba(120,190,255,.5);background:radial-gradient(ellipse at center,transparent 40%,rgba(0,0,0,.45));transition:opacity .6s;animation:l3in 1s ease-out}
+.l3-intro b{color:#ffd27a}.l3-intro em{color:#7fd8ff;font-style:normal}
+.l3-intro small{font:600 16px "IBM Plex Sans",sans-serif;letter-spacing:.2em;text-transform:uppercase;opacity:.85;margin-top:6px}
+.l3-intro.off{opacity:0}
+@keyframes l3in{from{opacity:0;transform:scale(1.15)}to{opacity:1;transform:none}}
+.l3-banner{position:absolute;left:50%;top:24%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;opacity:0;font:800 clamp(28px,4.5vw,54px) "Chakra Petch",sans-serif;color:#ffd27a;text-shadow:0 4px 0 #000,0 0 24px rgba(255,180,60,.6);white-space:nowrap}
+.l3-banner small{display:block;font:600 15px "IBM Plex Sans",sans-serif;color:#fff;text-shadow:0 2px 4px #000}
+.l3-banner.go{animation:l3ban 2.4s cubic-bezier(.2,1.4,.4,1) forwards}
+@keyframes l3ban{0%{opacity:0;transform:translate(-50%,-50%) scale(2.2)}12%{opacity:1;transform:translate(-50%,-50%) scale(1)}80%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-70%) scale(.9)}}
+.l3-ot{position:absolute;left:50%;top:40px;transform:translateX(-50%);padding:6px 14px;border-radius:10px;background:rgba(120,20,20,.82);border:1px solid #ff6b6b;font:700 13px "Chakra Petch",sans-serif;white-space:nowrap}
+.l3-ot[hidden]{display:none}
+.l3-ot small{opacity:.6;margin-left:8px}

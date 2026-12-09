@@ -265,6 +265,7 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
       <span>🖱️ egér: nézelődés · <b>bal gomb</b> lövés · <b>jobb gomb</b> célzás</span>
       <span><kbd>1</kbd>–<kbd>5</kbd> / görgő: fegyvercsere · <kbd>R</kbd> újratöltés</span>
       <span><kbd>E</kbd> beszállás / kiszállás / kávé · autóban <kbd>Space</kbd> kézifék, <kbd>H</kbd> duda</span>
+      <span><kbd>Q</kbd> kitérés (dash) · <kbd>G</kbd> 🤖 Túlóra mód (robothullámok) · <kbd>K</kbd> hó be/ki</span>
       <span><kbd>T</kbd> beszéd · <kbd>6</kbd>–<kbd>9</kbd> emoji · <kbd>Tab</kbd> eredmények</span>
       <span><kbd>V</kbd> váll csere · <kbd>C</kbd> kamera · <kbd>N</kbd> éjjel · <kbd>P</kbd> pixel · <kbd>M</kbd> hang</span>
       <span><kbd>[</kbd> <kbd>]</kbd> egérérzékenység · <kbd>Esc</kbd> egér elengedése, még egyszer: kilépés</span>
@@ -277,6 +278,9 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
     <div class="l3-dead" id="l3Dead" hidden></div>
     <div class="l3-score" id="l3Score" hidden></div>
     <div class="l3-cheat" id="l3Cheat" hidden></div>
+    <div class="l3-banner" id="l3Banner"></div>
+    <div class="l3-ot" id="l3Ot" hidden></div>
+    <div class="l3-intro" id="l3Intro"><div><b>APEX</b> UDVAR <em>3D</em></div><small>❄️ téli műszak · kattints a kezdéshez</small></div>
     <div class="l3-chon" id="l3ChOn" hidden>🛠️ ADMIN</div>
     <div class="lob-prompt" id="lobPrompt" hidden></div>
     <div class="lob-speed" id="lobSpeed" hidden></div>
@@ -293,6 +297,7 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
   const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance' });
   renderer.setPixelRatio(1);
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.BasicShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.2;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(62, 1, .3, 1800);
   const fog = new THREE.Fog(0x9fd3e6, 90, 330); scene.fog = fog;
@@ -326,6 +331,20 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
     for (let k = 0; k < 3 + Math.floor(cr() * 3); k++) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(4 + cr() * 4, 0), cloudMat); m.position.set(k * 5 - 6, cr() * 2, cr() * 4 - 2); m.scale.y = .6; g.add(m); }
     g.position.set(-150 + cr() * 560, 75 + cr() * 25, -150 + cr() * 480); scene.add(g); clouds.push(g);
   }
+  const sunDisk = new THREE.Mesh(new THREE.CircleGeometry(30, 24), new THREE.MeshBasicMaterial({ color: 0xfff1c8, fog: false, depthWrite: false, toneMapped: false }));
+  const sunHalo = new THREE.Mesh(new THREE.CircleGeometry(70, 24), new THREE.MeshBasicMaterial({ color: 0xffe2a0, fog: false, depthWrite: false, transparent: true, opacity: .18, toneMapped: false }));
+  sunDisk.renderOrder = sunHalo.renderOrder = -1; scene.add(sunHalo, sunDisk);
+  const starPos = new Float32Array(900 * 3);
+  for (let i = 0; i < 900; i++) { const a = Math.random() * TAU, y = .08 + Math.random() * .92, r = Math.sqrt(1 - y * y); starPos.set([Math.cos(a) * r * 700, y * 700, Math.sin(a) * r * 700], i * 3); }
+  const starGeo = new THREE.BufferGeometry(); starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+  const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 2, sizeAttenuation: false, fog: false, depthWrite: false, transparent: true, opacity: .9 }));
+  stars.renderOrder = -1; scene.add(stars);
+  const SNOW_N = 1600, snowPos = new Float32Array(SNOW_N * 3);
+  for (let i = 0; i < SNOW_N; i++) snowPos.set([(Math.random() - .5) * 90, Math.random() * 40, (Math.random() - .5) * 90], i * 3);
+  const snowGeo = new THREE.BufferGeometry(); snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
+  const snow = new THREE.Points(snowGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 2, sizeAttenuation: false, transparent: true, opacity: .9, depthWrite: false }));
+  let snowing = [10, 11, 0, 1].includes(new Date().getMonth()); snow.visible = snowing; snow.frustumCulled = false; scene.add(snow);
+  let snowInit = false;
   const hillR = rng(21);
   for (let i = 0; i < 46; i++) {
     const a = i / 46 * TAU, d = 230 + hillR() * 90, s = 30 + hillR() * 50;
@@ -348,6 +367,8 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
 
   // épületek
   const windowMats = [], chimneys = [], fans = [], blinks = [];
+  const snowCapMat = new THREE.MeshLambertMaterial({ color: 0xf4f8ff });
+  const snowCaps = BUILDINGS.map(b => { const m = new THREE.Mesh(new THREE.PlaneGeometry(b.w * S - .5, b.h * S - .5), snowCapMat); m.rotation.x = -Math.PI / 2; m.position.set((b.x + b.w / 2) * S, HEIGHT[b.kind] + .51, (b.y + b.h / 2) * S); m.receiveShadow = true; scene.add(m); return m; });
   BUILDINGS.forEach((b, i) => { const m = buildBuilding(b, i, windowMats); scene.add(m); if (m.userData.chimneys) chimneys.push(...m.userData.chimneys); if (m.userData.fan) fans.push(m.userData.fan); if (m.userData.blink) blinks.push(m.userData.blink); });
 
   // fedezékek: konténerek, ládák, raklapok, víztorony
@@ -498,11 +519,12 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
 
   // ---------- ütközés (2D egységekben) ----------
   const vehicles = initialVehicles();
-  const barrels = [];
+  const barrels = [], props = [];
   function hit(x, y, r, self) {
     if (x < r + 6 || y < r + 6 || x > W - r - 6 || y > H - r - 6) return true;
     for (const s of SOLIDS3) if (x + r > s.x && x - r < s.x + s.w && y + r > s.y && y - r < s.y + s.h) return true;
     for (const b of barrels) if (b.alive && Math.hypot(b.x - x, b.y - y) < r + 9) return true;
+    for (const c of props) if (Math.hypot(c.x - x, c.y - y) < r + c.r) return true;
     for (const v of vehicles) if (v !== self && !v.taken && Math.hypot(v.x - x, v.y - y) < r + VT[v.type].L * .38) return true;
     return false;
   }
@@ -524,6 +546,30 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
     const s = box(.05, .4, .4, 0xf1c40f); s.position.set(.56, .8, 0); s.castShadow = false; m.add(s);
     m.position.set(x * S, 0, y * S); scene.add(m);
     barrels.push({ x, y, hp: 20, alive: true, m, t: 0 });
+  }
+
+  // karácsonyfa ajándékokkal és villogó díszekkel
+  const ornaments = [];
+  {
+    const [tx, ty] = freeSpot(SPAWN.x + 120, SPAWN.y - 80, 34), xt = new THREE.Group();
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.5, .6, 1.6, 6), lam(0x5a3a1e)); trunk.position.y = .8; trunk.castShadow = true; xt.add(trunk);
+    for (let i = 0; i < 4; i++) {
+      const R = 3.4 - i * .75, y0 = 2.4 + i * 1.7;
+      const c = new THREE.Mesh(new THREE.ConeGeometry(R, 2.8, 9), lam(i % 2 ? 0x1f6b3a : 0x247a42)); c.position.y = y0; c.castShadow = true; xt.add(c);
+      const sc = new THREE.Mesh(new THREE.ConeGeometry(R * .55, .5, 9), lam(0xf4f8ff)); sc.position.y = y0 + .9; xt.add(sc);
+      for (let k = 0; k < 10 - i * 2; k++) {
+        const f = .1 + Math.random() * .65, a = Math.random() * TAU, rr = R * (1 - f) + .08, col = [0xff3b3b, 0xffd23f, 0x3bb3ff, 0xffffff, 0xff7ad9][Math.floor(Math.random() * 5)];
+        const o = new THREE.Mesh(new THREE.IcosahedronGeometry(.17, 0), new THREE.MeshBasicMaterial({ color: col, toneMapped: false }));
+        o.position.set(Math.cos(a) * rr, y0 - 1.4 + f * 2.8, Math.sin(a) * rr); xt.add(o); ornaments.push({ o, base: new THREE.Color(col), ph: Math.random() * TAU });
+      }
+    }
+    const star = new THREE.Mesh(new THREE.OctahedronGeometry(.6), new THREE.MeshBasicMaterial({ color: 0xffe066, toneMapped: false })); star.position.y = 8.9; xt.add(star); ornaments.push({ o: star, base: new THREE.Color(0xffe066), ph: 0, star: true });
+    for (const [gx, gz, gc] of [[1.6, .8, 0xc0392b], [-1.4, 1.2, 0x2e86de], [.3, -1.7, 0x8e44ad], [-1.2, -1, 0x27ae60]]) {
+      const gb = box(.9, .7, .9, gc); gb.position.set(gx, .35, gz); xt.add(gb);
+      const rb1 = box(.95, .72, .16, 0xffd23f), rb2 = box(.16, .72, .95, 0xffd23f); rb1.castShadow = rb2.castShadow = false; rb1.position.copy(gb.position); rb2.position.copy(gb.position); xt.add(rb1, rb2);
+    }
+    const tl = new THREE.PointLight(0xffb060, 25, 16, 1.5); tl.position.y = 5; xt.add(tl);
+    xt.position.set(tx * S, 0, ty * S); scene.add(xt); props.push({ x: tx, y: ty, r: 30 });
   }
 
   // felvehető tárgyak
@@ -564,6 +610,17 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
   let night = isNight(), muted = false, raf, last = performance.now(), sendT = 0, lastSent = '', touchVec = null;
   let yaw = P.a, pitch = -.12, sens = +(localStorage.getItem('apex3d-sens') || 1), firing = false, aiming = false, locked = false, unlockT = 0, lastMouse = 0;
   let camFar = false, shoulder = 1, shake = 0, hitFlash = 0, vig = 0, scoreOpen = false;
+  let intro = 3.6, timeScale = 1, slowUntil = 0, streak = 0, streakT = 0, ot = null;
+  const robots = [];
+  function banner(txt, sub = '') {
+    const b = $('#l3Banner'); b.innerHTML = `${txt}${sub ? `<small>${sub}</small>` : ''}`;
+    b.classList.remove('go'); void b.offsetWidth; b.classList.add('go');
+  }
+  function onMyKill() {
+    const now = performance.now(); streak = now - streakT < 4500 ? streak + 1 : 1; streakT = now; slowUntil = now + 280;
+    const txt = ['', '', 'DUPLA KIÜTÉS!', 'TRIPLA KIÜTÉS!', 'MEGÁLLÍTHATATLAN!', 'ISTENI MŰSZAK!'][Math.min(5, streak)];
+    if (txt) { banner(txt, `${streak} kiütés sorozatban`); beep([523, 659, 784], .1, .04); }
+  }
   const pendingShots = [], pendingHits = [];
   // ---------- ADMIN CSALÁSOK (csak rank 9) ----------
   const isAdmin = (me.rank || 0) >= 9;
@@ -639,6 +696,7 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
       const wasDead = r.dead;
       Object.assign(r, s, { seen: performance.now() });
       if (wasDead && !r.dead) { r.rx = r.x; r.ry = r.y; }
+      if (!wasDead && r.dead) r.deadAt = performance.now();
       if (scoreOpen) renderScore();
     },
     onEvent(e) {
@@ -648,8 +706,8 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
       if (e.k === 'bye') dropRemote(e.id);
       if (e.k === 'down') {
         addFeed(e.bu || '?', e.u || '?', e.w);
-        if (e.by === me.id) { P.kl++; renderHp(); toast(`🎯 Kiütötted: <b>${esc(e.u)}</b>`, 1800); beep([660, 880], .12, .05); unlock?.('yard3d'); }
-        if (r) r.dead = 1;
+        if (e.by === me.id) { P.kl++; onMyKill(); renderHp(); toast(`🎯 Kiütötted: <b>${esc(e.u)}</b>`, 1800); beep([660, 880], .12, .05); unlock?.('yard3d'); }
+        if (r) { if (!r.dead) r.deadAt = performance.now(); r.dead = 1; }
       }
       if (!r) return;
       if (e.k === 'say') { r.say = e.text; r.sayUntil = performance.now() + 6000; beep([700], .1, .03); }
@@ -701,6 +759,7 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
   const chatForm = $('#lobChat'), chatIn = chatForm.querySelector('input');
   function onKey(e) {
     if (!G) return;
+    if (intro > .4 && e.type === 'keydown' && e.key !== 'F8') intro = .4;
     e.stopPropagation();
     if (!chatForm.hidden) { if (e.key === 'Escape') { chatForm.hidden = true; chatIn.blur(); e.preventDefault(); } return; }
     const k = e.key.toLowerCase();
@@ -723,6 +782,9 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
     else if (k === 'm') { muted = !muted; toast(muted ? '🔇 Hang kikapcsolva' : '🔊 Hang bekapcsolva', 1500); }
     else if (k === 'p') { pix = pix === 1 ? 2 : pix === 2 ? 3 : 1; resize(); toast(['', '🖥️ Éles mód', '👾 Pixeles mód', '👾👾 Nagyon pixeles mód'][pix], 1500); }
     else if (k === 'c') camFar = !camFar;
+    else if (k === 'q') dash();
+    else if (k === 'g') startOvertime();
+    else if (k === 'k') { snowing = !snowing; snow.visible = snowing; for (const c of snowCaps) c.visible = snowing; toast(snowing ? '❄️ Havazik' : '☀️ Elállt a hó', 1400); }
     else if (k === 'v') shoulder = -shoulder;
     else if (k === '[' || k === ']') { sens = clamp(+(sens * (k === ']' ? 1.15 : 1 / 1.15)).toFixed(2), .2, 4); localStorage.setItem('apex3d-sens', sens); toast(`🖱️ Érzékenység: ${sens}`, 1200); }
     else if (k === 'f1' || k === '?') { e.preventDefault(); $('#lobHelp').classList.toggle('off'); }
@@ -743,6 +805,7 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
   document.addEventListener('pointerlockchange', onLockChange);
   let drag = null;
   cv.addEventListener('mousedown', e => {
+    if (intro > .4) intro = .4;
     if (isTouch) return;
     if (!locked) { cv.requestPointerLock?.(); drag = { x: e.clientX, y: e.clientY }; return; }
     if (e.button === 0) firing = true;
@@ -809,6 +872,7 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
       if (r.veh) out.push({ id: r.id, r: 1.6, x: r.rx * S, z: r.ry * S, y0: 0, y1: 2.4, ref: r, veh: true });
       else out.push({ id: r.id, r: .6, x: r.rx * S, z: r.ry * S, y0: r.rz || 0, y1: (r.rz || 0) + 2.75, ref: r });
     }
+    for (const rb of robots) { const big = rb.kind === 'big'; out.push({ id: rb.id, r: big ? .95 : .65, x: rb.x * S, z: rb.y * S, y0: big ? 1.1 : 0, y1: big ? 4.3 : 2.9, ref: rb, robot: true }); }
     return out;
   }
   function castRay(o, d, maxT, skipId) {
@@ -830,7 +894,113 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
     dmgNumber(point || new THREE.Vector3(tg.x, tg.y1, tg.z), Math.round(d), crit);
     const r = tg.ref;
     if (r.bot) botDamage(r, d, w, kx / kl * push, kz / kl * push);
+    else if (tg.robot) robotDamage(r, d, w, kx / kl * push, kz / kl * push);
     else pendingHits.push({ to: r.id, dmg: d, w, kx: kx / kl * push, ky: kz / kl * push });
+  }
+  function dash() {
+    const now = performance.now(); if (P.dead || P.veh || (P.dashT || 0) > now) return;
+    const inp = input(); let f = inp.f, s = inp.s; if (!f && !s) f = 1;
+    const fx = Math.cos(yaw), fy = Math.sin(yaw), l = Math.hypot(f, s);
+    P.kvx += (fx * f - fy * s) / l * 430; P.kvy += (fy * f + fx * s) / l * 430; P.dashT = now + 1000; P.invUntil = Math.max(P.invUntil, now + 180);
+    puff(800, .14, .02); shake = Math.max(shake, .25);
+    for (let i = 0; i < 10; i++) spawn({ x: P.x * S, y: .3 + Math.random() * 1.6, z: P.y * S, vx: (Math.random() - .5) * 3, vy: .6, vz: (Math.random() - .5) * 3, life: .5, size: .35, grow: 1, color: 0xdfe6ee, op: .6 });
+  }
+  // ===== TÚLÓRA: helyi robothullámok (csak nálad látszanak) =====
+  function buildRobot(kind) {
+    const g = new THREE.Group(), legs = [], arms = [];
+    const col = kind === 'gun' ? 0x56657a : kind === 'big' ? 0x8a5a3a : 0x9aa3ab, dark = 0x2b3038;
+    for (const z of [-.25, .25]) { const l = box(.3, .9, .3, dark); l.geometry.translate(0, -.45, 0); l.position.set(0, .9, z); g.add(l); legs.push(l); }
+    const body = box(.7, 1, .95, col); body.position.y = 1.4; g.add(body);
+    const plate = box(.72, .3, .5, 0xf2c230); plate.position.y = 1.5; g.add(plate);
+    for (const z of [-.6, .6]) { const a = box(.25, .85, .25, col); a.geometry.translate(0, -.38, 0); a.position.set(0, 1.8, z); g.add(a); arms.push(a); }
+    if (kind === 'gun') { const gn = box(.7, .16, .16, 0x111111); gn.position.set(.35, -.75, 0); arms[1].add(gn); }
+    const head = box(.6, .5, .6, col); head.position.y = 2.15; g.add(head);
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff2a2a, toneMapped: false });
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(.06, .12, .46), eyeMat); visor.position.set(.31, 2.18, 0); g.add(visor);
+    const ant = box(.05, .45, .05, dark); ant.position.set(0, 2.6, 0); g.add(ant);
+    const tip = new THREE.Mesh(new THREE.BoxGeometry(.14, .14, .14), eyeMat); tip.position.set(0, 2.85, 0); g.add(tip);
+    g.userData = { legs, arms, eyeMat, sc: kind === 'big' ? 1.5 : 1 };
+    return g;
+  }
+  function renderOt() {
+    const el = $('#l3Ot'); el.hidden = !ot; if (!ot) return;
+    el.innerHTML = `🤖 TÚLÓRA · <b>${ot.wave}.</b> hullám · ${robots.length} robot · <b>${ot.kills}</b> kiütve <small>G: kilépés</small>`;
+  }
+  function startOvertime() {
+    if (ot) { endOvertime('Lefújtad a túlórát.'); return; }
+    if (P.dead) return;
+    ot = { wave: 0, kills: 0, next: performance.now() + 2200 };
+    for (const w of WEAPONS) { const a = P.ammo[w.id]; if (!a.has && w.id !== 'rocket') { a.has = true; a.mag = w.mag || 0; a.res = w.start || 0; } }
+    P.hp = 100; renderSlots();
+    banner('🤖 TÚLÓRA', 'Robotok törtek ki a gyárból! Bírd ki minél tovább.'); renderOt();
+  }
+  function endOvertime(msg) {
+    if (!ot) return;
+    for (const rb of robots) scene.remove(rb.m); robots.length = 0;
+    banner('TÚLÓRA VÉGE', `${msg} · ${ot.wave}. hullám · ${ot.kills} robot`);
+    const best = +(localStorage.getItem('apex3d-ot') || 0); if (ot.kills > best) localStorage.setItem('apex3d-ot', ot.kills);
+    const kills = ot.kills; ot = null; renderOt();
+    if (kills > best) toast(`🏆 Új túlóra-rekord: <b>${kills}</b> robot!`, 3500);
+  }
+  function spawnWave() {
+    ot.wave++; const n = 2 + ot.wave * 2;
+    for (let i = 0; i < n; i++) {
+      let sx, sy, tries = 0;
+      do { [sx, sy] = SPAWNS[Math.floor(Math.random() * SPAWNS.length)]; sx += (Math.random() - .5) * 140; sy += (Math.random() - .5) * 140; }
+      while ((Math.hypot(sx - P.x, sy - P.y) < 380 || hit(sx, sy, 12)) && ++tries < 60);
+      const kind = ot.wave >= 3 && i % 5 === 4 ? 'big' : i % 3 === 2 ? 'gun' : 'melee';
+      const hp = (kind === 'big' ? 170 : kind === 'gun' ? 40 : 45) + ot.wave * 8, m = buildRobot(kind);
+      m.position.set(sx * S, 0, sy * S); m.scale.setScalar(.01); scene.add(m);
+      robots.push({ id: 'rb' + Math.random().toString(36).slice(2), kind, x: sx, y: sy, a: 0, hp, max: hp, m, walk: 0, atk: 1.5 + Math.random() * 1.5, hitT: 0, born: performance.now(), punch: 0 });
+      for (let k = 0; k < 8; k++) spawn({ x: sx * S, y: Math.random() * 3, z: sy * S, vx: (Math.random() - .5) * 4, vy: 2, vz: (Math.random() - .5) * 4, life: .6, size: .2, color: 0x7fd8ff });
+    }
+    banner(`${ot.wave}. HULLÁM`, `${n} robot közeledik`); beep([392, 523], .12, .04); renderOt();
+  }
+  function robotStep(rb, dt, now) {
+    const dx = P.x - rb.x, dy = P.y - rb.y, d = Math.hypot(dx, dy) || 1;
+    rb.a = angLerp(rb.a, Math.atan2(dy, dx), Math.min(1, dt * 6)); rb.punch = Math.max(0, rb.punch - dt);
+    if (now - rb.born < 600) return;
+    const spd = (rb.kind === 'big' ? 55 : rb.kind === 'gun' ? 65 : 92) + ot.wave * 4, keep = rb.kind === 'gun' ? 170 : rb.kind === 'big' ? 30 : 22;
+    if (!P.dead && d > keep) {
+      const ux = dx / d, uy = dy / d, mx = ux * spd * dt, my = uy * spd * dt; let moved = false;
+      if (!hit(rb.x + mx, rb.y, 10)) { rb.x += mx; moved = true; }
+      if (!hit(rb.x, rb.y + my, 10)) { rb.y += my; moved = true; }
+      if (!moved) { const s2 = rb.side || (rb.side = Math.random() < .5 ? 1 : -1), px = -uy * spd * dt * s2, py = ux * spd * dt * s2; if (!hit(rb.x + px, rb.y + py, 10)) { rb.x += px; rb.y += py; } else rb.side = -s2; }
+      rb.walk += dt * 10;
+    }
+    for (const o of robots) if (o !== rb) { const ox = rb.x - o.x, oy = rb.y - o.y, od = Math.hypot(ox, oy); if (od > 0 && od < 16) { const nx = rb.x + ox / od * (16 - od) * .5, ny = rb.y + oy / od * (16 - od) * .5; if (!hit(nx, ny, 10)) { rb.x = nx; rb.y = ny; } } }
+    rb.atk -= dt;
+    if (P.dead || P.veh || rb.atk > 0) return;
+    if (rb.kind !== 'gun') {
+      if (d < (rb.kind === 'big' ? 42 : 30) && P.z < 2) {
+        rb.atk = rb.kind === 'big' ? 1.7 : 1; rb.punch = .25; const big = rb.kind === 'big';
+        takeDamage(big ? 22 : 9, rb.id, 'robot', dx / d * (big ? 320 : 90), dy / d * (big ? 320 : 90), '🤖 robot'); puff(300, .1, .02); if (big) shake = Math.max(shake, .6);
+      }
+    } else if (d < 330) {
+      rb.atk = 1.8 + Math.random() * 1.2;
+      const o = new THREE.Vector3(rb.x * S + Math.cos(rb.a) * .8, 1.25, rb.y * S + Math.sin(rb.a) * .8), tgt = new THREE.Vector3(P.x * S, P.z + 1.4, P.y * S), dv = tgt.clone().sub(o), len = dv.length(); dv.normalize();
+      for (const wb of WORLD_BOXES) if (rayBox(o, dv, wb, len) < len) return;
+      const miss = Math.random() > .4, e = miss ? tgt.clone().add(new THREE.Vector3((Math.random() - .5) * 3, Math.random() * 2, (Math.random() - .5) * 3)) : tgt;
+      muzzle(o); tracer(o, e, 0xff4a4a); puff(1100, .1, distVol(o.x, o.z, .02));
+      if (!miss) takeDamage(6, rb.id, 'robot', 0, 0, '🤖 robot');
+    }
+  }
+  function robotDamage(rb, d, w, kx = 0, ky = 0) {
+    if (rb.hp <= 0) return;
+    rb.hp -= d; rb.hitT = performance.now() + 120; rb.x += kx * .03; rb.y += ky * .03;
+    if (rb.hp > 0) return;
+    const p = new THREE.Vector3(rb.x * S, 1.4, rb.y * S);
+    boomLight.position.copy(p); boomLight.intensity = 60;
+    for (let i = 0; i < 18; i++) spawn({ x: p.x, y: p.y, z: p.z, vx: (Math.random() - .5) * 12, vy: Math.random() * 9, vz: (Math.random() - .5) * 12, grav: 20, drag: .4, life: .9, size: .18 + Math.random() * .2, color: [0x9aa3ab, 0xf2c230, 0xff2a2a, 0x2b3038][i % 4] });
+    for (let i = 0; i < 6; i++) spawn({ x: p.x, y: p.y, z: p.z, vy: 2, vx: (Math.random() - .5) * 2, vz: (Math.random() - .5) * 2, life: 1.2, size: .8, grow: 1.6, color: 0x555555, op: .6 });
+    puff(350, .3, .03);
+    scene.remove(rb.m); robots.splice(robots.indexOf(rb), 1);
+    ot.kills++; onMyKill(); addFeed(me.username, '🤖 robot', w);
+    const rw = WEAPONS[P.w], ra = P.ammo[rw.id];
+    if (Math.random() < .3 && !rw.melee && ra.res !== Infinity) { ra.res += rw.mag; toast(`📦 Lőszer: +${rw.mag}`, 1000); renderSlots(); }
+    else if (Math.random() < .2 && P.hp < 100) { P.hp = Math.min(100, P.hp + 20); renderHp(); toast('🔧 +20 életerő', 1000); }
+    if (!robots.length) { ot.next = performance.now() + 4500; banner('HULLÁM TELJESÍTVE ✔', 'A következő 4 mp múlva…'); P.hp = Math.min(100, P.hp + 25); renderHp(); }
+    renderOt();
   }
   function visibleHead(tg) {
     const o = camera.position, h = new THREE.Vector3(tg.x, tg.veh ? 1.6 : tg.y0 + 2.3, tg.z), d = h.clone().sub(o), len = d.length(); d.normalize();
@@ -857,7 +1027,8 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
     if (w.melee) { P.swing = .3; setTimeout(meleeHit, 110); puff(500, .1, .02); if (!w.auto) firing = false; return; }
     if (!CH.ammo) a.mag--; renderSlots();
     const cf = camForward(), aimHit = castRay(camera.position.clone(), cf, 300, null);
-    const mz = muzzlePos(); muzzle(mz);
+    const mz = muzzlePos(); muzzle(mz); P.recoil = 1;
+    if (!w.rocket) { const rx = -Math.sin(P.a), rz = Math.cos(P.a); for (let i = 0; i < (w.pellets ? 1 : 1); i++) spawn({ x: mz.x - Math.cos(P.a) * .6, y: mz.y, z: mz.z - Math.sin(P.a) * .6, vx: rx * 3 + (Math.random() - .5), vy: 3 + Math.random() * 2, vz: rz * 3 + (Math.random() - .5), grav: 22, drag: .3, life: 1.1, size: .09, color: w.pellets ? 0xc0392b : 0xd9a63a }); }
     shake = Math.max(shake, w.kick * 8); pitch = clamp(pitch + w.kick * (aiming ? .5 : 1), -1.1, .9);
     puff(w.snd, w.rocket ? .3 : .12, .03);
     const base = aimHit.point.clone().sub(mz).normalize();
@@ -946,7 +1117,7 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
     renderHp();
   }
   function die(by, w, byName) {
-    P.dead = true; P.hp = 0; P.dt++; P.respawnAt = performance.now() + 3500; firing = false;
+    P.dead = true; P.deadAt = performance.now(); streak = 0; if (ot) setTimeout(() => ot && endOvertime('Kiütöttek!'), 700); P.hp = 0; P.dt++; P.respawnAt = performance.now() + 3500; firing = false;
     if (P.veh) exitVehicle();
     const bu = by === me.id ? me.username : byName || remotes.get(by)?.u || '?';
     addFeed(bu, me.username, w);
@@ -961,7 +1132,7 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
   }
   function botDamage(b, d, w, kx = 0, ky = 0) {
     if (b.dead) return; b.hp -= d; b.hitT = performance.now() + 150; b.x += kx * .05; b.y += ky * .05;
-    if (b.hp <= 0) { b.dead = 1; b.hp = 0; b.dt++; P.kl++; renderHp(); b.respawnAt = performance.now() + 4000; addFeed(me.username, b.u, w); toast(`🎯 Kiütötted: <b>${esc(b.u)}</b>`, 1800); beep([660, 880], .12, .05); unlock?.('yard3d'); }
+    if (b.hp <= 0) { b.dead = 1; b.deadAt = performance.now(); onMyKill(); b.hp = 0; b.dt++; P.kl++; renderHp(); b.respawnAt = performance.now() + 4000; addFeed(me.username, b.u, w); toast(`🎯 Kiütötted: <b>${esc(b.u)}</b>`, 1800); beep([660, 880], .12, .05); unlock?.('yard3d'); }
   }
 
   // ---------- interakció ----------
@@ -1057,6 +1228,7 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
   }
   function update(dt, now) {
     const inp = input(), boost = P.boostUntil > now ? 1.4 : 1;
+    P.recoil = Math.max(0, (P.recoil || 0) - dt * 7);
     P.cool = Math.max(0, P.cool - dt); P.bloom = Math.max(0, P.bloom - dt * 2.5); P.swing = Math.max(0, P.swing - dt);
     if (P.reloadUntil && now > P.reloadUntil) {
       const w = WEAPONS[P.w], a = P.ammo[w.id], take = Math.min(w.mag - a.mag, a.res);
@@ -1112,6 +1284,7 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
       beep([523, 784], .12, .04); p.ready = false; p.g.visible = false; p.t = p.kind === 'rocket' ? 30 : 20;
     }
     // rakéták
+    if (ot) { if (!robots.length && now > ot.next && !P.dead) spawnWave(); for (const rb of [...robots]) robotStep(rb, dt, now); }
     for (let i = rockets.length - 1; i >= 0; i--) {
       const rk = rockets[i]; rk.age += dt; rk.life -= dt;
       const step = rk.vel.length() * dt, dir = rk.vel.clone().normalize();
@@ -1156,7 +1329,10 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
   function placePerson(m, x, y, z, a, walk, t, o = {}) {
     const u = m.userData;
     m.position.set(x * S, z, y * S); m.rotation.set(0, -a, 0);
-    if (o.dead) { m.rotation.z = Math.PI / 2 * .95; m.position.y = .35; m.visible = true; return; }
+    if (o.dead) {
+      const k = clamp((t * 1000 - (o.deadAt || 0)) / 450, 0, 1), e = 1 - (1 - k) * (1 - k);
+      m.rotation.z = Math.PI / 2 * .95 * e; m.position.y = z * (1 - e) + Math.sin(k * Math.PI) * .9 + .35 * e; m.visible = true; return;
+    }
     const sw = Math.sin(walk || 0) * (o.air ? .2 : .7);
     u.legs[0].rotation.z = o.air ? .5 : sw; u.legs[1].rotation.z = o.air ? -.3 : -sw;
     m.position.y = z + (o.air ? 0 : Math.abs(Math.sin(walk || 0)) * .08);
@@ -1170,6 +1346,7 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
       u.arms[1].rotation.set(0, 0, Math.PI / 2 + p);
       u.arms[0].rotation.set(-.55, 0, Math.PI / 2 + p - .05);
     } else { u.arms[1].rotation.set(0, 0, .8); u.arms[0].rotation.set(-.4, 0, .5 - sw * .2); }
+    if (o.recoil) { u.arms[1].rotation.z += o.recoil * .35; u.arms[0].rotation.z += o.recoil * .25; }
     u.head.rotation.z = o.aim ? p * .6 : 0;
     u.body3.rotation.z = o.aim ? p * .15 : 0;
     m.visible = !(o.blink && Math.floor(t * 10) % 2);
@@ -1231,6 +1408,9 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
     lampMat.emissiveIntensity = night ? 1.2 : 0;
     for (const m of windowMats) m.emissiveIntensity = night ? 1 : 0;
     cloudMat.color.set(night ? 0x2a3555 : 0xffffff);
+    stars.visible = night; sunDisk.material.color.set(night ? 0xdfe8ff : 0xfff1c8); sunDisk.scale.setScalar(night ? .55 : 1);
+    sunHalo.material.color.set(night ? 0x8fa6ff : 0xffe2a0); sunHalo.material.opacity = night ? .1 : .18;
+    snowCapMat.color.set(night ? 0xb8c4e6 : 0xf4f8ff);
   }
   applyTime();
   const lampSorted = LAMPS.map(l => ({ x: l.x, y: l.y, d: 0 }));
@@ -1242,13 +1422,13 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
       placeVehicle(v.mesh, v.x, v.y, v.z, v.a, sp * fwdSign, v === P.veh ? v.steer : 0, dt);
       v.mesh.userData.tailMat.emissiveIntensity = v.wreck ? 0 : v.brake ? 1.6 : .3;
     }
-    if (!P.veh) placePerson(P.mesh, P.x, P.y, P.z, P.a, P.walk, t, { w: P.w, aim: aiming || P.aimT > now, pitch, swing: P.swing, air: !P.onGround, dead: P.dead, blink: P.invUntil > now });
+    if (!P.veh) placePerson(P.mesh, P.x, P.y, P.z, P.a, P.walk, t, { w: P.w, aim: aiming || P.aimT > now, pitch, swing: P.swing, air: !P.onGround, dead: P.dead, deadAt: P.deadAt, recoil: P.recoil, blink: P.invUntil > now });
     const px = P.veh ? P.veh.x : P.x, py = P.veh ? P.veh.y : P.y;
     placeTag(P.tag, px * S, (P.veh ? 3.6 : 3.2) + P.z, py * S, { name: P.u, say: P.say, sayUntil: P.sayUntil, emo: P.emo, emoUntil: P.emoUntil, dead: P.dead }, now);
     for (const r of remotes.values()) {
       ensureRemote(r);
       if (r.veh) placeVehicle(r.vm, r.rx, r.ry, 0, r.ra, r.s || 0, 0, dt);
-      else placePerson(r.pm, r.rx, r.ry, r.rz || 0, r.ra, r.walk, t, { w: r.d3 ? r.w ?? 1 : -1, aim: r.ai || r.aimLocal > now, pitch: r.p || 0, air: (r.rz || 0) > .2, dead: !!r.dead });
+      else placePerson(r.pm, r.rx, r.ry, r.rz || 0, r.ra, r.walk, t, { w: r.d3 ? r.w ?? 1 : -1, aim: r.ai || r.aimLocal > now, pitch: r.p || 0, air: (r.rz || 0) > .2, dead: !!r.dead, deadAt: r.deadAt });
       if (r.hitT > now && r.pm) r.pm.position.y += .12;
       placeTag(r.tag, r.rx * S, (r.veh ? 3.6 : 3.2) + (r.rz || 0), r.ry * S, { name: r.u + (r.d3 ? '' : ' 🗺️'), say: r.say, sayUntil: r.sayUntil, emo: r.emo, emoUntil: r.emoUntil, dead: !!r.dead, hp: r.d3 ? r.hp ?? 100 : null, esp: true, veh: !!r.veh }, now);
     }
@@ -1266,6 +1446,26 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
       const u = s.userData; u.t += dt; if (u.t > 4) u.t -= 4;
       const c = chimneys[u.c] || [0, -50, 0], k = u.t / 4;
       s.position.set(c[0] + Math.sin(u.t * 2 + u.c) * .5 + k * 6, c[1] + k * 12, c[2] + k * 2); s.scale.setScalar(.8 + k * 2.6); s.rotation.set(u.t, u.t * .7, 0); s.material.opacity = .65 * (1 - k);
+    }
+    for (const rb of robots) {
+      const m = rb.m, u = m.userData, k = Math.min(1, (now - rb.born) / 500);
+      m.position.set(rb.x * S, rb.hitT > now ? .12 : 0, rb.y * S); m.rotation.set(0, -rb.a, 0); m.scale.setScalar(u.sc * (k < 1 ? 1 - Math.pow(1 - k, 3) : 1));
+      const sw = Math.sin(rb.walk) * .6; u.legs[0].rotation.z = sw; u.legs[1].rotation.z = -sw;
+      if (rb.kind === 'gun') { u.arms[1].rotation.z = Math.PI / 2; u.arms[0].rotation.z = 1.2; }
+      else { u.arms[0].rotation.z = rb.punch > 0 ? Math.PI / 2 : 1 + sw * .3; u.arms[1].rotation.z = rb.punch > 0 ? Math.PI / 2 : 1 - sw * .3; }
+      u.eyeMat.color.setHex(rb.hitT > now ? 0xffffff : 0xff2a2a);
+    }
+    for (const o of ornaments) { const b = o.star ? 1 + Math.sin(t * 4) * .25 : .45 + .55 * (Math.sin(t * 3 + o.ph) > 0 ? 1 : .3); o.o.material.color.copy(o.base).multiplyScalar(b); if (o.star) o.o.rotation.y = t; }
+    if (snowing) {
+      const pa = snowGeo.attributes.position, arr = pa.array, cx = px * S, cz = py * S;
+      if (!snowInit) { for (let i = 0; i < SNOW_N; i++) { arr[i * 3] += cx; arr[i * 3 + 2] += cz; } snowInit = true; }
+      for (let i = 0; i < SNOW_N; i++) {
+        const j = i * 3; arr[j + 1] -= dt * (2.2 + (i % 7) * .35); arr[j] += Math.sin(t * .8 + i) * dt * .7 + dt * .4; arr[j + 2] += Math.cos(t * .6 + i * 1.3) * dt * .5;
+        if (arr[j + 1] < 0) arr[j + 1] += 40;
+        if (arr[j] - cx > 45) arr[j] -= 90; else if (arr[j] - cx < -45) arr[j] += 90;
+        if (arr[j + 2] - cz > 45) arr[j + 2] -= 90; else if (arr[j + 2] - cz < -45) arr[j + 2] += 90;
+      }
+      pa.needsUpdate = true;
     }
     for (const c of clouds) { c.position.x += dt * 1.5; if (c.position.x > 420) c.position.x = -160; }
     for (const f of fans) f.rotation.y += dt * 8;
@@ -1303,7 +1503,17 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
     camera.lookAt(tmpV.copy(camPos).add(f3));
     const fovT = aimNow ? 42 : 62 + Math.min(16, sp / 22);
     if (Math.abs(camera.fov - fovT) > .05) { camera.fov = lerp(camera.fov, fovT, Math.min(1, dt * 10)); camera.updateProjectionMatrix(); }
-    sky.position.copy(camera.position);
+    sky.position.copy(camera.position); stars.position.copy(camera.position);
+    tmpV.set(-30, night ? 45 : 60, -20).normalize().multiplyScalar(650).add(camera.position);
+    sunDisk.position.copy(tmpV); sunHalo.position.copy(tmpV); sunDisk.lookAt(camera.position); sunHalo.lookAt(camera.position);
+    if (intro > 0) {
+      intro -= dt; const k = clamp(1 - intro / 3.6, 0, 1), e = k * k * (3 - 2 * k);
+      const ang = yaw + Math.PI + (1 - e) * 2.4, R = lerp(60, dist, e), hy = lerp(34, want.y - head.y, e);
+      const ip = head.clone().add(tmpV2.set(Math.cos(ang) * R, hy, Math.sin(ang) * R));
+      camera.position.copy(ip); camPos.copy(ip); camera.lookAt(head);
+      sky.position.copy(ip); stars.position.copy(ip);
+      if (intro <= 0) $('#l3Intro').classList.add('off');
+    }
     sun.position.set(px * S - 30, 60, py * S - 20); sun.target.position.set(px * S, 0, py * S);
     // ---- HUD ----
     const pr = promptText(), pe = $('#lobPrompt');
@@ -1336,7 +1546,7 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
     renderHp();
   }
   function addFeed(killer, victim, w) {
-    const icon = w === 'car' ? '🚗' : w === 'barrel' ? '🛢️' : WEAPONS[WI[w]]?.icon || '💥';
+    const icon = w === 'car' ? '🚗' : w === 'robot' ? '🦾' : w === 'barrel' ? '🛢️' : WEAPONS[WI[w]]?.icon || '💥';
     const el = document.createElement('div');
     el.innerHTML = killer === victim ? `${icon} <b>${esc(victim)}</b> kiütötte magát` : `<b>${esc(killer)}</b> ${icon} <b>${esc(victim)}</b>`;
     if (killer === me.username || victim === me.username) el.className = 'mine';
@@ -1354,6 +1564,7 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
   function drawMini(px, py) {
     const mk = 220 / W; mg.drawImage(miniBg, 0, 0);
     for (const p of pickups) if (p.ready) { mg.fillStyle = p.kind === 'health' ? '#7dff9a' : '#ffd27a'; mg.fillRect(p.x * mk - 2, p.y * mk - 2, 4, 4); }
+    mg.fillStyle = '#ff3b3b'; for (const rb of robots) mg.fillRect(rb.x * mk - 2.5, rb.y * mk - 2.5, 5, 5);
     for (const r of remotes.values()) { if (r.dead) continue; mg.fillStyle = r.c || '#fff'; mg.beginPath(); mg.arc(r.rx * mk, r.ry * mk, 3.5, 0, TAU); mg.fill(); mg.strokeStyle = '#000'; mg.lineWidth = 1; mg.stroke(); }
     mg.save(); mg.translate(px * mk, py * mk); mg.rotate(yaw);
     mg.fillStyle = 'rgba(255,255,255,.18)'; mg.beginPath(); mg.moveTo(0, 0); mg.arc(0, 0, 26, -.5, .5); mg.fill();
@@ -1368,17 +1579,18 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
   }
   renderList(); renderSlots();
   // csak demó módban: tesztelési kapaszkodó
-  if (api.mode === 'demo') window.__apex3d = { P, CH, toggleCheat, remotes, vehicles, setFiring: v => { firing = v; }, look: (y, p) => { yaw = y; pitch = p; }, get yaw() { return yaw; } };
+  if (api.mode === 'demo') window.__apex3d = { P, CH, toggleCheat, robots, startOvertime, get ot() { return ot; }, remotes, vehicles, setFiring: v => { firing = v; }, look: (y, p) => { yaw = y; pitch = p; }, get yaw() { return yaw; } };
   camPos.set(P.x * S - 6, 3, P.y * S);
   if (isTouch) $('#l3Lock').hidden = true;
 
   function frame(now) {
-    const dt = Math.min(.05, (now - last) / 1000); last = now;
+    const raw = Math.min(.05, (now - last) / 1000); last = now;
+    timeScale = now < slowUntil ? .3 : Math.min(1, timeScale + raw * 2.5); const dt = raw * timeScale;
     update(dt, now); sync(now, dt); renderer.render(scene, camera);
     raf = requestAnimationFrame(frame);
   }
   raf = requestAnimationFrame(frame);
-  toast('🧊 <b>Apex udvar 3D</b> — kattints a játékba, és szedd fel a fegyvereket! A 2D-s kollégákat is látod.', 4500);
+  setTimeout(() => toast('🧊 <b>Apex udvar 3D</b> — szedd fel a fegyvereket! <kbd>G</kbd>: 🤖 Túlóra mód robothullámokkal.', 5000), 3000);
 
   function close() {
     cancelAnimationFrame(raf); clearInterval(beat);
