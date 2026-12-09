@@ -2,283 +2,30 @@
 //  APEX UDVAR 3D — low-poly, pixeles többjátékos udvar fegyverekkel.
 //  Ugyanaz a világ és csatorna, mint a 2D-s udvaron (a 2D-sek is látják
 //  a 3D-s játékosokat), de itt egeres TPS-irányítás és lövöldözés van.
+//
+//  Ez a fájl a játékmenet: játékos, mozgás, fegyverek, hálózat, botok,
+//  robotok, kamera, kezelőfelület. A többi rész a js/l3/ mappában van:
+//    config.js     állandók, fegyverek, pályaadatok, beállítások
+//    gfx.js        közös Three.js segédek (anyagok, összevonás)
+//    models.js     minden modell (épület, fegyver, ember, jármű…) — ez cserélhető GLB-re
+//    world.js      a statikus világ felépítése (ég, talaj, épületek, fák…)
+//    collision.js  ütközés és sugárvetés
+//    effects.js    részecskék, nyomjelzők, fények, gumicsíkok
+//    audio.js      hangok
+//    hud.js        a kezelőfelület HTML-je
+//  A belső nézetes fegyver: viewmodel3d.js
 // =====================================================================
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 import { createViewmodel } from './viewmodel3d.js';
-import { W, H, BUILDINGS, TREES, LAMPS, KIOSK, BOARD, SPAWN, SOLIDS, VT, initialVehicles, buildGround, rng, clamp, lerp, angLerp, esc, wrap } from './lobby.js';
-
-const S = 0.1;                       // 2D egység → 3D egység (méter)
-const TAU = Math.PI * 2;
-const GRAV = 26;
-const HEIGHT = { office: 16, canteen: 7, factory: 13, warehouse: 10, kiosk: 3.5, guard: 3.5 };
-const PALETTE = { skin: 0xe8b98a, pants: 0x2d3748, glass: 0x24323f, tire: 0x1a1a1a };
-
-// ---------------------------------------------------------------- FEGYVEREK
-const WEAPONS = [
-  { id: 'wrench',  name: 'Csavarkulcs', icon: '🔧', melee: true, dmg: 34, rate: .42, range: 2.9 },
-  { id: 'pistol',  name: 'Pisztoly',    icon: '🔫', dmg: 22, rate: .26, mag: 12, reload: 1.1, spread: .012, inf: true, kick: .012, snd: 1300 },
-  { id: 'smg',     name: 'Gépfegyver',  icon: '⚡', dmg: 12, rate: .085, mag: 32, reload: 1.6, spread: .028, auto: true, start: 64, kick: .006, snd: 1600 },
-  { id: 'shotgun', name: 'Sörétes',     icon: '💥', dmg: 11, pellets: 8, rate: .8, mag: 6, reload: 2, spread: .075, start: 12, kick: .05, snd: 700 },
-  { id: 'rocket',  name: 'Rakétavető',  icon: '🚀', dmg: 95, radius: 7, rate: 1.1, mag: 1, reload: 1.5, spread: 0, rocket: true, start: 4, kick: .06, snd: 420 },
-];
-const WI = Object.fromEntries(WEAPONS.map((w, i) => [w.id, i]));
-
-// fedezékek, hordók, felvehető tárgyak, újraéledési pontok (2D egységben)
-const COVER = [
-  { x: 2190, y: 1300, w: 130, h: 50, h3: 5.2, color: 0xc0392b, kind: 'container' },
-  { x: 2190, y: 1372, w: 130, h: 50, h3: 5.2, color: 0x2e86de, kind: 'container' },
-  { x: 2360, y: 1305, w: 50, h: 130, h3: 5.2, color: 0x27ae60, kind: 'container' },
-  { x: 2450, y: 1305, w: 50, h: 130, h3: 5.2, color: 0xe67e22, kind: 'container' },
-  { x: 250, y: 585, w: 40, h: 40, h3: 3, color: 0xa0753f, kind: 'crate' },
-  { x: 300, y: 600, w: 28, h: 28, h3: 2, color: 0xb88a4c, kind: 'crate' },
-  { x: 590, y: 582, w: 40, h: 40, h3: 3, color: 0xa0753f, kind: 'crate' },
-  { x: 640, y: 600, w: 28, h: 28, h3: 2, color: 0xb88a4c, kind: 'crate' },
-  { x: 1600, y: 1480, w: 60, h: 40, h3: 1.6, color: 0x9c7a4a, kind: 'pallet' },
-  { x: 1980, y: 1480, w: 60, h: 40, h3: 2.4, color: 0x9c7a4a, kind: 'pallet' },
-  { x: 2440, y: 520, w: 80, h: 80, h3: 1, color: 0x6b7277, kind: 'tower' },
-];
-const BARREL_SPOTS = [[1460, 705], [1520, 712], [2330, 700], [700, 645], [2160, 1460], [1340, 1110], [880, 1640]];
-const PICKUP_SPOTS = [
-  ['smg', 950, 655], ['smg', 2300, 1475], ['shotgun', 500, 950], ['shotgun', 1700, 705],
-  ['rocket', 2500, 1650], ['rocket', 100, 300], ['health', 1330, 1160], ['health', 800, 1300], ['health', 1110, 565], ['health', 2300, 960],
-];
-const SPAWNS = [[1230, 980], [600, 830], [1900, 830], [1230, 300], [1230, 1500], [700, 1300], [2300, 960], [1800, 1560], [400, 960], [2100, 830]];
-
-// ---------------------------------------------------------------- SEGÉDEK
-// nem indexelt geometriák összefűzése (pozíció, normális, uv) — statikus világ egyetlen pufferbe
-function mergeGeometries(list) {
-  let n = 0; for (const g of list) n += g.attributes.position.count;
-  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2);
-  const hasCol = list.every(g => g.attributes.color), col = hasCol ? new Float32Array(n * 3) : null;
-  let o = 0;
-  for (const g of list) { const c = g.attributes.position.count; pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); uv.set(g.attributes.uv.array, o * 2); if (col) col.set(g.attributes.color.array, o * 3); o += c; }
-  const out = new THREE.BufferGeometry();
-  if (col) out.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  out.computeBoundingSphere(); out.computeBoundingBox();
-  return out;
-}
-const mats = new Map();
-const lam = (color, extra = {}) => {
-  const k = color + JSON.stringify(extra);
-  if (!mats.has(k)) mats.set(k, new THREE.MeshLambertMaterial({ color, flatShading: true, ...extra }));
-  return mats.get(k);
-};
-const box = (w, h, d, color, extra) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), lam(color, extra)); m.castShadow = true; m.receiveShadow = true; return m; };
-const nearest = t => { t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; return t; };
-
-function rayBox(o, d, b, maxT) {
-  let t0 = 0, t1 = maxT;
-  for (const [oo, dd, lo, hi] of [[o.x, d.x, b.x0, b.x1], [o.y, d.y, b.y0, b.y1], [o.z, d.z, b.z0, b.z1]]) {
-    if (Math.abs(dd) < 1e-9) { if (oo < lo || oo > hi) return Infinity; continue; }
-    let a = (lo - oo) / dd, c = (hi - oo) / dd; if (a > c) [a, c] = [c, a];
-    t0 = Math.max(t0, a); t1 = Math.min(t1, c); if (t0 > t1) return Infinity;
-  }
-  return t0;
-}
-function rayCyl(o, d, cx, cz, r, y0, y1, maxT) {
-  const ox = o.x - cx, oz = o.z - cz, a = d.x * d.x + d.z * d.z;
-  if (a < 1e-9) return Infinity;
-  const b = 2 * (ox * d.x + oz * d.z), c = ox * ox + oz * oz - r * r, disc = b * b - 4 * a * c;
-  if (disc < 0) return Infinity;
-  const sq = Math.sqrt(disc);
-  for (const t of [(-b - sq) / (2 * a), (-b + sq) / (2 * a)]) {
-    if (t < 0 || t > maxT) continue;
-    const y = o.y + d.y * t; if (y >= y0 && y <= y1) return t;
-  }
-  return Infinity;
-}
-
-// ---------------------------------------------------------------- MODELLEK
-function facade(w, h, kind, seed, front) {
-  const r = rng(seed), px = 8, cw = Math.max(16, Math.round(w * px)), ch = Math.max(16, Math.round(h * px));
-  const c = document.createElement('canvas'), e = document.createElement('canvas');
-  c.width = e.width = cw; c.height = e.height = ch;
-  const g = c.getContext('2d'), ge = e.getContext('2d');
-  const base = { office: '#c9ced3', canteen: '#d8b48c', factory: '#9fb0a6', warehouse: '#b9a585', kiosk: '#f2e6d0', guard: '#c2c9cf' }[kind];
-  g.fillStyle = base; g.fillRect(0, 0, cw, ch); ge.fillStyle = '#000'; ge.fillRect(0, 0, cw, ch);
-  for (let i = 0; i < cw * ch / 40; i++) { g.fillStyle = `rgba(0,0,0,${r() * .05})`; g.fillRect(r() * cw, r() * ch, 2, 2); }
-  g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(0, 0, cw, px * .6);
-  g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(0, ch - px * .5, cw, px * .5);
-  if (kind === 'warehouse' && front) {
-    for (let x = 3; x < w - 6; x += 11) {
-      g.fillStyle = '#5b5f63'; g.fillRect(x * px, ch - 7 * px, 7 * px, 7 * px);
-      g.fillStyle = 'rgba(255,255,255,.12)'; for (let y = 0; y < 7; y += .7) g.fillRect(x * px, ch - (7 - y) * px, 7 * px, 2);
-      g.fillStyle = '#e0b020'; g.fillRect(x * px, ch - 7.4 * px, 7 * px, .4 * px);
-      ge.fillStyle = '#4a3a10'; ge.fillRect(x * px, ch - 7.4 * px, 7 * px, .4 * px);
-    }
-    return [nearest(new THREE.CanvasTexture(c)), nearest(new THREE.CanvasTexture(e))];
-  }
-  const floor = kind === 'factory' ? 6 : kind === 'warehouse' ? 5 : 3, ww = kind === 'office' ? 1.6 : 1.4, step = kind === 'office' ? 2.2 : 3;
-  for (let y = 1.2; y < h - 1.4; y += floor) for (let x = 1; x < w - 1.6; x += step) {
-    const wy = ch - (y + 1.3) * px;
-    g.fillStyle = '#2b3d4f'; g.fillRect(x * px, wy, ww * px, 1.3 * px);
-    g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(x * px, wy, ww * px * .35, 1.3 * px);
-    g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x * px - 1, wy + 1.3 * px, ww * px + 2, 2);
-    if (r() < .5) { ge.fillStyle = r() < .7 ? '#ffd27a' : '#bfe3ff'; ge.fillRect(x * px, wy, ww * px, 1.3 * px); }
-  }
-  if (front && (kind === 'office' || kind === 'canteen' || kind === 'guard')) {
-    const dx = w / 2 - 1; g.fillStyle = '#3a2a1e'; g.fillRect(dx * px, ch - 2.4 * px, 2 * px, 2.4 * px);
-    ge.fillStyle = '#7a5a30'; ge.fillRect(dx * px, ch - 2.4 * px, 2 * px, 2.4 * px);
-  }
-  return [nearest(new THREE.CanvasTexture(c)), nearest(new THREE.CanvasTexture(e))];
-}
-function labelTex(text, w, h, color) {
-  const c = document.createElement('canvas'); c.width = 512; c.height = Math.round(512 * h / w);
-  const g = c.getContext('2d'); g.fillStyle = color; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.font = `700 ${Math.min(c.height * .6, 900 / Math.max(3, text.length))}px "Chakra Petch", sans-serif`; g.fillText(text, 256, c.height / 2);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
-function buildBuilding(b, i, windowMats) {
-  const w = b.w * S, d = b.h * S, h = HEIGHT[b.kind], grp = new THREE.Group();
-  const [fT, fE] = facade(w, h, b.kind, i * 7 + 1, true), [bT, bE] = facade(w, h, b.kind, i * 7 + 2, false), [sT, sE] = facade(d, h, b.kind, i * 7 + 3, false);
-  const mk = (map, emissiveMap) => { const m = new THREE.MeshLambertMaterial({ map, emissiveMap, emissive: 0xffffff, emissiveIntensity: 0 }); windowMats.push(m); return m; };
-  const roof = new THREE.MeshLambertMaterial({ color: b.roof });
-  const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), [mk(sT, sE), mk(sT, sE), roof, roof, mk(fT, fE), mk(bT, bE)]);
-  body.position.y = h / 2; body.castShadow = body.receiveShadow = true; grp.add(body);
-  const rim = box(w + .4, .5, d + .4, new THREE.Color(b.roof).multiplyScalar(.7).getHex()); rim.position.y = h + .25; grp.add(rim);
-  const top = box(w - .4, .2, d - .4, b.roof); top.position.y = h + .4; grp.add(top);
-  if (b.kind === 'factory') {
-    for (let x = -w / 2 + 4; x < w / 2 - 3; x += 7) {
-      const st = box(.4, 3.2, d - 4, 0x8fb3c4); st.position.set(x, h + 1.6, 0); st.rotation.z = .55; grp.add(st);
-      const bk = box(.3, 2.4, d - 4, 0x55655c); bk.position.set(x + 1.1, h + 1.2, 0); grp.add(bk);
-    }
-    for (const [cx, cz] of [[w / 2 - 6, -d / 2 + 6], [w / 2 - 12, -d / 2 + 6]]) {
-      const ch = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.3, 12, 8), lam(0x8a6d5a)); ch.position.set(cx, h + 6, cz); ch.castShadow = true; grp.add(ch);
-      const band = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, .8, 8), lam(0xd9534f)); band.position.set(cx, h + 10.5, cz); grp.add(band);
-      grp.userData.chimneys = (grp.userData.chimneys || []).concat([[b.x * S + w / 2 + cx, h + 12.2, b.y * S + d / 2 + cz]]);
-    }
-  } else if (b.kind === 'office') {
-    const ac = box(4, 1.6, 3, 0x9aa3a8); ac.position.set(w / 2 - 4, h + 1.2, d / 2 - 4); grp.add(ac);
-    const fan = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, .2, 6), lam(0x444b50)); fan.position.set(w / 2 - 4, h + 2.1, d / 2 - 4); grp.add(fan); grp.userData.fan = fan;
-    const ant = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, 6, 4), lam(0x666666)); ant.position.set(-w / 2 + 3, h + 3.4, -d / 2 + 3); grp.add(ant);
-    const tip = new THREE.Mesh(new THREE.BoxGeometry(.4, .4, .4), new THREE.MeshLambertMaterial({ color: 0xff3030, emissive: 0xff2020, emissiveIntensity: 1 })); tip.position.set(-w / 2 + 3, h + 6.5, -d / 2 + 3); grp.add(tip); grp.userData.blink = tip;
-  } else if (b.kind === 'kiosk') {
-    const c = document.createElement('canvas'); c.width = 64; c.height = 8; const g = c.getContext('2d');
-    for (let x = 0; x < 64; x += 8) { g.fillStyle = x / 8 % 2 ? '#ffffff' : '#c0392b'; g.fillRect(x, 0, 8, 8); }
-    const aw = new THREE.Mesh(new THREE.BoxGeometry(w + 1.6, .2, 2.2), new THREE.MeshLambertMaterial({ map: nearest(new THREE.CanvasTexture(c)) }));
-    aw.position.set(0, h - .4, d / 2 + .9); aw.rotation.x = .35; aw.castShadow = true; grp.add(aw);
-    const cup = new THREE.Mesh(new THREE.CylinderGeometry(.9, .6, 1.4, 8), lam(0xffffff)); cup.position.set(0, h + 1.2, 0); grp.add(cup);
-    const cof = new THREE.Mesh(new THREE.CylinderGeometry(.75, .75, .1, 8), lam(0x5a3420)); cof.position.set(0, h + 1.9, 0); grp.add(cof);
-  }
-  if (w > 6) {
-    const lbl = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(w - 2, b.name.length * 4.5), Math.min(d - 2, 6)), new THREE.MeshBasicMaterial({ map: labelTex(b.name, 512, 120, 'rgba(255,255,255,.55)'), transparent: true, depthWrite: false }));
-    lbl.rotation.x = -Math.PI / 2; lbl.position.set(0, h + .52, 0); grp.add(lbl);
-  }
-  grp.position.set(b.x * S + w / 2, 0, b.y * S + d / 2);
-  return grp;
-}
-function gunModel(id) {
-  const g = new THREE.Group();
-  const add = (w, h, d, c, x, y, z, rz = 0) => { const m = box(w, h, d, c); m.position.set(x, y, z); m.rotation.z = rz; m.castShadow = false; g.add(m); return m; };
-  if (id === 'wrench') { add(.75, .1, .1, 0x9aa0a6, .3, 0, 0); add(.14, .34, .12, 0x9aa0a6, .7, .06, 0); add(.14, .1, .12, 0x9aa0a6, .62, .2, 0); add(.3, .14, .14, 0xc0392b, 0, 0, 0); }
-  else if (id === 'pistol') { add(.5, .15, .1, 0x2b2b2b, .15, .06, 0); add(.13, .28, .1, 0x1a1a1a, -.02, -.1, 0, .25); }
-  else if (id === 'smg') { add(.8, .18, .12, 0x2b2b2b, .25, .06, 0); add(.12, .34, .09, 0x1a1a1a, .3, -.18, 0); add(.3, .06, .06, 0x111111, .78, .08, 0); add(.12, .25, .1, 0x1a1a1a, 0, -.12, 0, .3); }
-  else if (id === 'shotgun') { add(1.2, .1, .1, 0x333333, .45, .08, 0); add(.5, .17, .12, 0x7a4a24, -.25, 0, 0, -.15); add(.32, .13, .15, 0x5a3a1a, .45, -.04, 0); }
-  else if (id === 'rocket') {
-    const t = new THREE.Mesh(new THREE.CylinderGeometry(.17, .17, 1.5, 8), lam(0x4f6b3a)); t.rotation.z = Math.PI / 2; t.position.set(.25, .2, 0); g.add(t);
-    const tip = new THREE.Mesh(new THREE.ConeGeometry(.15, .35, 8), lam(0xc0392b)); tip.rotation.z = -Math.PI / 2; tip.position.set(1.15, .2, 0); g.add(tip);
-    add(.12, .25, .1, 0x222222, 0, -.05, 0);
-  }
-  return g;
-}
-function buildPerson(color, hat) {
-  const g = new THREE.Group(), legs = [], arms = [];
-  const body3 = new THREE.Group(); g.add(body3);
-  for (const z of [-.24, .24]) { const l = box(.34, .9, .32, PALETTE.pants); l.geometry.translate(0, -.45, 0); l.position.set(0, .9, z); g.add(l); legs.push(l); }
-  const col = new THREE.Color(color).getHex();
-  const body = box(.55, .9, .9, col); body.position.y = 1.35; body3.add(body);
-  const vest = box(.57, .14, .92, 0xf2f2f2); vest.position.y = 1.4; body3.add(vest);
-  for (const z of [-.56, .56]) { const a = box(.26, .8, .24, col); a.geometry.translate(0, -.36, 0); a.position.set(0, 1.75, z); body3.add(a); arms.push(a); }
-  const head = new THREE.Group(); head.position.y = 2.12; body3.add(head);
-  head.add(box(.6, .6, .6, PALETTE.skin));
-  for (const z of [-.14, .14]) { const e = box(.05, .1, .1, 0x1d2327); e.position.set(.31, .06, z); head.add(e); }
-  const helm = new THREE.Mesh(new THREE.CylinderGeometry(.38, .42, .26, 8), lam(new THREE.Color(hat).getHex())); helm.position.y = .41; helm.castShadow = true; head.add(helm);
-  const brim = new THREE.Mesh(new THREE.CylinderGeometry(.48, .48, .06, 8), lam(new THREE.Color(hat).getHex())); brim.position.set(.08, .3, 0); head.add(brim);
-  const holder = new THREE.Group(); holder.position.set(0, -.74, 0); holder.rotation.z = -Math.PI / 2; arms[1].add(holder);
-  g.userData = { legs, arms, holder, head, body3, gun: null, gunId: '' };
-  return g;
-}
-function setGun(person, id) {
-  const u = person.userData; id = id || '';
-  if (u.gunId === id) return;
-  if (u.gun) u.holder.remove(u.gun);
-  u.gun = id ? gunModel(id) : null; u.gunId = id; if (u.gun) u.holder.add(u.gun);
-}
-// egy csoport közvetlen gyerek-hálóinak összevonása anyagonként (a csoport saját terében)
-function mergeChildren(g) {
-  const buckets = new Map();
-  for (const c of g.children) {
-    if (!c.isMesh || c.children.length || Array.isArray(c.material)) continue;
-    const k = c.material.uuid + (c.castShadow ? 'c' : '');
-    if (!buckets.has(k)) buckets.set(k, []); buckets.get(k).push(c);
-  }
-  for (const list of buckets.values()) {
-    if (list.length < 2) continue;
-    const geos = list.map(c => { c.updateMatrix(); const q = (c.geometry.index ? c.geometry.toNonIndexed() : c.geometry.clone()); for (const a of Object.keys(q.attributes)) if (!['position', 'normal', 'uv'].includes(a)) q.deleteAttribute(a); return q.applyMatrix4(c.matrix); });
-    const m = new THREE.Mesh(mergeGeometries(geos), list[0].material); m.castShadow = list[0].castShadow; m.receiveShadow = list[0].receiveShadow;
-    for (const q of geos) q.dispose();
-    for (const c of list) { g.remove(c); c.geometry.dispose(); }
-    g.add(m);
-  }
-}
-// kerék: abroncs + küllő egyetlen hálóban, csúcsszínekkel (1 rajzolási hívás keréknként)
-const wheelGeos = new Map();
-let wheelMat = null;
-function wheelGeo(r) {
-  if (wheelGeos.has(r)) return wheelGeos.get(r);
-  const paint = (g, hex) => { g = g.toNonIndexed(); const c = new THREE.Color(hex), a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = c.r; a[i + 1] = c.g; a[i + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
-  const tire = paint(new THREE.CylinderGeometry(r, r, .3, 8), PALETTE.tire), spoke = paint(new THREE.BoxGeometry(r * 1.5, .32, .12), 0x9aa0a6);
-  const g = mergeGeometries([tire, spoke]); tire.dispose(); spoke.dispose(); wheelGeos.set(r, g); return g;
-}
-function buildVehicle(type, color, wreck) {
-  const T = VT[type], L = T.L * S, Wd = T.Wd * S, g = new THREE.Group(), col = new THREE.Color(wreck ? '#2a2623' : color || '#888').getHex(), wheels = [];
-  const tailMat = new THREE.MeshLambertMaterial({ color: 0x8b1a1a, emissive: 0xff2020, emissiveIntensity: wreck ? 0 : .3 });
-  const wheel = (x, z, r = .38, front = false) => {
-    const piv = new THREE.Group(); piv.position.set(x, r, z);
-    wheelMat ||= new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-    const m = new THREE.Mesh(wheelGeo(r), wheelMat); m.rotation.x = Math.PI / 2; m.castShadow = true;
-    piv.add(m); g.add(piv); wheels.push({ piv, m, front, r });
-  };
-  const lights = (x, y, z) => {
-    for (const s of [-1, 1]) {
-      const hl = box(.08, .18, .32, 0xfff2c0, { emissive: 0xfff2c0, emissiveIntensity: wreck ? 0 : .8 }); hl.position.set(x, y, s * z); g.add(hl);
-      const tl = new THREE.Mesh(new THREE.BoxGeometry(.08, .18, .32), tailMat); tl.position.set(-x, y, s * z); g.add(tl);
-    }
-  };
-  if (type === 'forklift') {
-    const b = box(L * .7, .9, Wd, col); b.position.set(-L * .12, .75, 0); g.add(b);
-    const cw = box(L * .22, 1.1, Wd, 0x3a3a3a); cw.position.set(-L * .4, .85, 0); g.add(cw);
-    for (const z of [-Wd / 2 + .1, Wd / 2 - .1]) for (const x of [-L * .35, L * .1]) { const p = box(.1, 1.4, .1, 0x222222); p.position.set(x, 2, z); g.add(p); }
-    const rf = box(L * .55, .1, Wd, 0x222222); rf.position.set(-L * .12, 2.7, 0); g.add(rf);
-    const mast = box(.16, 3, Wd * .8, 0x444444); mast.position.set(L * .3, 1.6, 0); g.add(mast);
-    for (const z of [-.35, .35]) { const f = box(1.4, .08, .14, 0x9aa0a6); f.position.set(L * .3 + .7, .3, z); g.add(f); }
-    const seat = box(.4, .4, .5, 0x222222); seat.position.set(-L * .15, 1.4, 0); g.add(seat);
-    wheel(-L * .3, Wd / 2, .32, true); wheel(-L * .3, -Wd / 2, .32, true); wheel(L * .18, Wd / 2, .38); wheel(L * .18, -Wd / 2, .38);
-  } else if (type === 'cart') {
-    const b = box(L, .5, Wd, col); b.position.y = .55; g.add(b);
-    const seat = box(L * .3, .5, Wd * .9, 0x2f9c58); seat.position.set(-L * .05, 1, 0); g.add(seat);
-    for (const x of [-L * .35, L * .2]) for (const z of [-Wd / 2 + .1, Wd / 2 - .1]) { const p = box(.08, 1.5, .08, 0xdddddd); p.position.set(x, 1.5, z); g.add(p); }
-    const rf = box(L * .75, .1, Wd, wreck ? col : 0xffffff); rf.position.set(-L * .07, 2.25, 0); g.add(rf);
-    wheel(-L * .32, Wd / 2, .3); wheel(-L * .32, -Wd / 2, .3); wheel(L * .32, Wd / 2, .3, true); wheel(L * .32, -Wd / 2, .3, true);
-    lights(L / 2, .6, Wd * .3);
-  } else {
-    const van = type === 'van';
-    const b = box(L, .8, Wd, col); b.position.y = .7; g.add(b);
-    const cab = van ? box(L * .78, 1.3, Wd * .96, col) : box(L * .5, .65, Wd * .86, col);
-    cab.position.set(van ? -L * .1 : -L * .06, van ? 1.75 : 1.42, 0); g.add(cab);
-    const ws = box(.1, van ? .8 : .55, Wd * .78, PALETTE.glass); ws.position.set(van ? L * .29 : L * .19, van ? 1.75 : 1.42, 0); ws.rotation.z = van ? 0 : .35; g.add(ws);
-    const sw = box(van ? L * .16 : L * .4, van ? .6 : .45, Wd * .88, PALETTE.glass); sw.position.set(van ? L * .2 : -L * .06, van ? 1.85 : 1.42, 0); g.add(sw);
-    if (van && !wreck) { const st = box(L * .6, .3, Wd * .97, 0x3a9d5d); st.position.set(-L * .16, 1.4, 0); g.add(st); }
-    const bump = box(.14, .25, Wd * .9, 0x333333); bump.position.set(L / 2, .45, 0); g.add(bump);
-    const bump2 = bump.clone(); bump2.position.x = -L / 2; g.add(bump2);
-    wheel(-L * .3, Wd / 2); wheel(-L * .3, -Wd / 2); wheel(L * .3, Wd / 2, .38, true); wheel(L * .3, -Wd / 2, .38, true);
-    lights(L / 2 + .01, .8, Wd * .33);
-  }
-  mergeChildren(g);
-  g.userData = { wheels, tailMat, spin: 0 };
-  return g;
-}
+import { W, BUILDINGS, LAMPS, KIOSK, BOARD, SPAWN, VT, initialVehicles, clamp, lerp, angLerp, esc, wrap } from './lobby.js';
+import { S, TAU, GRAV, WEAPONS, WI, BARREL_SPOTS, PICKUP_SPOTS, SPAWNS, COVER, GFX_PRESETS, loadSettings, saveSettings, HATS, BOT_LINES, VM_SND, CHEATS } from './l3/config.js';
+import { lam, box, clearMaterialCache } from './l3/gfx.js';
+import { rayBox, rayCyl, WALLS, WORLD_BOXES, createCollider } from './l3/collision.js';
+import { gunModel, buildPerson, setGun, buildVehicle, buildRobot, buildPigeon, buildBarrel, buildRocket, buildPickup } from './l3/models.js';
+import { buildWorld } from './l3/world.js';
+import { createEffects } from './l3/effects.js';
+import { createAudio } from './l3/audio.js';
+import { hudMarkup } from './l3/hud.js';
 
 // ---------------------------------------------------------------- JÁTÉK
 let G = null;
@@ -288,54 +35,7 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
   const isTouch = 'ontouchstart' in window && matchMedia('(pointer: coarse)').matches;
   const root = document.createElement('div');
   root.className = 'lob l3' + (isTouch ? ' touch' : '');
-  root.innerHTML = `
-    <canvas class="lob-c l3-c"></canvas><div class="l3-vgn"></div>
-    <div class="l3-tags" id="l3Tags"></div>
-    <div class="l3-vig" id="l3Vig"></div>
-    <div class="l3-cross" id="l3Cross"><i></i><i></i><i></i><i></i><b id="l3Hit"></b></div>
-    <div class="lob-hud">
-      <div class="lob-title"><b>APEX</b> UDVAR <em>3D</em> <span id="lobOn">1 bent</span></div>
-      <ul class="lob-list" id="lobList"></ul>
-    </div>
-    <div class="l3-feed" id="l3Feed"></div>
-    <button class="lob-x" id="lobX">Vissza a munkához</button>
-    <button class="lob-sw" id="lobSw" title="Váltás 2D nézetre">🗺️ 2D</button>
-    <div class="lob-help" id="lobHelp">
-      <b>Irányítás</b>
-      <span><kbd>WASD</kbd> mozgás · <kbd>Shift</kbd> futás · <kbd>Space</kbd> ugrás · <kbd>C</kbd> guggolás / csúszás</span>
-      <span>🏃 futás közben <kbd>C</kbd>: <b>csúszás</b> · <kbd>Space</kbd> nyomva tartva: <b>bunnyhop</b> (levegőben A/D + egér: gyorsulsz)</span>
-      <span>🧱 falnál ugorj és tartsd a <kbd>W</kbd>-t: <b>falfutás</b> · közben <kbd>Space</kbd>: <b>falugrás</b></span>
-      <span>🖱️ egér: nézelődés · <b>bal gomb</b> lövés · <b>jobb gomb</b> célzás</span>
-      <span><kbd>1</kbd>–<kbd>5</kbd> / görgő: fegyvercsere · <kbd>R</kbd> újratöltés</span>
-      <span><kbd>E</kbd> beszállás / kiszállás / kávé · autóban <kbd>Space</kbd> kézifék, <kbd>H</kbd> duda</span>
-      <span><kbd>Q</kbd> kitérés (dash) · <kbd>G</kbd> 🤖 Túlóra mód (robothullámok) · <kbd>K</kbd> hó be/ki</span>
-      <span><kbd>T</kbd> beszéd · <kbd>6</kbd>–<kbd>9</kbd> emoji · <kbd>Tab</kbd> eredmények</span>
-      <span><kbd>F</kbd> fegyver nézegetése · <kbd>O</kbd> beállítások · <kbd>F3</kbd> FPS-mérő</span>
-      <span><kbd>V</kbd> váll csere · <kbd>B</kbd> nézet (belső / váll / távoli) · <kbd>N</kbd> éjjel · <kbd>P</kbd> pixel · <kbd>M</kbd> hang</span>
-      <span><kbd>[</kbd> <kbd>]</kbd> egérérzékenység · <kbd>Esc</kbd> egér elengedése, még egyszer: kilépés</span>
-      ${(me.rank || 0) >= 9 ? '<span>🛠️ <kbd>F8</kbd> admin csalásmenü</span>' : ''}
-      <small>F1 / ? elrejti ezt</small>
-    </div>
-    <div class="l3-lock" id="l3Lock">🖱️ Kattints a játékba az egér befogásához</div>
-    <div class="l3-hpw"><b id="l3HpTxt">100</b><div class="l3-hp"><i id="l3HpBar"></i></div><small id="l3Kd"></small></div>
-    <div class="l3-slots" id="l3Slots"></div>
-    <div class="l3-dead" id="l3Dead" hidden></div>
-    <div class="l3-score" id="l3Score" hidden></div>
-    <div class="l3-cheat" id="l3Cheat" hidden></div>
-    <div class="l3-banner" id="l3Banner"></div>
-    <div class="l3-ot" id="l3Ot" hidden></div>
-    <div class="l3-intro" id="l3Intro"><div><b>APEX</b> UDVAR <em>3D</em></div><small>❄️ téli műszak · kattints a kezdéshez</small></div>
-    <div class="l3-chon" id="l3ChOn" hidden>🛠️ ADMIN</div>
-    <div class="l3-perf" id="l3Perf" hidden></div>
-    <div class="l3-ammo" id="l3Ammo"></div>
-    <button class="l3-gear" id="l3Gear" title="Beállítások (O)">⚙</button>
-    <div class="l3-set" id="l3Set" hidden></div>
-    <div class="lob-prompt" id="lobPrompt" hidden></div>
-    <div class="lob-speed" id="lobSpeed" hidden></div>
-    <canvas class="lob-mini" id="lobMini" width="220" height="152"></canvas>
-    <form class="lob-chat" id="lobChat" hidden><input maxlength="90" placeholder="Mondj valamit… (Enter)" autocomplete="off"></form>
-    <div class="lob-touch l3-touch" id="lobTouch"><div class="stick"><i></i></div><div class="btns">
-      <button data-k="fire" class="big">🔫</button><button data-k="jump">⤒</button><button data-k="slide">⤓</button><button data-k="e">E</button><button data-k="next">⇄</button><button data-k="reload">R</button><button data-k="t">💬</button></div></div>`;
+  root.innerHTML = hudMarkup(me);
   document.body.appendChild(root);
   document.body.classList.add('lob-open');
   const $ = s => root.querySelector(s);
@@ -343,14 +43,8 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
 
   // ---------- renderer / jelenet ----------
   // ---------- grafikai beállítások (Alacsony / Közepes / Magas) ----------
-  const GFX_PRESETS = {
-    low:    { name: 'Alacsony', scale: .6,  shadow: 0, shadowMap: 1024, particles: .45, view: 230, snow: 450,  wind: false, dust: false, aa: false },
-    medium: { name: 'Közepes',  scale: .8,  shadow: 1, shadowMap: 1024, particles: .8,  view: 330, snow: 1000, wind: true,  dust: true,  aa: true },
-    high:   { name: 'Magas',    scale: 1,   shadow: 2, shadowMap: 2048, particles: 1,   view: 460, snow: 1600, wind: true,  dust: true,  aa: true },
-  };
-  const loadSet = () => { try { return JSON.parse(localStorage.getItem('apex3d-set') || '{}'); } catch { return {}; } };
-  const SET = Object.assign({ q: 'medium', adaptive: true, fov: 78, cam: 'fps', perf: false, retro: false }, loadSet());
-  const saveSet = () => { try { localStorage.setItem('apex3d-set', JSON.stringify(SET)); } catch { } };
+  const SET = loadSettings();
+  const saveSet = () => saveSettings(SET);
   let GFX = GFX_PRESETS[SET.q] || GFX_PRESETS.medium;
   const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: GFX.aa, powerPreference: 'high-performance' });
   renderer.setPixelRatio(1); renderer.info.autoReset = false;
@@ -377,277 +71,33 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
   }
   resize(); addEventListener('resize', resize);
 
-  // égbolt (színátmenetes kupola) + felhők + távoli dombok és városszél
-  const skyGeo = new THREE.SphereGeometry(800, 16, 10);
-  skyGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(skyGeo.attributes.position.count * 3), 3));
-  const sky = new THREE.Mesh(skyGeo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }));
-  sky.renderOrder = -1; scene.add(sky);
-  function paintSky(top, mid, bottom) {
-    const pos = skyGeo.attributes.position, colA = skyGeo.attributes.color, a = new THREE.Color(top), b = new THREE.Color(mid), c = new THREE.Color(bottom), t = new THREE.Color();
-    for (let i = 0; i < pos.count; i++) { const y = pos.getY(i) / 800; if (y > 0) t.copy(b).lerp(a, Math.pow(y, .6)); else t.copy(b).lerp(c, Math.min(1, -y * 4)); colA.setXYZ(i, t.r, t.g, t.b); }
-    colA.needsUpdate = true;
-  }
-  const cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true, fog: false });
-  const clouds = [], cr = rng(5);
-  for (let i = 0; i < 16; i++) {
-    const g = new THREE.Group();
-    for (let k = 0; k < 3 + Math.floor(cr() * 3); k++) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(4 + cr() * 4, 0), cloudMat); m.position.set(k * 5 - 6, cr() * 2, cr() * 4 - 2); m.scale.y = .6; g.add(m); }
-    mergeChildren(g); g.position.set(-150 + cr() * 560, 75 + cr() * 25, -150 + cr() * 480); scene.add(g); clouds.push(g);
-  }
-  const sunDisk = new THREE.Mesh(new THREE.CircleGeometry(30, 24), new THREE.MeshBasicMaterial({ color: 0xfff1c8, fog: false, depthWrite: false, toneMapped: false }));
-  const sunHalo = new THREE.Mesh(new THREE.CircleGeometry(70, 24), new THREE.MeshBasicMaterial({ color: 0xffe2a0, fog: false, depthWrite: false, transparent: true, opacity: .18, toneMapped: false }));
-  sunDisk.renderOrder = sunHalo.renderOrder = -1; scene.add(sunHalo, sunDisk);
-  const starPos = new Float32Array(900 * 3);
-  for (let i = 0; i < 900; i++) { const a = Math.random() * TAU, y = .08 + Math.random() * .92, r = Math.sqrt(1 - y * y); starPos.set([Math.cos(a) * r * 700, y * 700, Math.sin(a) * r * 700], i * 3); }
-  const starGeo = new THREE.BufferGeometry(); starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
-  const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 2, sizeAttenuation: false, fog: false, depthWrite: false, transparent: true, opacity: .9 }));
-  stars.renderOrder = -1; scene.add(stars);
-  const SNOW_N = 1600, snowPos = new Float32Array(SNOW_N * 3);
-  for (let i = 0; i < SNOW_N; i++) snowPos.set([(Math.random() - .5) * 90, Math.random() * 40, (Math.random() - .5) * 90], i * 3);
-  const snowGeo = new THREE.BufferGeometry(); snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
-  const snow = new THREE.Points(snowGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 2, sizeAttenuation: false, transparent: true, opacity: .9, depthWrite: false }));
-  let snowing = [10, 11, 0, 1].includes(new Date().getMonth()); snow.visible = snowing; snow.frustumCulled = false; scene.add(snow);
+  // statikus világ: égbolt, talaj, épületek, fedezékek, fák, lámpák, kellékek (l3/world.js)
+  const {
+    sky, paintSky, cloudMat, clouds, sunDisk, sunHalo, stars,
+    snow, snowGeo, SNOW_N, snowCaps, snowCapMat,
+    groundCanvas, windowMats, chimneys, fans, blinks,
+    windU, windOn, lampMat, lampLights,
+  } = buildWorld(scene);
+  let snowing = [10, 11, 0, 1].includes(new Date().getMonth()); snow.visible = snowing;
   let snowInit = false;
-  const STATIC_START = scene.children.length;
-  const hillR = rng(21);
-  for (let i = 0; i < 46; i++) {
-    const a = i / 46 * TAU, d = 230 + hillR() * 90, s = 30 + hillR() * 50;
-    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(s, 0), lam([0x4a7a3a, 0x3f6a2e, 0x5b8a46][i % 3]));
-    m.position.set(W * S / 2 + Math.cos(a) * d, -s * .45, H * S / 2 + Math.sin(a) * d); m.scale.y = .55; m.rotation.y = hillR() * 3; scene.add(m);
-  }
-  for (let i = 0; i < 22; i++) {
-    const a = -.4 + i / 22 * 1.6, d = 175 + hillR() * 30, h = 15 + hillR() * 35;
-    const m = box(10 + hillR() * 12, h, 10 + hillR() * 12, [0x8592a0, 0x9aa5b1, 0x76838f][i % 3]); m.castShadow = false;
-    m.position.set(W * S / 2 + Math.cos(a - Math.PI / 2) * d * 1.3, h / 2, H * S / 2 + Math.sin(a - Math.PI / 2) * d); scene.add(m);
-  }
-
-  // talaj: a 2D-s udvar térképe textúrának
-  const groundCanvas = buildGround(true);
-  const gctx = groundCanvas.getContext('2d');
-  const gtex = new THREE.CanvasTexture(groundCanvas); gtex.colorSpace = THREE.SRGBColorSpace; gtex.anisotropy = 8;
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(W * S, H * S), new THREE.MeshLambertMaterial({ map: gtex }));
-  ground.rotation.x = -Math.PI / 2; ground.position.set(W * S / 2, 0, H * S / 2); ground.receiveShadow = true; scene.add(ground);
-  const outside = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), lam(0x3f6a2e)); outside.rotation.x = -Math.PI / 2; outside.position.set(W * S / 2, -.05, H * S / 2); outside.receiveShadow = true; scene.add(outside);
-
-  // épületek
-  const windowMats = [], chimneys = [], fans = [], blinks = [];
-  const snowCapMat = new THREE.MeshLambertMaterial({ color: 0xf4f8ff });
-  const snowCaps = BUILDINGS.map(b => { const m = new THREE.Mesh(new THREE.PlaneGeometry(b.w * S - .5, b.h * S - .5), snowCapMat); m.rotation.x = -Math.PI / 2; m.position.set((b.x + b.w / 2) * S, HEIGHT[b.kind] + .51, (b.y + b.h / 2) * S); m.receiveShadow = true; scene.add(m); return m; });
-  BUILDINGS.forEach((b, i) => { const m = buildBuilding(b, i, windowMats); scene.add(m); if (m.userData.chimneys) chimneys.push(...m.userData.chimneys); if (m.userData.fan) fans.push(m.userData.fan); if (m.userData.blink) blinks.push(m.userData.blink); });
-
-  // fedezékek: konténerek, ládák, raklapok, víztorony
-  for (const c of COVER) {
-    const x = (c.x + c.w / 2) * S, z = (c.y + c.h / 2) * S, w = c.w * S, d = c.h * S;
-    if (c.kind === 'tower') {
-      for (const [lx, lz] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(.25, .35, 16, 5), lam(0x5d656b)); l.position.set(x + lx, 8, z + lz); l.castShadow = true; scene.add(l); }
-      const tank = new THREE.Mesh(new THREE.CylinderGeometry(5, 5, 6, 10), lam(0xd9dde0)); tank.position.set(x, 19, z); tank.castShadow = true; scene.add(tank);
-      const stripe = new THREE.Mesh(new THREE.CylinderGeometry(5.05, 5.05, 1.2, 10), lam(0x3a9d5d)); stripe.position.set(x, 19.4, z); scene.add(stripe);
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(5.4, 2.6, 10), lam(0x8a959c)); roof.position.set(x, 23.3, z); roof.castShadow = true; scene.add(roof);
-      continue;
-    }
-    const m = box(w, c.h3, d, c.color); m.position.set(x, c.h3 / 2, z); scene.add(m);
-    if (c.kind === 'container') {
-      const ribs = Math.floor(Math.max(w, d) / 1.2), rc = new THREE.Color(c.color).multiplyScalar(.75).getHex();
-      for (let i = 1; i < ribs; i++) { const r = box(w > d ? .12 : w + .1, c.h3 - .3, w > d ? d + .1 : .12, rc); r.castShadow = false; if (w > d) r.position.set(x - w / 2 + i * w / ribs, c.h3 / 2, z); else r.position.set(x, c.h3 / 2, z - d / 2 + i * d / ribs); scene.add(r); }
-      const lid = box(w + .15, .15, d + .15, new THREE.Color(c.color).multiplyScalar(.8).getHex()); lid.position.set(x, c.h3, z); scene.add(lid);
-    } else if (c.kind === 'crate') {
-      const fr = box(w + .05, .16, d + .05, 0x7a5a30); fr.position.set(x, c.h3 - .1, z); scene.add(fr);
-      const fr2 = fr.clone(); fr2.position.y = .1; scene.add(fr2);
-    } else if (c.kind === 'pallet') {
-      for (let y = .4; y < c.h3; y += .8) { const s = box(w + .05, .12, d + .05, 0x7a5a30); s.position.set(x, y, z); scene.add(s); }
-    }
-  }
-  const SOLIDS3 = [...SOLIDS, ...COVER.map(c => ({ x: c.x, y: c.y, w: c.w, h: c.h }))];
-  // falfutásra alkalmas falak (épületek + konténerek/ládák), magassággal (méter)
-  const WALLS = [...BUILDINGS.map(b => ({ x: b.x, y: b.y, w: b.w, h: b.h, h3: HEIGHT[b.kind] || 8 })), ...COVER.map(c => ({ x: c.x, y: c.y, w: c.w, h: c.h, h3: c.h3 }))];
-  const WORLD_BOXES = [
-    ...BUILDINGS.map(b => ({ x0: b.x * S, x1: (b.x + b.w) * S, y0: 0, y1: HEIGHT[b.kind] + .5, z0: b.y * S, z1: (b.y + b.h) * S })),
-    ...COVER.filter(c => c.kind !== 'tower').map(c => ({ x0: c.x * S, x1: (c.x + c.w) * S, y0: 0, y1: c.h3, z0: c.y * S, z1: (c.y + c.h) * S })),
-    ...COVER.filter(c => c.kind === 'tower').map(c => ({ x0: c.x * S + 1, x1: (c.x + c.w) * S - 1, y0: 16, y1: 24.5, z0: c.y * S + 1, z1: (c.y + c.h) * S - 1 })),
-  ];
-
-  // szél: a lombok és fűcsomók csúcsai finoman ringanak (csak a csúcsárnyalóban, CPU-költség nélkül)
-  const windU = { value: 0 }, windOn = { value: 1 };
-  function windMat(color, amp) {
-    const m = new THREE.MeshLambertMaterial({ color, flatShading: true });
-    m.onBeforeCompile = sh => {
-      sh.uniforms.uWindT = windU; sh.uniforms.uWindOn = windOn;
-      sh.vertexShader = 'uniform float uWindT; uniform float uWindOn;' + String.fromCharCode(10) + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-        #ifdef USE_INSTANCING
-          vec2 wp = instanceMatrix[3].xz;
-        #else
-          vec2 wp = vec2(0.0);
-        #endif
-        float wk = max(0.0, position.y + 0.5) * ${amp.toFixed(3)} * uWindOn;
-        transformed.x += sin(uWindT * 1.6 + wp.x * 0.35 + wp.y * 0.21) * wk;
-        transformed.z += cos(uWindT * 1.2 + wp.x * 0.17 + wp.y * 0.31) * wk * 0.6;`);
-    };
-    return m;
-  }
-  // fák (példányosítva)
-  const dummy = new THREE.Object3D();
-  const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(.35, .5, 2.6, 6), lam(0x6b4a2f), TREES.length);
-  const leafMat = windMat(0xffffff, .07);
-  const leaves1 = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), leafMat, TREES.length);
-  const leaves2 = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), leafMat, TREES.length);
-  const tr = rng(11), greens = [0x3b7033, 0x4b8a3e, 0x5aa04a, 0x2f5d2a];
-  TREES.forEach((t, i) => {
-    const x = t.x * S, z = t.y * S, r = t.r * S;
-    dummy.position.set(x, 1.3, z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); trunks.setMatrixAt(i, dummy.matrix);
-    dummy.position.set(x, 3.4, z); dummy.rotation.set(tr(), tr() * 3, tr()); dummy.scale.setScalar(r * 1.25); dummy.updateMatrix(); leaves1.setMatrixAt(i, dummy.matrix);
-    dummy.position.set(x + .3, 5, z - .2); dummy.scale.setScalar(r * .85); dummy.updateMatrix(); leaves2.setMatrixAt(i, dummy.matrix);
-    leaves1.setColorAt(i, new THREE.Color(greens[i % 4])); leaves2.setColorAt(i, new THREE.Color(greens[(i + 1) % 4]));
-  });
-  for (const m of [trunks, leaves1, leaves2]) { m.castShadow = true; m.receiveShadow = true; scene.add(m); }
-  // fűcsomók csak a füvön
-  const tufts = new THREE.InstancedMesh(new THREE.ConeGeometry(.25, .7, 4), windMat(0x5f9a45, .22), 600);
-  {
-    const img = gctx.getImageData(0, 0, W, H).data, r = rng(77); let n = 0;
-    for (let i = 0; i < 4000 && n < 600; i++) {
-      const x = Math.floor(r() * W), y = Math.floor(r() * H), o = (y * W + x) * 4;
-      if (img[o + 1] > img[o] + 20 && img[o + 1] > img[o + 2] + 20) { dummy.position.set(x * S, .3, y * S); dummy.rotation.set(0, r() * 3, (r() - .5) * .4); dummy.scale.setScalar(.6 + r() * .8); dummy.updateMatrix(); tufts.setMatrixAt(n++, dummy.matrix); }
-    }
-    tufts.count = n;
-  }
-  scene.add(tufts);
-
-  // lámpák
-  const poles = new THREE.InstancedMesh(new THREE.CylinderGeometry(.12, .16, 6, 5), lam(0x2b2f33), LAMPS.length);
-  const lampMat = new THREE.MeshLambertMaterial({ color: 0xffe9a8, emissive: 0xffd27a, emissiveIntensity: 0 });
-  const heads = new THREE.InstancedMesh(new THREE.BoxGeometry(.9, .25, .5), lampMat, LAMPS.length);
-  LAMPS.forEach((l, i) => {
-    dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1);
-    dummy.position.set(l.x * S, 3, l.y * S); dummy.updateMatrix(); poles.setMatrixAt(i, dummy.matrix);
-    dummy.position.set(l.x * S, 6, l.y * S); dummy.updateMatrix(); heads.setMatrixAt(i, dummy.matrix);
-  });
-  poles.castShadow = true; scene.add(poles, heads);
-  const lampLights = Array.from({ length: 6 }, () => { const p = new THREE.PointLight(0xffc878, 0, 26, 1); scene.add(p); return p; });
-
-  // kerítés
-  const posts = new THREE.InstancedMesh(new THREE.BoxGeometry(.3, 2, .3), lam(0x2b2f33), 200);
-  let pn = 0;
-  dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1);
-  for (let x = 0; x <= W * S && pn < 200; x += 6) for (const z of [.4, H * S - .4]) { dummy.position.set(x, 1, z); dummy.updateMatrix(); posts.setMatrixAt(pn++, dummy.matrix); }
-  for (let z = 6; z < H * S && pn < 200; z += 6) for (const x of [.4, W * S - .4]) { dummy.position.set(x, 1, z); dummy.updateMatrix(); posts.setMatrixAt(pn++, dummy.matrix); }
-  posts.count = pn; scene.add(posts);
-  for (const [x, z, w, d] of [[W * S / 2, .4, W * S, .08], [W * S / 2, H * S - .4, W * S, .08], [.4, H * S / 2, .08, H * S], [W * S - .4, H * S / 2, .08, H * S]])
-    for (const y of [.8, 1.7]) { const r = box(w, .08, d, 0x6b7277); r.position.set(x, y, z); r.castShadow = false; scene.add(r); }
-
-  // napernyők, sorompó, hirdetőtábla
-  for (const [x, y, col] of [[2200, 1000, 0xe74c3c], [2290, 1000, 0xf1c40f], [2380, 1000, 0x27ae60], [2200, 1250, 0x2e86de]]) {
-    const pole = box(.12, 2.6, .12, 0xdddddd); pole.position.set(x * S, 1.3, y * S); scene.add(pole);
-    const um = new THREE.Mesh(new THREE.ConeGeometry(2.6, 1, 8), lam(col)); um.position.set(x * S, 2.9, y * S); um.castShadow = true; scene.add(um);
-    const tb = new THREE.Mesh(new THREE.CylinderGeometry(.8, .8, .08, 8), lam(0xffffff)); tb.position.set(x * S, .9, y * S); scene.add(tb);
-  }
-  const barrier = box(.2, .2, 6, 0xd32f2f); barrier.position.set(245.4, 1.2, 87); scene.add(barrier);
-  const bpost = box(.4, 1.4, .4, 0x333333); bpost.position.set(245.4, .7, 90.2); scene.add(bpost);
-  const board = new THREE.Group();
-  const bb = box(3, 2, .2, 0x5b3a1e); bb.position.y = 2; board.add(bb);
-  const paper = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.6), new THREE.MeshLambertMaterial({ map: labelTex('HÍREK', 260, 160, '#3a2a1e') })); paper.position.set(0, 2, .11); paper.material.color.set(0xf4ead2); board.add(paper);
-  for (const x of [-1.2, 1.2]) { const l = box(.15, 1.2, .15, 0x5b3a1e); l.position.set(x, .6, 0); board.add(l); }
-  board.position.set(BOARD.x * S, 0, BOARD.y * S); scene.add(board);
-
-  // ---------- statikus geometria összevonása (anyagonként egy rajzolási hívás) ----------
-  {
-    const skip = new Set([...fans, ...blinks, ...snowCaps]);
-    const roots = scene.children.slice(STATIC_START).filter(o => !o.isLight && !o.isPoints && !o.isInstancedMesh && !snowCaps.includes(o));
-    scene.updateMatrixWorld(true);
-    const buckets = new Map(), victims = [];
-    for (const r of roots) r.traverse(o => {
-      if (!o.isMesh || o.isInstancedMesh || Array.isArray(o.material) || skip.has(o) || !o.visible) return;
-      if (!o.geometry.attributes.uv || !o.geometry.attributes.normal) return;
-      const key = o.material.uuid + (o.castShadow ? 'c' : '') + (o.receiveShadow ? 'r' : '');
-      const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
-      for (const a of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(a)) g.deleteAttribute(a);
-      g.clearGroups(); g.applyMatrix4(o.matrixWorld);
-      if (!buckets.has(key)) buckets.set(key, { mat: o.material, cast: o.castShadow, recv: o.receiveShadow, list: [] });
-      buckets.get(key).list.push(g); victims.push(o);
-    });
-    for (const b of buckets.values()) {
-      if (b.list.length < 2) { b.list[0].dispose(); b.list.length = 0; continue; }
-      const merged = mergeGeometries(b.list); if (!merged) continue;
-      const m = new THREE.Mesh(merged, b.mat); m.castShadow = b.cast; m.receiveShadow = b.recv; m.matrixAutoUpdate = false; scene.add(m);
-      for (const g of b.list) g.dispose();
-      b.merged = true;
-    }
-    for (const o of victims) {
-      const key = o.material.uuid + (o.castShadow ? 'c' : '') + (o.receiveShadow ? 'r' : '');
-      const b = buckets.get(key); if (!b?.merged) continue;
-      o.parent.remove(o); o.geometry.dispose();
-    }
-  }
-
-  // ---------- részecskék, nyomjelzők ----------
-  const pGeo = new THREE.BoxGeometry(1, 1, 1);
-  const parts = Array.from({ length: 260 }, () => { const m = new THREE.Mesh(pGeo, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false })); m.visible = false; scene.add(m); return { m, life: 0 }; });
-  let pi = 0;
-  function spawn(o) {
-    if (!o.keep && GFX.particles < 1 && Math.random() > GFX.particles) return;
-    const p = parts[pi]; pi = (pi + 1) % parts.length;
-    Object.assign(p, { life: o.life || .6, max: o.life || .6, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0, grow: o.grow || 0, grav: o.grav || 0, drag: o.drag ?? 1.5, size: o.size || .3, op: o.op ?? 1 });
-    p.m.visible = true; p.m.position.set(o.x, o.y, o.z); p.m.scale.setScalar(p.size); p.m.material.color.set(o.color ?? 0xffffff); p.m.material.opacity = p.op;
-    p.m.rotation.set(Math.random() * 3, Math.random() * 3, 0);
-  }
-  function stepParts(dt) {
-    for (const p of parts) {
-      if (p.life <= 0) continue;
-      p.life -= dt; if (p.life <= 0) { p.m.visible = false; continue; }
-      const k = Math.max(0, 1 - p.drag * dt);
-      p.vx *= k; p.vz *= k; p.vy = p.vy * k - p.grav * dt;
-      p.m.position.x += p.vx * dt; p.m.position.y = Math.max(.05, p.m.position.y + p.vy * dt); p.m.position.z += p.vz * dt;
-      p.size += p.grow * dt; p.m.scale.setScalar(Math.max(.01, p.size));
-      p.m.material.opacity = p.op * Math.min(1, p.life / p.max * 1.6);
-    }
-  }
-  const tracers = Array.from({ length: 30 }, () => { const m = new THREE.Mesh(pGeo, new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, depthWrite: false })); m.visible = false; scene.add(m); return { m, life: 0 }; });
-  let ti = 0;
-  function tracer(a, b, color = 0xffe08a) {
-    const t = tracers[ti]; ti = (ti + 1) % tracers.length;
-    const len = a.distanceTo(b); if (len < .1) return;
-    t.m.position.copy(a).lerp(b, .5); t.m.lookAt(b); t.m.scale.set(.06, .06, len); t.m.material.color.set(color); t.m.material.opacity = .9; t.m.visible = true; t.life = .07;
-  }
-  const flash = new THREE.PointLight(0xffc060, 0, 14, 1.5); scene.add(flash);
-  const boomLight = new THREE.PointLight(0xff8a30, 0, 40, 1.2); scene.add(boomLight);
-  function sparks(p, color = 0xffd27a, n = 5) { for (let i = 0; i < n; i++) spawn({ x: p.x, y: p.y, z: p.z, vx: (Math.random() - .5) * 8, vy: Math.random() * 6, vz: (Math.random() - .5) * 8, grav: 18, life: .3, size: .12, color }); spawn({ x: p.x, y: p.y, z: p.z, vy: .8, life: .5, size: .35, grow: 1.2, color: 0xbfbfbf, op: .6 }); }
-  function muzzle(p) { if (!fpsOn) spawn({ x: p.x, y: p.y, z: p.z, life: .05, size: .45, color: 0xfff1a0, drag: 0, keep: true }); else spawn({ x: p.x, y: p.y + .05, z: p.z, vy: .9, life: .7, size: .12, grow: .7, color: 0xcfcfcf, op: .35, drag: 2 }); flash.position.copy(p); flash.intensity = 25; }
-
-  // gumicsík-pool
-  const skidMat = new THREE.MeshBasicMaterial({ color: 0x111111, transparent: true, opacity: .45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
-  const skidGeo = new THREE.PlaneGeometry(1, .28); skidGeo.rotateX(-Math.PI / 2);
-  const SKN = 900, skids = new THREE.InstancedMesh(skidGeo, skidMat, SKN); skids.count = 0; scene.add(skids);
-  let skidI = 0;
-  function addSkid(x1, z1, x2, z2) {
-    const len = Math.hypot(x2 - x1, z2 - z1); if (len < .01) return;
-    dummy.position.set((x1 + x2) / 2, .03, (z1 + z2) / 2); dummy.rotation.set(0, -Math.atan2(z2 - z1, x2 - x1), 0); dummy.scale.set(len + .1, 1, 1); dummy.updateMatrix();
-    skids.setMatrixAt(skidI, dummy.matrix); skidI = (skidI + 1) % SKN; skids.count = Math.max(skids.count, skidI || SKN); skids.instanceMatrix.needsUpdate = true;
-  }
+  // ---------- részecskék, nyomjelzők, fények, gumicsíkok (l3/effects.js) ----------
+  const fx = createEffects(scene, { getGfx: () => GFX, isFps: () => fpsOn });
+  const { spawn, tracer, sparks, muzzle, addSkid, boomLight } = fx;
 
   // füst a kéményekből
-  const smoke = Array.from({ length: 36 }, (_, i) => { const m = new THREE.Mesh(pGeo, new THREE.MeshLambertMaterial({ color: 0xd8dde0, transparent: true, opacity: .7 })); m.userData.t = i / 36 * 4; m.userData.c = i % Math.max(1, chimneys.length); scene.add(m); return m; });
+  const smoke = Array.from({ length: 36 }, (_, i) => { const m = new THREE.Mesh(fx.pGeo, new THREE.MeshLambertMaterial({ color: 0xd8dde0, transparent: true, opacity: .7 })); m.userData.t = i / 36 * 4; m.userData.c = i % Math.max(1, chimneys.length); scene.add(m); return m; });
 
   // galambok
   const pigeons = Array.from({ length: 12 }, () => {
-    const g = new THREE.Group(); const b = box(.5, .3, .3, 0x8a8f96); b.position.y = .25; g.add(b); const h = box(.2, .2, .2, 0x5b6b5f); h.position.set(.3, .45, 0); g.add(h);
-    const wl = box(.3, .05, .5, 0x6d727a); wl.position.set(0, .35, .3); const wr = wl.clone(); wr.position.z = -.3; g.add(wl, wr);
-    g.userData = { x: 820 + Math.random() * 260, y: 520 + Math.random() * 120, a: Math.random() * TAU, fly: 0, t: Math.random() * 3, wl, wr };
+    const g = buildPigeon();
+    Object.assign(g.userData, { x: 820 + Math.random() * 260, y: 520 + Math.random() * 120, a: Math.random() * TAU, fly: 0, t: Math.random() * 3 });
     scene.add(g); return g;
   });
 
-  // ---------- ütközés (2D egységekben) ----------
+  // ---------- ütközés (2D egységekben, l3/collision.js) ----------
   const vehicles = initialVehicles();
   const barrels = [], props = [];
-  function hit(x, y, r, self) {
-    if (x < r + 6 || y < r + 6 || x > W - r - 6 || y > H - r - 6) return true;
-    for (const s of SOLIDS3) if (x + r > s.x && x - r < s.x + s.w && y + r > s.y && y - r < s.y + s.h) return true;
-    for (const b of barrels) if (b.alive && Math.hypot(b.x - x, b.y - y) < r + 9) return true;
-    for (const c of props) if (Math.hypot(c.x - x, c.y - y) < r + c.r) return true;
-    for (const v of vehicles) if (v !== self && !v.taken && Math.hypot(v.x - x, v.y - y) < r + VT[v.type].L * .38) return true;
-    return false;
-  }
-  function freeSpot(x, y, r = 14) {
-    for (let k = 0; k < 80; k++) { const a = k * 2.4, d = k * 6; const nx = x + Math.cos(a) * d, ny = y + Math.sin(a) * d; if (!hit(nx, ny, r)) return [nx, ny]; }
-    return [x, y];
-  }
+  const { hit, freeSpot } = createCollider({ barrels, props, vehicles });
 
   // járművek
   for (const v of vehicles) { v.mesh = buildVehicle(v.type, v.color); scene.add(v.mesh); v.hp = 100; v.z = 0; v.vz = 0; v.home = { x: v.x, y: v.y, a: v.a }; }
@@ -656,11 +106,7 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
   // robbanó hordók
   for (const [bx, by] of BARREL_SPOTS) {
     const [x, y] = freeSpot(bx, by, 12);
-    const m = new THREE.Group();
-    const c = new THREE.Mesh(new THREE.CylinderGeometry(.55, .55, 1.5, 10), lam(0xc0392b)); c.position.y = .75; c.castShadow = true; m.add(c);
-    for (const yy of [.35, 1.15]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(.58, .58, .1, 10), lam(0x8a2a20)); r.position.y = yy; m.add(r); }
-    const s = box(.05, .4, .4, 0xf1c40f); s.position.set(.56, .8, 0); s.castShadow = false; m.add(s);
-    m.position.set(x * S, 0, y * S); scene.add(m);
+    const m = buildBarrel(); m.position.set(x * S, 0, y * S); scene.add(m);
     barrels.push({ x, y, hp: 20, alive: true, m, t: 0 });
   }
 
@@ -690,33 +136,23 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
 
   // felvehető tárgyak
   const pickups = PICKUP_SPOTS.map(([kind, px, py]) => {
-    const [x, y] = freeSpot(px, py, 12), g = new THREE.Group();
-    if (kind === 'health') {
-      g.add(box(.9, .6, .7, 0xffffff));
-      const c1 = box(.92, .16, .4, 0xe74c3c), c2 = box(.92, .4, .16, 0xe74c3c); c1.castShadow = c2.castShadow = false; g.add(c1, c2);
-    } else { const gm = gunModel(kind); gm.scale.setScalar(1.6); gm.position.x = -.6; g.add(gm); }
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(1, .07, 4, 16), new THREE.MeshBasicMaterial({ color: kind === 'health' ? 0x7dff9a : 0xffd27a }));
-    ring.rotation.x = Math.PI / 2; ring.position.y = -1; g.add(ring);
+    const [x, y] = freeSpot(px, py, 12), g = buildPickup(kind);
     g.position.set(x * S, 1.3, y * S); scene.add(g);
-    return { kind, x, y, g, ring, ready: true, t: 0 };
+    return { kind, x, y, g, ring: g.userData.ring, ready: true, t: 0 };
   });
 
   // rakéták
   const rockets = [];
   function spawnRocket(o, d, mine, owner) {
-    const m = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, .8, 6), lam(0x4f6b3a)); body.rotation.x = Math.PI / 2; m.add(body);
-    const tip = new THREE.Mesh(new THREE.ConeGeometry(.12, .3, 6), lam(0xc0392b)); tip.rotation.x = Math.PI / 2; tip.position.z = .55; m.add(tip);
-    m.position.copy(o); scene.add(m);
+    const m = buildRocket(); m.position.copy(o); scene.add(m);
     rockets.push({ m, pos: o.clone(), vel: d.clone().normalize().multiplyScalar(48), mine, owner, life: 4, age: 0 });
   }
 
   // ---------- játékos ----------
-  const hats = { 9: '#ff6b6b', 5: '#ffffff', 4: '#ffffff' };
   const freshAmmo = () => Object.fromEntries(WEAPONS.map(w => [w.id, { has: w.id === 'wrench' || w.id === 'pistol', mag: w.mag || 0, res: w.inf ? Infinity : 0 }]));
   const [sx0, sy0] = freeSpot(SPAWN.x + (Math.random() - .5) * 60, SPAWN.y + (Math.random() - .5) * 30, 12);
   const P = {
-    id: me.id, u: me.username, color: me.color || '#3a9d5d', hat: hats[me.rank] || '#f6c945',
+    id: me.id, u: me.username, color: me.color || '#3a9d5d', hat: HATS[me.rank] || '#f6c945',
     x: sx0, y: sy0, z: 0, vz: 0, kvx: 0, kvy: 0, a: -Math.PI / 2, walk: 0, veh: null, boostUntil: 0,
     hp: 100, dead: false, respawnAt: 0, invUntil: 0, kl: 0, dt: 0, w: 1, aimT: 0, swing: 0,
     ammo: freshAmmo(), cool: 0, reloadUntil: 0, bloom: 0, onGround: true, moving: false,
@@ -725,7 +161,6 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
   };
   P.mesh = buildPerson(P.color, P.hat); scene.add(P.mesh);
   // belső nézetes fegyver; a hangeseményeit itt szólaltatjuk meg (halkan, változatosan)
-  const VM_SND = { magOut: [1300, .05, .012], magIn: [1800, .06, .016], rack: [2300, .07, .017], shell: [1600, .045, .012], pump: [950, .09, .02], load: [700, .12, .018], click: [2600, .03, .01], cloth: [480, .2, .008], tap: [1200, .04, .012], whoosh: [620, .17, .011], catch: [1000, .05, .014], equip: [1100, .06, .011] };
   vm = createViewmodel({ gunModel, armColor: P.color, sound: ev => { const a = VM_SND[ev]; if (a && fpsOn) puff(a[0] * (.92 + Math.random() * .16), a[1], a[2]); } });
   vm.setWeapon(WEAPONS[P.w].id, true); vm.resize(cw / ch);
   const remotes = new Map(), keys = new Set();
@@ -747,18 +182,6 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
   const pendingShots = [], pendingHits = [];
   // ---------- ADMIN CSALÁSOK (csak rank 9) ----------
   const isAdmin = (me.rank || 0) >= 9;
-  const CHEATS = [
-    ['aim', 'Aimbot', 'célzáskor/lövéskor ráfordul a legközelebbi fejre'],
-    ['trigger', 'Triggerbot', 'magától lő, ha valaki a célkeresztben van'],
-    ['esp', 'Falonátlátás (ESP)', 'mindenkit látsz kerettel, távolsággal, életerővel'],
-    ['god', 'Halhatatlanság', 'nem sebződsz'],
-    ['ammo', 'Végtelen lőszer', 'minden fegyver, nincs újratöltés'],
-    ['rapid', 'Gyorstüzelés', '3× gyorsabb lövés'],
-    ['oneshot', 'Egylövéses', '10× sebzés'],
-    ['boom', 'Robbanó lövedék', 'minden golyó kis robbanás'],
-    ['speed', 'Gyorsaság', '1,8× gyorsabb futás és autó'],
-    ['moon', 'Holdugrás', 'hatalmas ugrás, lassú esés'],
-  ];
   const CH = Object.fromEntries(CHEATS.map(c => [c[0], false]));
   let cheatOpen = false;
   function renderCheat() {
@@ -777,50 +200,9 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
   const camPos = new THREE.Vector3(), tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3();
   function isNight() { const h = new Date().getHours(); return h >= 19 || h < 6; }
 
-  // ---------- puha hangok ----------
-  let ac, noiseBuf;
-  const audio = () => (ac ||= new (window.AudioContext || window.webkitAudioContext)());
-  function beep(freqs, dur = .2, vol = .04) {
-    if (muted) return;
-    try {
-      const a = audio(); let t = a.currentTime;
-      const v = Math.min(.025, vol * .4), d = Math.max(.12, dur);
-      for (const f0 of freqs) {
-        const o = a.createOscillator(), gg = a.createGain(); o.type = 'sine'; o.frequency.value = clamp(f0, 260, 900);
-        gg.gain.setValueAtTime(0, t); gg.gain.linearRampToValueAtTime(v, t + .03); gg.gain.exponentialRampToValueAtTime(.0001, t + d);
-        o.connect(gg).connect(a.destination); o.start(t); o.stop(t + d + .02); t += d * .6;
-      }
-    } catch { }
-  }
-  // halk, tompa „puff” — nincs éles csattanás
-  function puff(freq = 1200, dur = .12, vol = .03) {
-    if (muted || vol < .002) return;
-    try {
-      const a = audio();
-      if (!noiseBuf) { noiseBuf = a.createBuffer(1, a.sampleRate, a.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
-      const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(), t = a.currentTime;
-      s.buffer = noiseBuf; f.type = 'lowpass'; f.frequency.value = freq;
-      g.gain.setValueAtTime(Math.min(.035, vol), t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
-      s.connect(f).connect(g).connect(a.destination); s.start(t, Math.random() * .5); s.stop(t + dur + .02);
-    } catch { }
-  }
-  const honk = (vol = .07) => beep([523, 659], .18, vol);
-  // környezeti zaj: nagyon halk, lassan hullámzó szél (egyetlen forrás, szűrt zaj)
-  let amb = null;
-  function ambience() {
-    try {
-      const a = audio(); if (a.state === 'suspended') a.resume();
-      if (!amb) {
-        if (!noiseBuf) { noiseBuf = a.createBuffer(1, a.sampleRate, a.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
-        const src = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(), lfo = a.createOscillator(), lg = a.createGain();
-        src.buffer = noiseBuf; src.loop = true; f.type = 'lowpass'; f.frequency.value = 380; f.Q.value = .4; g.gain.value = 0;
-        lfo.frequency.value = .07; lg.gain.value = 140; lfo.connect(lg).connect(f.frequency);
-        src.connect(f).connect(g).connect(a.destination); src.start(); lfo.start();
-        amb = { src, g, lfo };
-      }
-      amb.g.gain.setTargetAtTime(muted ? 0 : night ? .006 : .009, a.currentTime, .8);
-    } catch { }
-  }
+  // ---------- puha hangok (l3/audio.js) ----------
+  const sfx = createAudio({ isMuted: () => muted, isNight: () => night });
+  const { beep, puff, honk, ambience } = sfx;
   const distVol = (x3, z3, base) => base * Math.max(0, 1 - Math.hypot(x3 - P.x * S, z3 - P.y * S) / 120);
 
   // ---------- hálózat ----------
@@ -893,7 +275,6 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
     { id: 'bot-anna', u: 'szabo.anna', c: '#c05621', h: '#f6c945', x: 2250, y: 1300 },
   ] : [];
   for (const b of bots) remotes.set(b.id, { ...b, a: 0, z: 0, rz: 0, rx: b.x, ry: b.y, ra: 0, seen: Infinity, bot: true, d3: 1, hp: 100, dead: 0, kl: 0, dt: 0, w: 1, tx: 0, ty: 0, wait: 0, shootT: 3 + Math.random() * 3 });
-  const BOT_LINES = ['Fedezékbe! 😅', 'Kávé? ☕', 'Nem ér hátulról!', 'Ne parkolj a rakodóra!', 'Ki dobta el a csavarkulcsot?'];
 
   // ---------- irányítás ----------
   const chatForm = $('#lobChat'), chatIn = chatForm.querySelector('input');
@@ -920,7 +301,7 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
     else if ('12345'.includes(k) && k.length === 1) selectWeapon(+k - 1);
     else if ('6789'.includes(k) && k.length === 1) { const em = ['👋', '😂', '❤️', '🔥'][+k - 6]; P.emo = em; P.emoUntil = performance.now() + 2000; net.event({ id: me.id, k: 'emo', e: em }); }
     else if (k === 'n') { night = !night; applyTime(); toast(night ? '🌙 Éjszakai műszak' : '☀️ Nappal', 1500); }
-    else if (k === 'm') { muted = !muted; if (amb) ambience(); toast(muted ? '🔇 Hang kikapcsolva' : '🔊 Hang bekapcsolva', 1500); }
+    else if (k === 'm') { muted = !muted; sfx.refreshAmbience(); toast(muted ? '🔇 Hang kikapcsolva' : '🔊 Hang bekapcsolva', 1500); }
     else if (k === 'p') { SET.retro = !SET.retro; saveSet(); resize(); toast(SET.retro ? '👾 Retró pixeles mód' : '🖥️ Éles mód', 1500); }
     else if (k === 'b') { SET.cam = SET.cam === 'fps' ? 'tps' : SET.cam === 'tps' ? 'far' : 'fps'; saveSet(); toast({ fps: '👁️ Belső nézet', tps: '🎥 Váll fölötti nézet', far: '🎥 Távoli nézet' }[SET.cam], 1300); }
     else if (k === 'f') inspect();
@@ -962,7 +343,7 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
     beep([700], .05, .008);
     if (b.dataset.q) { SET.q = b.dataset.q; saveSet(); applyGfx(); }
     else if (b.dataset.cam) { SET.cam = b.dataset.cam; saveSet(); }
-    else if (b.dataset.t === 'sound') { muted = !muted; if (amb) ambience(); }
+    else if (b.dataset.t === 'sound') { muted = !muted; sfx.refreshAmbience(); }
     else if (b.dataset.t) { SET[b.dataset.t] = !SET[b.dataset.t]; saveSet(); if (b.dataset.t === 'retro' || b.dataset.t === 'adaptive') { dynScale = 1; resize(); } $('#l3Perf').hidden = !SET.perf; }
     else if (b.dataset.go) { toggleSettings(false); cv.requestPointerLock?.(); return; }
     renderSettings();
@@ -1102,22 +483,6 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
     for (let i = 0; i < 10; i++) spawn({ x: P.x * S, y: .3 + Math.random() * 1.6, z: P.y * S, vx: (Math.random() - .5) * 3, vy: .6, vz: (Math.random() - .5) * 3, life: .5, size: .35, grow: 1, color: 0xdfe6ee, op: .6 });
   }
   // ===== TÚLÓRA: helyi robothullámok (csak nálad látszanak) =====
-  function buildRobot(kind) {
-    const g = new THREE.Group(), legs = [], arms = [];
-    const col = kind === 'gun' ? 0x56657a : kind === 'big' ? 0x8a5a3a : 0x9aa3ab, dark = 0x2b3038;
-    for (const z of [-.25, .25]) { const l = box(.3, .9, .3, dark); l.geometry.translate(0, -.45, 0); l.position.set(0, .9, z); g.add(l); legs.push(l); }
-    const body = box(.7, 1, .95, col); body.position.y = 1.4; g.add(body);
-    const plate = box(.72, .3, .5, 0xf2c230); plate.position.y = 1.5; g.add(plate);
-    for (const z of [-.6, .6]) { const a = box(.25, .85, .25, col); a.geometry.translate(0, -.38, 0); a.position.set(0, 1.8, z); g.add(a); arms.push(a); }
-    if (kind === 'gun') { const gn = box(.7, .16, .16, 0x111111); gn.position.set(.35, -.75, 0); arms[1].add(gn); }
-    const head = box(.6, .5, .6, col); head.position.y = 2.15; g.add(head);
-    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff2a2a, toneMapped: false });
-    const visor = new THREE.Mesh(new THREE.BoxGeometry(.06, .12, .46), eyeMat); visor.position.set(.31, 2.18, 0); g.add(visor);
-    const ant = box(.05, .45, .05, dark); ant.position.set(0, 2.6, 0); g.add(ant);
-    const tip = new THREE.Mesh(new THREE.BoxGeometry(.14, .14, .14), eyeMat); tip.position.set(0, 2.85, 0); g.add(tip);
-    g.userData = { legs, arms, eyeMat, sc: kind === 'big' ? 1.5 : 1 };
-    return g;
-  }
   function renderOt() {
     const el = $('#l3Ot'); el.hidden = !ot; if (!ot) return;
     el.innerHTML = `🤖 TÚLÓRA · <b>${ot.wave}.</b> hullám · ${robots.length} robot · <b>${ot.kills}</b> kiütve <small>G: kilépés</small>`;
@@ -1623,9 +988,7 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
       if (b.fly) { b.x += Math.cos(b.a) * 260 * dt; b.y += Math.sin(b.a) * 260 * dt; b.fly += dt; if (b.fly > 3.5) { b.fly = 0; b.x = 820 + Math.random() * 260; b.y = 520 + Math.random() * 120; } }
       else { b.t -= dt; if (b.t < 0) { b.t = 1 + Math.random() * 3; b.a = Math.random() * TAU; } if (b.t > 2) { b.x += Math.cos(b.a) * 12 * dt; b.y += Math.sin(b.a) * 12 * dt; } }
     }
-    for (const t of tracers) if (t.life > 0) { t.life -= dt; t.m.material.opacity = Math.max(0, t.life / .07); if (t.life <= 0) t.m.visible = false; }
-    flash.intensity = Math.max(0, flash.intensity - dt * 400); boomLight.intensity = Math.max(0, boomLight.intensity - dt * 300);
-    stepParts(dt);
+    fx.step(dt);
     shake = Math.max(0, shake - dt * 3); vig = Math.max(0, vig - dt * .8); hitFlash = Math.max(0, hitFlash - dt);
     sendState(false);
   }
@@ -2021,7 +1384,7 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
 
   function close() {
     cancelAnimationFrame(raf); clearInterval(beat); vm?.dispose();
-    try { amb?.src.stop(); amb?.lfo.stop(); } catch { }
+    sfx.stop();
     if (document.pointerLockElement === cv) document.exitPointerLock();
     try { net.event({ id: me.id, k: 'bye' }); } catch { }
     setTimeout(() => net.leave(), 150);
@@ -2031,7 +1394,7 @@ export function openLobby3D({ api, me, toast, unlock, chime, onSwitch }) {
     root.classList.add('out'); document.body.classList.remove('lob-open');
     setTimeout(() => {
       scene.traverse(o => { o.geometry?.dispose(); const m = o.material; (Array.isArray(m) ? m : m ? [m] : []).forEach(x => { x.map?.dispose(); x.emissiveMap?.dispose(); x.dispose(); }); });
-      mats.clear(); renderer.dispose(); root.remove();
+      clearMaterialCache(); renderer.dispose(); root.remove();
     }, 400);
     G = null; if (window.__apex3d) delete window.__apex3d;
   }
