@@ -321,16 +321,24 @@ export function openLobby({ api, me, toast, unlock, chime }) {
   // ---------- hang ----------
   let ac, engine;
   const audio = () => (ac ||= new (window.AudioContext || window.webkitAudioContext)());
-  function beep(freqs, dur = .2, type = 'square', vol = .06) {
+  // puha hangok: csak szinusz, lágy be- és kiúsztatás, halk hangerő, kellemes hangtartomány
+  function beep(freqs, dur = .2, _type, vol = .04) {
     if (muted) return;
-    try { const a = audio(); let t = a.currentTime; for (const f of freqs) { const o = a.createOscillator(), gg = a.createGain(); o.type = type; o.frequency.value = f; gg.gain.setValueAtTime(vol, t); gg.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(gg).connect(a.destination); o.start(t); o.stop(t + dur + .02); } } catch { }
+    try {
+      const a = audio(); let t = a.currentTime;
+      const v = Math.min(.025, vol * .4), d = Math.max(.12, dur);
+      for (const f0 of freqs) {
+        const f = clamp(f0, 260, 900), o = a.createOscillator(), gg = a.createGain();
+        o.type = 'sine'; o.frequency.value = f;
+        gg.gain.setValueAtTime(0, t); gg.gain.linearRampToValueAtTime(v, t + .03); gg.gain.exponentialRampToValueAtTime(.0001, t + d);
+        o.connect(gg).connect(a.destination); o.start(t); o.stop(t + d + .02); t += d * .6;
+      }
+    } catch { }
   }
-  const honk = (vol = .07) => { beep([392, 494], .35, 'square', vol); };
-  function engineOn() {
-    if (engine || muted) return;
-    try { const a = audio(), o = a.createOscillator(), gg = a.createGain(); o.type = 'sawtooth'; o.frequency.value = 40; gg.gain.value = .018; o.connect(gg).connect(a.destination); o.start(); engine = { o, gg }; } catch { }
-  }
-  function engineOff() { try { engine?.o.stop(); } catch { } engine = null; }
+  const honk = (vol = .07) => { beep([523, 659], .18, 'sine', vol); };
+  // nincs folyamatos motorzúgás
+  function engineOn() { }
+  function engineOff() { }
 
   // ---------- hálózat ----------
   const net = api.lobby(me, {
@@ -511,7 +519,7 @@ export function openLobby({ api, me, toast, unlock, chime }) {
     // galambok
     for (const b of pigeons) {
       const d = Math.hypot(b.x - P.x, b.y - P.y);
-      if (!b.fly && d < 80) { b.fly = 1; b.a = Math.atan2(b.y - P.y, b.x - P.x) + (Math.random() - .5); beep([1400 + Math.random() * 400], .03, 'triangle', .02); }
+      if (!b.fly && d < 80) { b.fly = 1; b.a = Math.atan2(b.y - P.y, b.x - P.x) + (Math.random() - .5); }
       if (b.fly) { b.x += Math.cos(b.a) * 260 * dt; b.y += Math.sin(b.a) * 260 * dt; b.fly += dt; if (b.fly > 3) { b.fly = 0; b.x = 820 + Math.random() * 260; b.y = 520 + Math.random() * 120; } }
       else { b.t -= dt; if (b.t < 0) { b.t = 1 + Math.random() * 3; b.a = Math.random() * TAU; } if (b.t > 2) { b.x += Math.cos(b.a) * 12 * dt; b.y += Math.sin(b.a) * 12 * dt; } }
     }
@@ -521,7 +529,6 @@ export function openLobby({ api, me, toast, unlock, chime }) {
     const tz = (cw < 700 ? .85 : 1.15) - Math.min(.35, speed / 900);
     cam.x = lerp(cam.x, tx, Math.min(1, dt * 5)); cam.y = lerp(cam.y, ty, Math.min(1, dt * 5)); cam.z = lerp(cam.z, tz, Math.min(1, dt * 2));
     cam.shake = Math.max(0, cam.shake - dt * 20);
-    if (engine) { const sp = P.veh ? Math.hypot(P.veh.vx, P.veh.vy) : 0; engine.o.frequency.value = 38 + sp * .22; }
     sendState(false);
   }
   function drive(v, inp, dt, boost) {
@@ -543,7 +550,7 @@ export function openLobby({ api, me, toast, unlock, chime }) {
     else {
       const sp = Math.hypot(v.vx, v.vy);
       if (!hit(nx, v.y, r, v)) { v.x = nx; v.vy *= -.3; } else if (!hit(v.x, ny, r, v)) { v.y = ny; v.vx *= -.3; } else { v.vx *= -.35; v.vy *= -.35; }
-      if (sp > 90) { cam.shake = Math.min(8, sp / 40); beep([90, 60], .12, 'square', .07); }
+      if (sp > 90) { cam.shake = Math.min(8, sp / 40); }
     }
     // gumicsík
     const rear = { x: v.x - n.x * T.L * .35, y: v.y - n.y * T.L * .35 }, side = { x: -n.y * T.Wd * .4, y: n.x * T.Wd * .4 };
@@ -553,7 +560,6 @@ export function openLobby({ api, me, toast, unlock, chime }) {
         for (const s of [1, -1]) { sg.beginPath(); sg.moveTo(v.lastRear.x + side.x * s, v.lastRear.y + side.y * s); sg.lineTo(rear.x + side.x * s, rear.y + side.y * s); sg.stroke(); }
       }
       v.lastRear = rear;
-      if (!v.skidSound || performance.now() - v.skidSound > 250) { v.skidSound = performance.now(); beep([900 + Math.random() * 200], .08, 'sawtooth', .015); }
     } else v.lastRear = null;
   }
   function botStep(b, dt, now) {
