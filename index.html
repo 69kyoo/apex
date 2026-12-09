@@ -733,9 +733,21 @@ import { unlock, toast, keyWatcher, consoleHello, chime } from './js/eggs.js';
     toast('Új jelszót a műszakvezetődtől vagy az Apex adminisztrátortól kérhetsz.', 4500);
   });
 
+  // regisztráció lezárva? (supabase/migrations/004_close_signups.sql)
+  api.signupsOpen().then(open => {
+    if (open) return;
+    if (current === 'register') show('login');
+    sw.style.display = 'none';
+    P.register.remove(); delete P.register;
+    const alt = P.login.querySelector('.alt');
+    alt.textContent = 'Új fiókot most nem lehet létrehozni. Ha kell, szólj az adminisztrátornak.';
+    fitPanes();
+  });
+
   // beosztások betöltése
   api.roles().then(rs => {
     const sel = $('r-role');
+    if (!sel) return; // a regisztráció le van zárva
     for (const r of rs.filter(r => r.self_select)) sel.add(new Option(r.label, r.key));
   });
   // már belépett felhasználó → egyenesen az appba

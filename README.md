@@ -61,6 +61,11 @@ js/troll.js         élő effektek (troll központ)
 
 A publikus kulcs nyugodtan lehet a kódban: a jogosultságokat az adatbázis Row Level Security szabályai védik. A `service_role` / secret kulcsot **soha** ne tedd a kódba.
 
+**Regisztráció lezárása / újranyitása:** a `supabase/migrations/004_close_signups.sql` lezárja a regisztrációt (a meglévő fiókok továbbra is beléphetnek). Újranyitás az SQL Editorban:
+```sql
+update public.app_settings set signups_open = true;   -- false = újra lezárva
+```
+
 **Admin kinevezése:** SQL Editorban:
 ```sql
 update public.profiles set role = 'admin' where username = 'felhasznalonev';

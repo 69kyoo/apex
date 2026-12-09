@@ -14,7 +14,10 @@ const DEFAULT_ROLES = [
   { key: 'admin',          label: 'Adminisztrátor', rank: 9, color: '#1a202c', self_select: false },
 ];
 
+export const SIGNUPS_CLOSED_MSG = 'Új fiókot most nem lehet létrehozni. Ha kell, szólj az adminisztrátornak.';
+
 const HU_ERRORS = [
+  [/regisztráció jelenleg le van zárva/i, SIGNUPS_CLOSED_MSG],
   [/invalid login credentials/i, 'Hibás belépési adatok. Ellenőrizd a felhasználónevet és a jelszót.'],
   [/already registered|already exists/i, 'Ez a felhasználónév már foglalt.'],
   [/email not confirmed/i, 'A fiók még nincs aktiválva. Szólj az adminisztrátornak.'],
@@ -74,7 +77,13 @@ async function makeSupabase() {
     mode: 'supabase',
     roles,
     async session() { return ok(await sb.auth.getSession()).session; },
+    // Nyitva van-e a regisztráció (supabase/migrations/004_close_signups.sql).
+    // Ha nem sikerül lekérdezni, zártnak vesszük.
+    async signupsOpen() {
+      try { return ok(await sb.rpc('signups_open')) === true; } catch { return false; }
+    },
     async signUp({ password, username, role }) {
+      if (!(await this.signupsOpen())) throw new Error(SIGNUPS_CLOSED_MSG);
       const free = ok(await sb.rpc('is_available', { p_username: username }));
       if (!free) throw new Error('Ez a felhasználónév már foglalt.');
       const data = ok(await sb.auth.signUp({
@@ -279,6 +288,7 @@ function makeDemo() {
     mode: 'demo',
     async roles() { return DEFAULT_ROLES; },
     async session() { return meId() ? { user: { id: meId() } } : null; },
+    async signupsOpen() { return true; },
     async signUp({ password, username, role }) {
       const db = load();
       if (db.users.some(u => u.username.toLowerCase() === username.toLowerCase())) throw new Error('Ez a felhasználónév már foglalt.');
