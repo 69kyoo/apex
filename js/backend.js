@@ -30,6 +30,7 @@ const HU_ERRORS = [
   [/row-level security/i, 'Ezt most nem teheted meg. Lehet, hogy le vagy némítva. 🤐'],
   [/megjelenített nevet nem használhatod/i, 'Ezt a megjelenített nevet nem használhatod (más felhasználó neve, vagy foglalt szó).'],
   [/érvénytelen profilkép/i, 'Érvénytelen profilkép.'],
+  [/could not find the function public\.cosm_|function public\.cosm_\w+.* does not exist/i, 'A kozmetika bolt adatbázisa még nincs beállítva (supabase/migrations/011_cosmetics.sql).'],
   [/could not find the function public\.troll_|function public\.troll_\w+.* does not exist/i, 'A troll bolt adatbázisa még nincs beállítva (supabase/migrations/009_troll_shop.sql).'],
   [/bucket not found/i, 'A profilképek tárolója még nincs beállítva (supabase/migrations/008_profile_custom.sql).'],
   [/column .*(display_name|avatar_url|bio|status_|banner_color).* does not exist|could not find the '(display_name|avatar_url|bio|status_\w+|banner_color)' column/i, 'A profil-testreszabás adatbázisa még nincs beállítva (supabase/migrations/008_profile_custom.sql).'],
@@ -58,6 +59,26 @@ const DEMO_TROLL_PRICES = Object.fromEntries(Object.entries({
 }).map(([k, v]) => [k, Array.isArray(v) ? { price: v[0], minutes: v[1] } : { price: v, minutes: null }]));
 
 const configured = Boolean(SUPABASE_URL && SUPABASE_KEY);
+// Demó mód kozmetika-árlistája (élesben a cosm_items tábla számít)
+const DEMO_COSM = [
+  ['name_neon', 'name', 10000, 'rare'], ['name_rainbow', 'name', 15000, 'rare'], ['name_ice', 'name', 20000, 'rare'], ['name_gold', 'name', 25000, 'rare'],
+  ['name_toxic', 'name', 30000, 'epic'], ['name_wave', 'name', 40000, 'epic'], ['name_fire', 'name', 50000, 'epic'], ['name_matrix', 'name', 60000, 'epic'],
+  ['name_glitch', 'name', 75000, 'epic'], ['name_galaxy', 'name', 150000, 'legendary'], ['name_holo', 'name', 250000, 'legendary'], ['name_royal', 'name', 750000, 'mythic'],
+  ['frame_copper', 'frame', 5000, 'common'], ['frame_neon', 'frame', 15000, 'rare'], ['frame_rainbow', 'frame', 30000, 'rare'], ['frame_fire', 'frame', 60000, 'epic'],
+  ['frame_electric', 'frame', 80000, 'epic'], ['frame_orbit', 'frame', 120000, 'legendary'], ['frame_galaxy', 'frame', 150000, 'legendary'], ['frame_halo', 'frame', 250000, 'legendary'],
+  ['frame_crown', 'frame', 400000, 'mythic'], ['frame_dragon', 'frame', 1000000, 'mythic'],
+  ['banner_sunset', 'banner', 10000, 'common'], ['banner_aurora', 'banner', 20000, 'rare'], ['banner_ocean', 'banner', 25000, 'rare'], ['banner_circuit', 'banner', 30000, 'rare'],
+  ['banner_stars', 'banner', 40000, 'epic'], ['banner_synth', 'banner', 50000, 'epic'], ['banner_lava', 'banner', 75000, 'epic'], ['banner_matrix', 'banner', 100000, 'legendary'],
+  ['banner_nebula', 'banner', 200000, 'legendary'], ['banner_gold', 'banner', 500000, 'mythic'],
+  ['badge_duck', 'badge', 2000, 'common'], ['badge_target', 'badge', 3000, 'common'], ['badge_fire', 'badge', 3000, 'common'], ['badge_bolt', 'badge', 3000, 'common'],
+  ['badge_alien', 'badge', 5000, 'common'], ['badge_clover', 'badge', 5000, 'common'], ['badge_moon', 'badge', 5000, 'common'], ['badge_brain', 'badge', 6000, 'common'],
+  ['badge_skull', 'badge', 7000, 'common'], ['badge_ghost', 'badge', 8000, 'rare'], ['badge_rocket', 'badge', 10000, 'rare'], ['badge_rainbow', 'badge', 12000, 'rare'],
+  ['badge_unicorn', 'badge', 15000, 'rare'], ['badge_diamond', 'badge', 25000, 'epic'], ['badge_dragon', 'badge', 50000, 'epic'], ['badge_trophy', 'badge', 100000, 'legendary'],
+  ['badge_star', 'badge', 250000, 'mythic'],
+  ['bubble_glow', 'bubble', 20000, 'rare'], ['bubble_frost', 'bubble', 30000, 'rare'], ['bubble_gold', 'bubble', 50000, 'epic'], ['bubble_fire', 'bubble', 60000, 'epic'],
+  ['bubble_rainbow', 'bubble', 75000, 'legendary'], ['bubble_cosmic', 'bubble', 300000, 'mythic'],
+];
+
 export const api = configured ? await makeSupabase() : makeDemo();
 
 // ---------------------------------------------------------------------
@@ -150,6 +171,12 @@ async function makeSupabase() {
     troll: {
       shop: async () => ok(await sb.rpc('troll_shop')),
       buy: async (kind, target, payload = {}) => ok(await sb.rpc('troll_buy', { p_kind: kind, p_target: target, p_payload: payload })),
+    },
+    // Kozmetika bolt (supabase/migrations/011_cosmetics.sql)
+    cosm: {
+      shop: async () => ok(await sb.rpc('cosm_shop')),
+      buy: async item => ok(await sb.rpc('cosm_buy', { p_item: item })),
+      equip: async (slot, item) => ok(await sb.rpc('cosm_equip', { p_slot: slot, p_item: item })),
     },
     forget(id) { id ? profileCache.delete(id) : profileCache.clear(); rolesCache = null; },
     async channels() { return ok(await sb.from('channels').select('*').order('sort')); },
@@ -382,6 +409,37 @@ function makeDemo() {
           db.events = db.events.slice(-60); save(db);
         }
         return { balance, free: adm, price: adm ? 0 : pr.price, shield_until: db.shields?.[meId()] || null };
+      },
+    },
+    cosm: {
+      async shop() {
+        const db = load(), u = db.users.find(x => x.id === meId()), adm = (deco(u)?.rank || 0) >= 9;
+        const st = await (await import('./casino/demo.js')).call('casino_state', {}, meId());
+        return { balance: st.balance, admin: adm, owned: (db.cosm || {})[meId()] || [],
+          items: DEMO_COSM.map(([id, slot, price, rarity]) => ({ id, slot, price, rarity })),
+          equipped: { name: u.cx_name || null, frame: u.cx_frame || null, banner: u.cx_banner || null, badge: u.cx_badge || null, bubble: u.cx_bubble || null } };
+      },
+      async buy(item) {
+        const db = load(), it = DEMO_COSM.find(x => x[0] === item), adm = (deco(db.users.find(x => x.id === meId()))?.rank || 0) >= 9;
+        if (!it) throw new Error('Ilyen tétel nincs a boltban.');
+        if (adm) throw new Error('Adminisztrátorként minden kinézet ingyen a tiéd, csak vedd fel. 👑');
+        db.cosm ||= {}; const own = db.cosm[meId()] ||= [];
+        if (own.includes(item)) throw new Error('Ez már a tiéd.');
+        const casino = await import('./casino/demo.js');
+        const bal = (await casino.call('casino_state', {}, meId())).balance;
+        if (bal < it[2]) throw new Error(`Nincs elég coinod. Ez ${it[2]} coinba kerül.`);
+        const r = casino.adminGive([meId()], -it[2]); own.push(item); save(db);
+        return { balance: r.balance, item };
+      },
+      async equip(slot, item) {
+        const db = load(), u = db.users.find(x => x.id === meId()), adm = (deco(u)?.rank || 0) >= 9;
+        if (item) {
+          const it = DEMO_COSM.find(x => x[0] === item);
+          if (!it || it[1] !== slot) throw new Error('Ez a tétel nem ide való.');
+          if (!adm && !((db.cosm || {})[meId()] || []).includes(item)) throw new Error('Ezt még meg kell venned.');
+        }
+        u['cx_' + slot] = item || null; save(db);
+        return { slot, item };
       },
     },
     forget() {},

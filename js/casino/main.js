@@ -126,7 +126,7 @@ $('#fsBtn').addEventListener('click', () => {
 });
 
 // ---------------------------------------------------------------- lobbi
-const GAME_LABEL = { plinko: 'Plinko', wheel: 'Káosz Kerék', crash: 'Crash', avia: 'Tengeri Pilóta', roulette: 'Rulett', blackjack: 'Blackjack', daily: 'Napi bónusz', admin: 'Admin jóváírás', gift: 'Ajándék', freespin: 'Ingyen pörgetés', pay_in: 'Kapott utalás', pay_out: 'Küldött utalás', troll: 'Troll bolt' };
+const GAME_LABEL = { plinko: 'Plinko', wheel: 'Káosz Kerék', crash: 'Crash', avia: 'Tengeri Pilóta', roulette: 'Rulett', blackjack: 'Blackjack', daily: 'Napi bónusz', admin: 'Admin jóváírás', gift: 'Ajándék', freespin: 'Ingyen pörgetés', pay_in: 'Kapott utalás', pay_out: 'Küldött utalás', troll: 'Troll bolt', cosm: 'Kozmetika bolt' };
 const ago = iso => { const s = (Date.now() - new Date(iso)) / 1000; return s < 60 ? 'most' : s < 3600 ? `${Math.floor(s / 60)} perce` : s < 86400 ? `${Math.floor(s / 3600)} órája` : new Date(iso).toLocaleDateString('hu-HU'); };
 
 async function renderLobby() {
@@ -136,6 +136,7 @@ async function renderLobby() {
       <div>
         <h1>Műszak után jár egy kis szerencse</h1>
         <p>Virtuális coinokkal játszol, valódi pénz nincs a dologban. Minden nap jár bónusz, és a coinod mind a hat játékban ugyanaz.</p>
+        <a class="shop-link" href="app.html?shop=1">✨ Költsd el a coinod: animált név, keret, profilháttér a Kozmetika boltban →</a>
       </div>
       <aside class="streak" aria-label="Napi bónusz sorozat">
         <h2>Belépési sorozat</h2>

@@ -6,6 +6,7 @@ import { JOBS, ORGS, OPS, findJob } from './data.js';
 import { renderBoard } from './board.js';
 import { openGame } from './game.js';
 import { SECRETS, found, unlock, toast, chime, confetti, keyWatcher, consoleHello } from './eggs.js';
+import { nameHtml, badgeOf, frameCls, bannerCls, bubbleCls, openShop } from './cosmetics.js';
 import { initEffects, transformOutgoing, EFFECTS } from './troll.js';
 
 let adminMod;
@@ -25,8 +26,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const dname = p => p?.display_name || p?.username || 'Törölt felhasználó';
 function avatarHtml(p, cls = 'av') {
   const n = dname(p), uid = p?.id ? ` data-uid="${esc(p.id)}"` : '';
-  if (p?.avatar_url) return `<span class="${cls} has-img"${uid} title="${esc(n)}"><img src="${esc(p.avatar_url)}" alt="" loading="lazy" decoding="async"></span>`;
-  return `<span class="${cls}"${uid} style="background:${esc(p?.color || '#888')}" title="${esc(n)}">${initials(n)}</span>`;
+  const fx = frameCls(p), uc = `--uc:${esc(p?.color || '#3a9d5d')}`;
+  if (p?.avatar_url) return `<span class="${cls} has-img${fx}"${uid} style="${uc}" title="${esc(n)}"><img src="${esc(p.avatar_url)}" alt="" loading="lazy" decoding="async"></span>`;
+  return `<span class="${cls}${fx}"${uid} style="background:${esc(p?.color || '#888')};${uc}" title="${esc(n)}">${initials(n)}</span>`;
 }
 
 // ---------- belépés ellenőrzése ----------
@@ -94,6 +96,7 @@ umenu.addEventListener('click', async e => {
   umenu.hidden = true;
   if (act === 'profile') openProfileEditor();
   if (act === 'troll') openTrollShop();
+  if (act === 'shop') openCosmShop();
   if (act === 'members') openMembers();
   if (act === 'logout') { await api.signOut(); location.replace('index.html'); }
   if (act === 'admin') openAdminPanel();
@@ -465,9 +468,9 @@ function msgHtml(m, prev) {
   else body = format(m.content);
   const reacts = groupReacts(m.reactions || []);
   const canDel = !m.local && (mine || me.rank >= 5);
-  return `<div class="msg ${cont ? 'cont' : ''} ${mine ? 'mine' : ''} ${!mine && mentionsMe(m.content) ? 'mention' : ''}" data-id="${m.id}">
+  return `<div class="msg ${cont ? 'cont' : ''} ${mine ? 'mine' : ''} ${!mine && mentionsMe(m.content) ? 'mention' : ''}${sys ? '' : bubbleCls(p)}" data-id="${m.id}" style="--uc:${esc(p?.color || '#3a9d5d')}">
     ${sys ? '<div class="av sys" title="Apex rendszer">A</div>' : avatarHtml(p || { id: m.user_id })}
-    <div class="mh"><b ${p ? `data-uid="${esc(p.id)}" class="who"` : ''} title="${p ? '@' + esc(p.username) : ''}">${esc(name)}</b>${!sys && p?.status_emoji ? `<span class="st-emo" title="${esc(p.status_text || '')}">${esc(p.status_emoji)}</span>` : ''}${!sys && p?.rank >= 9 ? '<span class="crown" title="Adminisztrátor">👑</span>' : ''}${!sys && p?.title ? `<span class="title-chip">${esc(p.title)}</span>` : ''}${sys ? '<span class="badge" style="background:#1d3a2d">Rendszer</span>' : p ? `<span class="badge" style="background:${p.role_color}">${esc(p.role_label)}</span>` : ''}<time datetime="${m.created_at}" title="${new Date(m.created_at).toLocaleString('hu-HU')}">${fmtTime(m.created_at)}</time></div>
+    <div class="mh"><b ${p ? `data-uid="${esc(p.id)}" class="who"` : ''} title="${p ? '@' + esc(p.username) : ''}">${sys ? esc(name) : nameHtml(p, name)}</b>${sys ? '' : badgeOf(p)}${!sys && p?.status_emoji ? `<span class="st-emo" title="${esc(p.status_text || '')}">${esc(p.status_emoji)}</span>` : ''}${!sys && p?.rank >= 9 ? '<span class="crown" title="Adminisztrátor">👑</span>' : ''}${!sys && p?.title ? `<span class="title-chip">${esc(p.title)}</span>` : ''}${sys ? '<span class="badge" style="background:#1d3a2d">Rendszer</span>' : p ? `<span class="badge" style="background:${p.role_color}">${esc(p.role_label)}</span>` : ''}<time datetime="${m.created_at}" title="${new Date(m.created_at).toLocaleString('hu-HU')}">${fmtTime(m.created_at)}</time></div>
     <div class="mb"><div class="bubble">${body}</div>${reacts}</div>
     ${m.local ? '' : `<div class="tools">${['👍', '✅', '👀', '😂', '🔥'].map(e => `<button data-react="${e}" title="Reakció">${e}</button>`).join('')}${canDel ? '<button data-del title="Törlés">🗑</button>' : ''}</div>`}
   </div>`;
@@ -693,7 +696,7 @@ const room = api.room(me, {
     const uniq = [...new Map(state.online.map(p => [p.id, p])).values()];
     $('#onlineTxt').textContent = `${uniq.length} online`;
     $('#stack').innerHTML = uniq.slice(0, 4).map(p => avatarHtml(p, 'st-av').replace(/ data-uid="[^"]*"/, '')).join('');
-    $('#onlineList').innerHTML = uniq.map(p => `<li data-uid="${esc(p.id)}"><i class="dot"></i>${avatarHtml(p, 'av-s').replace(/ data-uid="[^"]*"/, '')}${esc(dname(p))}${p.id === me.id ? ' (te)' : ''}<span>${esc(p.role_label || '')}</span></li>`).join('');
+    $('#onlineList').innerHTML = uniq.map(p => `<li data-uid="${esc(p.id)}"><i class="dot"></i>${avatarHtml(p, 'av-s').replace(/ data-uid="[^"]*"/, '')}${nameHtml(p, dname(p))}${p.id === me.id ? ' (te)' : ''}<span>${esc(p.role_label || '')}</span></li>`).join('');
   },
   onTyping(t) {
     if (t.id === me.id) return;
@@ -809,17 +812,17 @@ function cardHtml(p, { preview = false } = {}) {
   const banner = p.banner_color || p.color || '#2f855a';
   const since = p.created_at ? new Date(p.created_at).toLocaleDateString('hu-HU', { year: 'numeric', month: 'long', day: 'numeric' }) : '';
   const self = p.id === me.id;
-  return `<div class="pc-banner" style="background:linear-gradient(135deg, ${esc(banner)}, ${esc(p.color || banner)})"></div>
+  return `<div class="pc-banner${bannerCls(p)}" style="background:linear-gradient(135deg, ${esc(banner)}, ${esc(p.color || banner)})"></div>
     <div class="pc-body">
       ${avatarHtml({ ...p, id: null }, 'pc-av')}
-      <div class="pc-name">${esc(dname(p))}${p.rank >= 9 ? ' <span title="Adminisztrátor">👑</span>' : ''}</div>
+      <div class="pc-name">${nameHtml(p, dname(p))}${badgeOf(p)}${p.rank >= 9 ? ' <span title="Adminisztrátor">👑</span>' : ''}</div>
       <div class="pc-handle">@${esc(p.username)}</div>
       <div class="pc-tags">${p.role_label ? `<span class="badge" style="background:${esc(p.role_color)}">${esc(p.role_label)}</span>` : ''}${p.title ? `<span class="title-chip">${esc(p.title)}</span>` : ''}</div>
       ${p.status_emoji || p.status_text ? `<div class="pc-status">${esc(p.status_emoji || '💬')} ${esc(p.status_text || '')}</div>` : ''}
       ${p.bio ? `<div class="pc-sec"><h5>Bemutatkozás</h5><p>${esc(p.bio).replace(/\n/g, '<br>')}</p></div>` : ''}
       ${since ? `<div class="pc-sec"><h5>Apex tag</h5><p>${since} óta</p></div>` : ''}
       ${preview ? '' : `<div class="pc-act">${self
-        ? '<button data-pc="edit">✏️ Profil szerkesztése</button>'
+        ? '<button data-pc="edit">✏️ Profil szerkesztése</button><button data-pc="shop" title="Kozmetika bolt">✨</button>'
         : `<button data-pc="mention">@ Megemlítés</button><button data-pc="buzz">📳 Megbökés</button><button data-pc="pay" title="Coin küldése">🪙</button><button data-pc="troll" title="Trollkodás coinért">😈</button>`}</div>`}
     </div>`;
 }
@@ -842,6 +845,7 @@ pcard.addEventListener('click', async e => {
   const p = state.profiles.get(pcard.dataset.uid) || me;
   hideCard();
   if (a === 'edit') openProfileEditor();
+  if (a === 'shop') openCosmShop();
   if (a === 'mention') { input.value = (input.value && !input.value.endsWith(' ') ? input.value + ' ' : input.value) + '@' + p.username + ' '; input.focus(); autosize(); }
   if (a === 'buzz') send('/buzz @' + p.username);
   if (a === 'troll') openTrollShop(p.id);
@@ -942,7 +946,7 @@ async function openMembers() {
     .sort((a, b) => onIds.has(b.id) - onIds.has(a.id) || (b.rank || 0) - (a.rank || 0) || dname(a).localeCompare(dname(b), 'hu'));
   const row = u => `<button class="mb-card" data-mid="${esc(u.id)}" style="--bn:${esc(u.banner_color || u.color || '#2f855a')}">
       <span class="mb-av">${avatarHtml({ ...u, id: null }, 'av-m')}${onIds.has(u.id) ? '<i class="on" title="Online"></i>' : ''}</span>
-      <span class="mb-txt"><b>${esc(dname(u))}${u.rank >= 9 ? ' 👑' : ''}${u.id === me.id ? ' <small>(te)</small>' : ''}</b>
+      <span class="mb-txt"><b>${nameHtml(u, dname(u))}${badgeOf(u)}${u.rank >= 9 ? ' 👑' : ''}${u.id === me.id ? ' <small>(te)</small>' : ''}</b>
         <small>@${esc(u.username)} · <span style="color:${esc(u.role_color)}">${esc(u.role_label || '')}</span></small>
         ${u.status_emoji || u.status_text ? `<span class="mb-st">${esc(u.status_emoji || '💬')} ${esc(u.status_text || '')}</span>` : ''}
         ${u.bio ? `<span class="mb-bio">${esc(u.bio)}</span>` : ''}</span></button>`;
@@ -958,6 +962,17 @@ async function openMembers() {
     e.stopPropagation(); showCard(c.dataset.mid, c);
   };
 }
+
+// ---- kozmetika bolt (011_cosmetics.sql) ----
+function openCosmShop(slot) {
+  umenu.hidden = true; hideCard();
+  openShop({ api, me, modal, toast, chime, avatarHtml, cardHtml, huError, onChange: async eq => {
+    for (const [k, v] of Object.entries(eq)) me['cx_' + k] = v || null;
+    paintUser(); await refreshProfile(me.id);
+    room?.retrack?.(); room?.signal({ type: 'profile', id: me.id });
+  } }, slot);
+}
+if (new URLSearchParams(location.search).has('shop')) { history.replaceState(null, '', location.pathname + location.hash); setTimeout(() => openCosmShop(), 300); }
 
 // ---- profil szerkesztése ----
 const STATUS_PICKS = [['☕', 'Kávészünet'], ['🔧', 'Javítok valamit'], ['🍔', 'Ebédelek'], ['🎧', 'Fókuszban'], ['🚬', 'Cigiszünet'], ['😴', 'Fáradt vagyok'], ['🏠', 'Szabadnapos'], ['🔥', 'Tűzoltás']];
@@ -993,6 +1008,7 @@ function openProfileEditor() {
             <label class="pe-btn">📷 Kép feltöltése<input type="file" id="peFile" accept="image/*" hidden></label>
             <button type="button" class="pe-btn ghost" id="peNoAv">Kép eltávolítása</button>
             <small>Négyzetesre vágjuk, 256×256 px.</small>
+            <button type="button" class="pe-btn ghost" id="peShop">✨ Animált név, keret, háttér…</button>
           </div>
         </div>
         <label class="pe-f"><span class="pe-l">Megjelenített név <small><span id="peDnN">0</span>/32</small></span>
@@ -1030,6 +1046,7 @@ function openProfileEditor() {
     if (st) { [draft.status_emoji, draft.status_text] = st.dataset.st.split('|'); f.status_emoji.value = draft.status_emoji; f.status_text.value = draft.status_text; paint(); }
     const bn = e.target.closest('[data-bn]'); if (bn) { draft.banner_color = bn.dataset.bn; paint(); }
   });
+  $('#peShop').onclick = () => openCosmShop();
   $('#peStX').onclick = () => { draft.status_emoji = draft.status_text = ''; f.status_emoji.value = f.status_text.value = ''; paint(); };
   $('#peFile').onchange = async e => {
     const file = e.target.files[0]; if (!file) return;
@@ -1090,7 +1107,7 @@ async function loadMvrLog() {
 //  TITKOK ÉS MODÁLOK
 // =====================================================================
 function modal(html) {
-  $('#modal .modal-box')?.classList.remove('wide');
+  $('#modal .modal-box')?.classList.remove('wide', 'shop-wide');
   $('#modalBody').innerHTML = html; $('#modal').hidden = false;
   $('#modal .modal-x').focus();
 }
