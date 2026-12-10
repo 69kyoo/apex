@@ -449,7 +449,7 @@ main{max-width:1280px}
 @media (max-width:560px){
   .logo-tx{display:none}.cz-top{height:64px}
   .led{font-size:19px}.wallet{padding:0 12px 0 6px;height:42px}.wallet .coin{--s:24px}
-  .fsbtn,.paybtn,.daily,.lv-pill{height:40px}
+  .fsbtn,.paybtn,.daily,.lv-pill{height:38px}
   .games{grid-template-columns:repeat(2,1fr)}
   .btn{height:48px;padding:0 18px;font-size:15px}
 }
@@ -471,3 +471,96 @@ main{max-width:1280px}
 .cz-nav .nav-back{display:none}
 .cz-top{gap:14px}
 @media (max-width:1380px){.cz-nav{display:none}.top-right{margin-left:auto}}
+/* =================== KÜLDETÉSEK + ACHIEVEMENTEK =================== */
+.qbtn{display:flex;align-items:center;gap:6px;height:38px;padding:0 14px;border:0;border-radius:19px;cursor:pointer;white-space:nowrap;
+  font:800 14px var(--body);color:#2a0b1f;background:linear-gradient(135deg,#ffe27a,#ffb02e 45%,#ff4fa3);box-shadow:0 0 18px rgba(255,176,46,.55);animation:qpulse 1.6s ease-in-out infinite}
+.qbtn b{display:grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#2a0b1f;color:#ffe27a;font:800 12px var(--num)}
+.qbtn[hidden]{display:none}
+@keyframes qpulse{50%{box-shadow:0 0 30px rgba(255,79,163,.75);transform:translateY(-1px) scale(1.04)}}
+.cz-toast.win{background:linear-gradient(135deg,#2c1f63,#3a1f5c);box-shadow:inset 0 0 0 1px rgba(255,201,60,.55),0 0 26px rgba(255,201,60,.3),0 12px 30px rgba(0,0,0,.5)}
+
+.quests{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:6px 0 34px}
+.qpanel{position:relative;padding:18px 18px 14px;border-radius:22px;background:linear-gradient(160deg,rgba(124,92,255,.16),rgba(20,15,51,.75) 60%);
+  box-shadow:inset 0 0 0 1px rgba(199,125,255,.28),0 18px 40px rgba(0,0,0,.35);overflow:hidden}
+.qpanel.week{background:linear-gradient(160deg,rgba(62,240,200,.12),rgba(20,15,51,.75) 60%);box-shadow:inset 0 0 0 1px rgba(62,240,200,.25),0 18px 40px rgba(0,0,0,.35)}
+.qpanel header{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.qpanel h3{margin:0;font:800 19px var(--display);letter-spacing:.01em}
+.q-reset{font-size:12px;color:#a9a2d6}.q-reset b{color:#f4f1ff}
+.qlist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.q,.q-chest{position:relative;display:grid;grid-template-columns:42px 1fr auto;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;
+  background:rgba(0,0,0,.22);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06);transition:transform .2s var(--pop),box-shadow .2s}
+.q:hover{transform:translateX(4px);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
+.q-ic,.q-ch-ic{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;font-size:22px;background:rgba(255,255,255,.07)}
+.q-tx{display:grid;gap:5px;min-width:0}
+.q-tx b{font-size:14px;line-height:1.25}
+.q-tx small{font:700 11px var(--num);color:#a9a2d6}
+.q-bar{position:relative;height:7px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden}
+.q-bar i{position:absolute;inset:0 auto 0 0;width:var(--p);border-radius:inherit;background:linear-gradient(90deg,#7c5cff,#ff4fa3,#ffc93c);
+  box-shadow:0 0 10px rgba(255,79,163,.6);transition:width .9s var(--pop)}
+.week .q-bar i{background:linear-gradient(90deg,#4fc3ff,#3ef0c8,#b6f24a);box-shadow:0 0 10px rgba(62,240,200,.6)}
+.q-rw{font:800 14px var(--num);color:#ffc93c;white-space:nowrap}
+.q-ok{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#3ef0c8;color:#062a22;font-weight:900}
+.q.got,.q-chest.got{opacity:.55}.q.got .q-tx b{text-decoration:line-through;text-decoration-color:rgba(62,240,200,.7)}
+.q.ready,.q-chest.ready{box-shadow:inset 0 0 0 1.5px #ffc93c,0 0 22px rgba(255,201,60,.28);background:linear-gradient(90deg,rgba(255,201,60,.14),rgba(0,0,0,.2))}
+.q.ready .q-ic{animation:qbounce 1.1s var(--pop) infinite}
+@keyframes qbounce{0%,100%{transform:none}40%{transform:translateY(-5px) rotate(-8deg) scale(1.1)}}
+.q-go{display:grid;justify-items:center;padding:7px 14px;border:0;border-radius:12px;cursor:pointer;font:800 15px var(--num);color:#2a1600;
+  background:linear-gradient(180deg,#ffe58a,#ffc93c 50%,#ff9d2e);box-shadow:0 4px 0 #b35f00,0 0 18px rgba(255,201,60,.55);animation:qgo 1.4s ease-in-out infinite;position:relative;overflow:hidden}
+.q-go small{font:800 10px var(--body);letter-spacing:.06em;text-transform:uppercase;opacity:.75}
+.q-go::after{content:'';position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.7) 50%,transparent 65%);background-size:250% 100%;animation:qshine 2.2s ease-in-out infinite}
+.q-go:hover{transform:translateY(-2px) scale(1.05)}.q-go:active{transform:translateY(3px);box-shadow:0 1px 0 #b35f00}
+.q-go:disabled{filter:grayscale(.6);animation:none;cursor:wait}
+@keyframes qgo{50%{box-shadow:0 4px 0 #b35f00,0 0 30px rgba(255,201,60,.9)}}
+@keyframes qshine{from{background-position:150% 0}to{background-position:-60% 0}}
+.q-chest{margin-top:10px;background:rgba(255,255,255,.04);border:1px dashed rgba(255,201,60,.35)}
+.q-chest .q-ch-ic{background:linear-gradient(135deg,rgba(255,201,60,.25),rgba(255,79,163,.2))}
+.q-chest.ready .q-ch-ic{animation:qchest 1s ease-in-out infinite}
+@keyframes qchest{0%,100%{transform:rotate(0)}20%{transform:rotate(-12deg) scale(1.1)}40%{transform:rotate(10deg) scale(1.15)}60%{transform:rotate(-6deg)}}
+
+#achSec{margin:6px 0 34px}
+.ach-sum{display:flex;align-items:center;gap:12px;margin-bottom:14px;font-size:14px;color:#c9c3f0}
+.ach-sum b{font:800 22px var(--num);color:#ffc93c}
+.ach-bar{flex:1;max-width:340px;height:8px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden}
+.ach-bar i{display:block;height:100%;background:linear-gradient(90deg,#ffc93c,#ff4fa3)}
+.achs{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:14px}
+.ach{--mx:50%;--my:30%;position:relative;display:grid;justify-items:center;align-content:start;gap:5px;padding:18px 12px 14px;border-radius:18px;text-align:center;
+  background:radial-gradient(160px 120px at var(--mx) var(--my),rgba(255,255,255,.1),transparent 70%),rgba(20,15,51,.7);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);transition:transform .25s var(--pop),box-shadow .25s;outline:none}
+.ach:hover,.ach:focus-visible{transform:translateY(-5px) scale(1.03);box-shadow:inset 0 0 0 1px rgba(255,255,255,.22),0 14px 30px rgba(0,0,0,.4)}
+.ach-ic{display:grid;place-items:center;width:64px;height:64px;font-size:34px;clip-path:polygon(50% 0,93% 25%,93% 75%,50% 100%,7% 75%,7% 25%);
+  background:linear-gradient(160deg,#4a3c8f,#241a55)}
+.ach b{font:800 15px var(--display)}
+.ach-d{font-size:12px;color:#a9a2d6;line-height:1.3;min-height:31px}
+.ach-rw{font:700 11px var(--num);color:#c9c3f0}
+.ach-prog{width:100%;height:6px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden}
+.ach-prog i{display:block;width:var(--p);height:100%;background:linear-gradient(90deg,#7c5cff,#c77dff)}
+.ach.locked .ach-ic{filter:grayscale(1) brightness(.75);opacity:.7}
+.ach.locked b{color:#bdb6e6}
+.ach.got{box-shadow:inset 0 0 0 1px rgba(62,240,200,.45),0 0 20px rgba(62,240,200,.12)}
+.ach.got .ach-ic{background:conic-gradient(from 200deg,#3ef0c8,#4fc3ff,#c77dff,#ff4fa3,#ffc93c,#3ef0c8)}
+.ach-rw.got{color:#3ef0c8;font-weight:800}
+.ach.ready{box-shadow:inset 0 0 0 2px #ffc93c,0 0 28px rgba(255,201,60,.45);animation:achglow 1.6s ease-in-out infinite}
+.ach.ready .ach-ic{background:conic-gradient(from var(--lva,0deg),#ffe27a,#ff4fa3,#7c5cff,#3ef0c8,#ffe27a);animation:qbounce 1.2s var(--pop) infinite}
+@keyframes achglow{50%{box-shadow:inset 0 0 0 2px #ffe27a,0 0 44px rgba(255,201,60,.7)}}
+.ach-pop{position:fixed;top:18px;left:50%;z-index:90;display:flex;align-items:center;gap:14px;padding:12px 22px 12px 12px;border-radius:20px;
+  background:linear-gradient(135deg,#3a1f6e,#1d1745);box-shadow:inset 0 0 0 2px #ffc93c,0 0 50px rgba(255,201,60,.55),0 20px 50px rgba(0,0,0,.6);
+  transform:translate(-50%,-140%);animation:achin .7s var(--pop) forwards}
+.ach-pop.out{animation:achout .5s ease-in forwards}
+.ach-pop .ach-ic{width:58px;height:58px;font-size:30px;background:conic-gradient(#ffe27a,#ff4fa3,#7c5cff,#3ef0c8,#ffe27a);animation:qbounce 1s var(--pop) 2}
+.ach-pop span:last-child{display:grid}
+.ach-pop small{font:800 10px var(--body);letter-spacing:.18em;color:#ffc93c}
+.ach-pop b{font:800 20px var(--display)}
+.ach-pop em{font-style:normal;font:800 14px var(--num);color:#3ef0c8}
+@keyframes achin{to{transform:translate(-50%,0)}}
+@keyframes achout{to{transform:translate(-50%,-140%);opacity:0}}
+@media (max-width:900px){.quests{grid-template-columns:1fr}.qbtn .lbl{display:none}}
+@media (max-width:560px){.achs{grid-template-columns:repeat(2,1fr);gap:10px}.q,.q-chest{grid-template-columns:36px 1fr auto;gap:9px;padding:9px}.q-ic,.q-ch-ic{width:36px;height:36px;font-size:19px}}
+@media (prefers-reduced-motion:reduce){.qbtn,.q-go,.q-go::after,.ach.ready,.ach.ready .ach-ic,.q.ready .q-ic,.q-chest.ready .q-ch-ic{animation:none}}
+@media (max-width:1640px){.qbtn .lbl{display:none}}
+@media (max-width:560px){
+  .cz-top{gap:8px;padding-left:12px;padding-right:12px}.top-right{gap:6px;min-width:0}
+  #payBtn{display:none}
+  .qbtn,.fsbtn{height:34px;padding:0 9px}.qbtn b{min-width:18px;height:18px}
+  .logo-ic{width:38px;height:38px}
+  .wallet{padding-right:10px}.wallet .led{font-size:17px}
+}

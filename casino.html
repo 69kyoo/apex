@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Outfit:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/casino.css?v=20261210e">
+<link rel="stylesheet" href="css/casino.css?v=20261210s">
 <link rel="stylesheet" href="css/levels.css">
 </head>
 <body class="booting">
@@ -23,9 +23,9 @@
   <nav class="cz-nav" aria-label="Kaszinó menü">
     <button class="brand" id="home" type="button">Lobby</button>
     <a href="#" data-jump="jatekok">Játékok</a>
+    <a href="#" data-jump="kuldetesek">Küldetések</a>
     <a href="#" data-jump="ranglista">Ranglista</a>
     <a href="app.html?shop=1">Kozmetika bolt</a>
-    <a href="#" data-jump="vault">Szeszták-kassza</a>
     <a href="app.html" class="nav-back">← Apex</a>
   </nav>
   <div class="top-right">
@@ -34,6 +34,9 @@
     </button>
     <button class="fsbtn" id="fsBtn" type="button" hidden title="Ingyen pörgetés">
       <span aria-hidden="true">🎡</span><span class="lbl">Ingyen pörgetés</span>
+    </button>
+    <button class="qbtn" id="qBtn" type="button" hidden title="Felvehető küldetés- és achievement-jutalmak">
+      <span aria-hidden="true">🎯</span><b>0</b><span class="lbl">jutalom vár</span>
     </button>
     <button class="paybtn" id="payBtn" type="button" title="Coin küldése valakinek">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h13M12 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lbl">Küldés</span>

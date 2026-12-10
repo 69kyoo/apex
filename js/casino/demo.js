@@ -4,6 +4,7 @@
 //  Supabase beállítva. Élesben minden az adatbázisban dől el.
 // =====================================================================
 import { progress as lvProgress, xpFor, reward as lvReward } from '../levels.js';
+import { ACH, DAILY_ALL, WEEKLY_ALL, pickDaily, pickWeekly } from './quests.js';
 const KEY = 'apex-casino-demo';
 const rand = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
 const int = (lo, hi) => lo + Math.floor(rand() * (hi - lo + 1));
@@ -27,7 +28,7 @@ function settle(d, w, uid, game, bet, pay) {
   pay = Math.max(0, Math.floor(pay));
   w.balance += pay; w.won_total += Math.max(0, pay - bet);
   d.rounds.unshift({ uid, game, bet, payout: pay, created_at: new Date().toISOString() });
-  d.rounds.length = Math.min(d.rounds.length, 200);
+  d.rounds.length = Math.min(d.rounds.length, 3000);
   // szintrendszer (ugyanaz, mint a 012_levels.sql triggere)
   const gain = LV_GAMES.has(game) ? xpFor(bet, pay) : 0;
   if (gain > 0) {
@@ -40,6 +41,37 @@ function settle(d, w, uid, game, bet, pay) {
   return w.balance;
 }
 const LV_GAMES = new Set(['plinko', 'roulette', 'wheel', 'crash', 'avia', 'blackjack']);
+// ---- küldetések (ugyanaz, mint a 014_quests.sql)
+const budaDay = () => new Date(today() + 'T00:00:00');
+function qStats(d, uid, since) {
+  const s = { rounds: 0, wins: 0, wagered: 0, profit: 0, mult: 0, best: 0, games: 0, plinko: 0, roulette: 0, wheel: 0, crash_w: 0, bj_w: 0, avia_w: 0, daily: 0, fs: 0, pay: 0 }, gs = new Set();
+  for (const r of d.rounds) {
+    if (r.uid !== uid || new Date(r.created_at) < since) continue;
+    if (r.game === 'daily') s.daily++; else if (r.game === 'freespin') s.fs++; else if (r.game === 'pay_out') s.pay++;
+    if (!LV_GAMES.has(r.game) || r.bet < 10) continue;
+    const win = r.payout > r.bet;
+    s.rounds++; s.wagered += r.bet; gs.add(r.game);
+    if (win) { s.wins++; s.profit += r.payout - r.bet; }
+    s.mult = Math.max(s.mult, Math.round(r.payout / r.bet * 100) / 100); s.best = Math.max(s.best, r.payout - r.bet);
+    if (r.game in { plinko: 1, roulette: 1, wheel: 1 }) s[r.game]++;
+    if (win && r.game === 'crash') s.crash_w++; if (win && r.game === 'blackjack') s.bj_w++; if (win && r.game === 'avia') s.avia_w++;
+  }
+  s.games = gs.size; return s;
+}
+function questState(d, w, uid) {
+  d.qc ??= {}; const t = today(), day0 = budaDay(), wk0 = new Date(day0); wk0.setDate(wk0.getDate() - (wk0.getDay() + 6) % 7);
+  const wkKey = wk0.toLocaleDateString('sv-SE'), dn = Math.round((day0 - new Date('2026-01-01T00:00:00')) / 864e5), wn = Math.floor(Math.round((wk0 - new Date('2026-01-05T00:00:00')) / 864e5) / 7);
+  const extra = { streak: w.last_daily && w.last_daily >= dayBefore(t) ? w.streak : 0, level: d.lv?.[uid]?.level || 1, quests: Object.keys(d.qc).filter(k => k.startsWith(uid + '|') && /\|[dw]_(?!all)/.test(k)).length };
+  const ev = (list, st, per) => list.map(({ id, m, g, r }) => ({ id, m, g, r, p: Math.min(st[m] ?? extra[m] ?? 0, g), claimed: !!d.qc[`${uid}|${id}|${per}`] }));
+  const daily = ev(pickDaily(dn), { ...qStats(d, uid, day0), ...extra }, t), weekly = ev(pickWeekly(wn), { ...qStats(d, uid, wk0), ...extra }, wkKey);
+  const nextDay = new Date(day0); nextDay.setDate(nextDay.getDate() + 1); const nextWk = new Date(wk0); nextWk.setDate(nextWk.getDate() + 7);
+  return {
+    daily, weekly, ach: ev(ACH, { ...qStats(d, uid, new Date(0)), ...extra }, 'ach'),
+    daily_all: { r: DAILY_ALL, done: daily.every(q => q.claimed), claimed: !!d.qc[`${uid}|d_all|${t}`] },
+    weekly_all: { r: WEEKLY_ALL, done: weekly.every(q => q.claimed), claimed: !!d.qc[`${uid}|w_all|${wkKey}`] },
+    daily_reset: nextDay.toISOString(), weekly_reset: nextWk.toISOString(), _per: { d: t, w: wkKey },
+  };
+}
 const dailyAmount = s => 250 * Math.min(Math.max(s, 1), 7);
 
 // Ingyen pörgetés (ugyanaz, mint a 010_pay_freespin.sql casino_fs_config-ja)
@@ -126,6 +158,30 @@ const FN = {
       const u = users.find(x => x.id === r.uid) || {};
       return { username: u.username || '?', display_name: u.display_name, color: u.color, game: r.game, bet: r.bet, payout: r.payout, profit: r.payout - r.bet, created_at: r.created_at };
     });
+  },
+  quest_state(d, w, uid) { const s = questState(d, w, uid); delete s._per; return s; },
+  quest_claim(d, w, uid, { p_id }) {
+    const st = questState(d, w, uid);
+    let item, per;
+    if (p_id === 'd_all') { item = st.daily_all; per = st._per.d; }
+    else if (p_id === 'w_all') { item = st.weekly_all; per = st._per.w; }
+    else {
+      item = [...st.daily, ...st.weekly, ...st.ach].find(q => q.id === p_id) || fail('Ez a küldetés most nem elérhető.');
+      per = p_id.startsWith('d_') ? st._per.d : p_id.startsWith('w_') ? st._per.w : 'ach';
+      if (item.p < item.g) fail('Ez még nincs teljesítve.');
+      item = { ...item, done: true };
+    }
+    if (item.claimed) fail('Ezt a jutalmat már felvetted.');
+    if (!item.done) fail('Előbb vedd fel az összes küldetés jutalmát.');
+    d.qc[`${uid}|${p_id}|${per}`] = Date.now(); w.balance += item.r;
+    d.rounds.unshift({ uid, game: p_id.startsWith('a_') ? 'ach' : 'quest', bet: 0, payout: item.r, created_at: new Date().toISOString() });
+    const s = questState(d, w, uid); delete s._per;
+    return { balance: w.balance, amount: item.r, id: p_id, state: s };
+  },
+  quest_recent_ach(d) {
+    let users = []; try { users = JSON.parse(localStorage.getItem('apex-demo-db-v2')).users || []; } catch {}
+    return Object.entries(d.qc || {}).filter(([k]) => k.split('|')[1].startsWith('a_')).sort((a, b) => b[1] - a[1]).slice(0, 6)
+      .map(([k, t]) => { const [id, qid] = k.split('|'), u = users.find(x => x.id === id) || {}; return { username: u.username || '?', display_name: u.display_name, color: u.color, qid, created_at: new Date(t).toISOString() }; });
   },
   level_top(d) {
     let users = []; try { users = JSON.parse(localStorage.getItem('apex-demo-db-v2')).users || []; } catch {}

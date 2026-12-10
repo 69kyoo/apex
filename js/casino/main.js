@@ -5,6 +5,7 @@ import { api } from '../backend.js';
 import { $, call, setBalance, balance, onBalance, toast, sfx, coinBurst, fmt, fmtX, esc, reduce, sleep } from './core.js';
 import { mountXpPill, levelWatcher, openLadder, progress as lvProgress, tierOf as lvTier, reward as lvReward } from '../levels.js';
 import { payModal, transfersCard, checkInbox, freespinSection, freespinModal, startCountdowns } from './extras.js';
+import { questSections, questWatcher, ACH } from './quests.js';
 
 const GAMES = {
   plinko:    { title: 'Vagyon-Plinko',   sub: 'Ejtsd le a golyót, és nézd, hova gurul a közös pénz.',              load: () => import('./games/plinko.js') },
@@ -104,9 +105,14 @@ function magnet(root) {
   });
 }
 // felső menü: görgetés a lobbi szakaszaihoz
+async function toLobby(waitQuests) {
+  if (location.hash.slice(1)) location.hash = '';
+  for (let i = 0; i < 30 && !$('#jatekok'); i++) await sleep(100);
+  for (let i = 0; waitQuests && i < 20 && !$('#qSec header'); i++) await sleep(100);
+}
 document.querySelectorAll('[data-jump]').forEach(a => a.addEventListener('click', async e => {
   e.preventDefault();
-  if (location.hash.slice(1)) { location.hash = ''; await sleep(350); }
+  await toLobby(a.dataset.jump === 'kuldetesek');
   document.getElementById(a.dataset.jump)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }));
 
@@ -117,10 +123,24 @@ const xpPill = mountXpPill($('.top-right'), {
 });
 $('.top-right').insertBefore(xpPill.el, $('#wallet'));
 const lv = levelWatcher({ fetch: () => api.casino('level_pending').catch(() => null), pill: xpPill, onBalance: b => setBalance(b) });
-let lvTimer = 0, lastBal = null;
+let lvTimer = 0, qTimer = 0, lastBal = null;
 onBalance(v => {
   if (lastBal != null && v > lastBal) { clearTimeout(lvTimer); lvTimer = setTimeout(() => lv.check(), 900); }
+  if (lastBal != null && v !== lastBal) { clearTimeout(qTimer); qTimer = setTimeout(() => qw.check().then(s => s && paintQuests(s)), 1400); }
   lastBal = v;
+});
+
+// ---------------------------------------------------------------- küldetések + achievementek (014_quests.sql)
+const qw = questWatcher({ badge: $('#qBtn') });
+function paintQuests(s) {
+  if (!s || !$('#qSec')) return;
+  questSections($('#qSec'), $('#achSec'), s, { onClaimed: r => { qw.set(r.state); paintQuests(r.state); } });
+}
+$('#qBtn').addEventListener('click', async () => {
+  sfx.tick();
+  await toLobby(true);
+  const ready = document.querySelector('.qpanel .ready, .q-chest.ready') ? 'kuldetesek' : 'achik';
+  document.getElementById(ready)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 
 // ---------------------------------------------------------------- állapot + napi bónusz
@@ -169,7 +189,7 @@ $('#fsBtn').addEventListener('click', () => {
 });
 
 // ---------------------------------------------------------------- lobbi
-const GAME_LABEL = { plinko: 'Vagyon-Plinko', wheel: 'Káosz Kerék', crash: 'Kassza Crash', avia: 'Jacht Pilóta', roulette: 'Közös Rulett', blackjack: 'Blackjack', daily: 'Napi bónusz', admin: 'Admin jóváírás', gift: 'Ajándék', freespin: 'Ingyen pörgetés', pay_in: 'Kapott utalás', pay_out: 'Küldött utalás', troll: 'Troll bolt', cosm: 'Kozmetika bolt', levelup: 'Szintlépés jutalom' };
+const GAME_LABEL = { plinko: 'Vagyon-Plinko', wheel: 'Káosz Kerék', crash: 'Kassza Crash', avia: 'Jacht Pilóta', roulette: 'Közös Rulett', blackjack: 'Blackjack', daily: 'Napi bónusz', admin: 'Admin jóváírás', gift: 'Ajándék', freespin: 'Ingyen pörgetés', pay_in: 'Kapott utalás', pay_out: 'Küldött utalás', troll: 'Troll bolt', cosm: 'Kozmetika bolt', levelup: 'Szintlépés jutalom', quest: 'Küldetés jutalom', ach: 'Achievement jutalom' };
 const ago = iso => { const s = (Date.now() - new Date(iso)) / 1000; return s < 60 ? 'most' : s < 3600 ? `${Math.floor(s / 60)} perce` : s < 86400 ? `${Math.floor(s / 3600)} órája` : new Date(iso).toLocaleDateString('hu-HU'); };
 
 const GAME_COLOR = { plinko: '#ff4fa3', wheel: '#ffc93c', crash: '#3ef0c8', avia: '#4fc3ff', roulette: '#ff5b6e', blackjack: '#c77dff' };
@@ -226,12 +246,16 @@ async function renderLobby() {
     <section class="games" aria-label="Játékok">
       ${Object.entries(GAMES).map(([id, g]) => `<button class="chip" data-game="${id}" style="--gc:${GAME_COLOR[id]}">${GAME_TAG[id] || ''}<span class="art">${ART[id]}</span><span class="txt"><b>${g.title}</b><span>${g.sub}</span></span></button>`).join('')}
     </section>
+    <h2 class="sec-h" id="kuldetesek">Küldetések <small>Teljesítsd, és vedd fel a jutalmat. Csak a legalább 10 coin tétű körök számítanak.</small></h2>
+    <section class="quests" id="qSec" aria-label="Küldetések"><div class="qpanel"><p class="empty">Betöltés…</p></div></section>
     <div class="ticker" aria-label="Ranglista futószalag"><div class="ticker-in" id="ticker"><span>🎰 Betöltés…</span></div></div>
     <section class="board" id="ranglista">
       <div class="card"><h2>🏆 Ranglista</h2><ol class="rank" id="rank"><li class="empty">Betöltés…</li></ol></div>
       <div class="card"><h2>🕒 Az utolsó köreid</h2>${state?.history?.length ? `<ul class="hist">${state.history.map(h => { const d = h.payout - h.bet; return `<li><span>${GAME_LABEL[h.game] || h.game}</span><span class="d ${d >= 0 ? 'plus' : 'minus'}">${d >= 0 ? '+' : '−'}${fmt(Math.abs(d))}</span><time>${ago(h.created_at)}</time></li>`; }).join('')}</ul>` : '<p class="empty">Még nem játszottál. Válassz egy játékot fent.</p>'}</div>
       <div class="card" id="trCard"></div>
     </section>
+    <h2 class="sec-h" id="achik">Achievementek <small>Egyszer szerezhetők meg, örökre a tieid.</small></h2>
+    <section id="achSec" aria-label="Achievementek"></section>
     <p class="foot">Paródia · Csak virtuális coin, valódi pénz nincs a dologban · 18+</p>`;
   freespinSection($('#fsSec'), state?.freespins, { onSpin: openSpin });
   startCountdowns(async () => { await refresh(); if (!unmount) renderLobby(); });
@@ -239,6 +263,8 @@ async function renderLobby() {
   magnet(view);
   view.querySelector('[data-jump2]')?.addEventListener('click', e => { e.preventDefault(); $('#jatekok').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   view.querySelector('[data-daily]')?.addEventListener('click', dailyModal);
+  if (qw.state) paintQuests(qw.state);
+  qw.check().then(s => paintQuests(s));
   // egyenleg felpörgetése a kártyán
   const vb = $('#vaultBal'), to = balance(), t0 = performance.now();
   const tick = now => { const k = reduce ? 1 : Math.min(1, (now - t0) / 1400); if (!vb.isConnected) return; vb.textContent = fmt(to * (1 - Math.pow(1 - k, 4))); if (k < 1) requestAnimationFrame(tick); };
@@ -269,6 +295,7 @@ async function renderLobby() {
     rank.innerHTML = top.length ? top.map(t => `<li class="${t.username === me.username ? 'me' : ''}"><span class="n"><i style="background:${esc(t.color || '#5bf0e0')}"></i>${esc(t.username)}</span><span class="v">${fmt(t.balance)}</span></li>`).join('') : '<li class="empty">Még senki nem játszott.</li>';
     const lt = await api.casino('level_top').catch(() => []);
     const wins = await loadLastWins();
+    const achs = await api.casino('quest_recent_ach').catch(() => []);
     clearInterval(lastWinTimer);
     lastWinTimer = setInterval(() => { if (!$('#vlast')) { clearInterval(lastWinTimer); return; } loadLastWins(); }, 15000);
     const medal = ['🥇', '🥈', '🥉'];
@@ -276,6 +303,7 @@ async function renderLobby() {
       ...wins.slice(0, 6).map(w => { const m = w.bet > 0 ? w.payout / w.bet : 0; return m >= 10
         ? `<span>💎 <b style="color:${esc(w.color || '#ffc93c')}">${winName(w)}</b> ${fmtX(m)} szorzó ${GAME_ON[w.game] || ''}: <b>+${fmt(w.profit)}</b></span>`
         : `<span>🎉 <b style="color:${esc(w.color || '#ffc93c')}">${winName(w)}</b> elpörgetett <b>${fmt(w.profit)}</b> coint a Szeszták-kasszából ${GAME_ON[w.game] || ''}</span>`; }),
+      ...(achs || []).map(a => { const d = ACH.find(x => x.id === a.qid); return d ? `<span>${d.i} <b style="color:${esc(a.color || '#ffc93c')}">${winName(a)}</b> megszerezte: <b>${esc(d.n)}</b></span>` : ''; }),
       ...top.slice(0, 5).map((t, i) => `<span>${medal[i] || '💰'} <b style="color:${esc(t.color || '#ffc93c')}">${esc(t.username)}</b> egyenlege: <b>${fmt(t.balance)}</b> coin</span>`),
       ...(lt || []).slice(0, 5).map(u => `<span>⬢ <b style="color:${esc(u.color || '#ffc93c')}">${esc(u.display_name || u.username)}</b> már <b>${u.level}.</b> szintű</span>`),
       '<span>🛥️ Szeszták bácsi épp új jachtot néz – pörgess, amíg lehet!</span>', '<span>🎡 Óránként ingyen pörgetés: Szeszták bácsi állja</span>', '<span>💸 Minden elpörgetett coin egy lépés a közös kassza felé</span>', '<span>✨ Animált név, keret, háttér a Kozmetika boltban</span>',
@@ -304,6 +332,7 @@ await route();
 document.body.classList.remove('booting');
 const hadLv = !!lv.state;
 await lv.check();
+if (unmount) qw.check();
 if (!hadLv && lv.state && !unmount) renderLobby();
 checkInbox();
 const payTo = new URLSearchParams(location.search).get('pay');
