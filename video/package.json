@@ -2,10 +2,13 @@
   "name": "apex-showcase-video",
   "private": true,
   "type": "module",
-  "scripts": { "check-demo": "node record/check-demo.mjs" },
+  "scripts": {
+    "check-demo": "node record/check-demo.mjs"
+  },
   "dependencies": {
     "@fontsource/inter": "^5.0.0",
     "@remotion/cli": "^4.0.0",
+    "@remotion/paths": "^4.0.549",
     "@remotion/transitions": "^4.0.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
