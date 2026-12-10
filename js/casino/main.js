@@ -222,9 +222,9 @@ async function renderLobby() {
   view.innerHTML = `
     <section class="hero">
       <div>
-        <span class="live"><i></i>${pr ? `${tier.icon} ${tier.name} rang · ${pr.level}. szint` : 'Szeszták bácsi már ideges'}</span>
-        <h1>${words('Közös kaszi,')}<br><span class="gr">${words('Szesztákkal!', 2)}</span></h1>
-        <p class="lead">Milyen lenne <em>elpörgetni Szeszták vagyonát?</em> Most kiderül.</p>
+        <span class="live"><i></i>${pr ? `${tier.icon} ${tier.name} rang · ${pr.level}. szint` : 'Seszták bácsi már ideges'}</span>
+        <h1>${words('Közös kaszi,')}<br><span class="gr">${words('Sesztákkal!', 2)}</span></h1>
+        <p class="lead">Milyen lenne <em>elpörgetni Seszták vagyonát?</em> Most kiderül.</p>
         <p class="sub">Virtuális coinokkal játszol, valódi pénz nincs a dologban. Minden nap jár bónusz, minden nyeremény XP-t ad, a coinod mind a hat játékban ugyanaz – és a végén közösen nézzük, kié lett a kassza.</p>
         <div class="cta">
           <a class="btn gold" href="#" data-jump2="jatekok">🎰 Beszállok a közösbe</a>
@@ -232,9 +232,9 @@ async function renderLobby() {
         </div>
       </div>
       <aside class="vault" id="vault">
-        <h3>💰 A TE RÉSZED A SZESZTÁK-KASSZÁBÓL</h3>
+        <h3>💰 A TE RÉSZED A SESZTÁK-KASSZÁBÓL</h3>
         <b class="big" id="vaultBal">0</b>
-        <div class="cap">virtuális coin, amit Szeszták bácsi még nem kért vissza${pr ? ` · ${pr.level}. szint` : ''}</div>
+        <div class="cap">virtuális coin, amit Seszták bácsi még nem kért vissza${pr ? ` · ${pr.level}. szint` : ''}</div>
         <div class="vbar"><i style="width:${pr ? Math.max(2, pr.pct * 100).toFixed(1) : 2}%"></i></div>
         <div class="vmeta"><span>${pr ? (pr.level >= 100 ? 'Maximális szint!' : `XP: ${fmt(pr.into)} / ${fmt(pr.need)}`) : 'Nyerj, és szintet lépsz'}</span><span>${pr && pr.level < 100 ? `Következő szint: <b style="color:#ffc93c">+${fmt(lvReward(pr.level + 1))}</b>` : ''}</span></div>
         <div class="vstreak">${Array.from({ length: 7 }, (_, i) => `<i class="${i < streak ? 'on' : ''}${ready && i === Math.min(streak, 6) ? ' next' : ''}"${ready && i === Math.min(streak, 6) ? ' data-daily title="Napi bónusz felvétele"' : ''}>${i + 1}</i>`).join('')}
@@ -303,11 +303,11 @@ async function renderLobby() {
     const items = [
       ...wins.slice(0, 6).map(w => { const m = w.bet > 0 ? w.payout / w.bet : 0; return m >= 10
         ? `<span>💎 <b style="color:${esc(w.color || '#ffc93c')}">${winName(w)}</b> ${fmtX(m)} szorzó ${GAME_ON[w.game] || ''}: <b>+${fmt(w.profit)}</b></span>`
-        : `<span>🎉 <b style="color:${esc(w.color || '#ffc93c')}">${winName(w)}</b> elpörgetett <b>${fmt(w.profit)}</b> coint a Szeszták-kasszából ${GAME_ON[w.game] || ''}</span>`; }),
+        : `<span>🎉 <b style="color:${esc(w.color || '#ffc93c')}">${winName(w)}</b> elpörgetett <b>${fmt(w.profit)}</b> coint a Seszták-kasszából ${GAME_ON[w.game] || ''}</span>`; }),
       ...(achs || []).map(a => { const d = ACH.find(x => x.id === a.qid); return d ? `<span>${d.i} <b style="color:${esc(a.color || '#ffc93c')}">${winName(a)}</b> megszerezte: <b>${esc(d.n)}</b></span>` : ''; }),
       ...top.slice(0, 5).map((t, i) => `<span>${medal[i] || '💰'} <b style="color:${esc(t.color || '#ffc93c')}">${esc(t.username)}</b> egyenlege: <b>${fmt(t.balance)}</b> coin</span>`),
       ...(lt || []).slice(0, 5).map(u => `<span>⬢ <b style="color:${esc(u.color || '#ffc93c')}">${esc(u.display_name || u.username)}</b> már <b>${u.level}.</b> szintű</span>`),
-      '<span>🛥️ Szeszták bácsi épp új jachtot néz – pörgess, amíg lehet!</span>', '<span>🎡 Óránként ingyen pörgetés: Szeszták bácsi állja</span>', '<span>💸 Minden elpörgetett coin egy lépés a közös kassza felé</span>', '<span>✨ Animált név, keret, háttér a Kozmetika boltban</span>',
+      '<span>🛥️ Seszták bácsi épp új jachtot néz – pörgess, amíg lehet!</span>', '<span>🎡 Óránként ingyen pörgetés: Seszták bácsi állja</span>', '<span>💸 Minden elpörgetett coin egy lépés a közös kassza felé</span>', '<span>✨ Animált név, keret, háttér a Kozmetika boltban</span>',
     ];
     const tk = $('#ticker'); if (tk && items.length) tk.innerHTML = items.join('') + items.join('');
   } catch {}
@@ -318,7 +318,7 @@ async function route() {
   unmount?.(); unmount = null;
   const id = location.hash.slice(1), g = GAMES[id];
   scrollTo({ top: 0 });
-  if (!g) { await refresh(); renderLobby(); document.title = 'Közös Kaszi · Szesztákkal'; return; }
+  if (!g) { await refresh(); renderLobby(); document.title = 'Közös Kaszi · Sesztákkal'; return; }
   document.title = `${g.title} · Közös Kaszi`;
   view.innerHTML = `<section class="game"><header class="game-head"><h1>${g.title}</h1><p>${g.sub}</p></header></section>`;
   const mod = await g.load();

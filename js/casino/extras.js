@@ -122,7 +122,7 @@ function wheelSvg(values, weights) {
 }
 
 export function freespinSection(host, fs, { onSpin }) {
-  host.innerHTML = `<h2 class="sec-h">Ingyen pörgetések <small>Ha elfogy a coin, Szeszták bácsi mindig dob egy kicsit.</small></h2>
+  host.innerHTML = `<h2 class="sec-h">Ingyen pörgetések <small>Ha elfogy a coin, Seszták bácsi mindig dob egy kicsit.</small></h2>
     <div class="fs-row">${Object.entries(FS_INFO).map(([k, info]) => {
       const s = fs?.[k]; if (!s || (k === 'broke' && !s.eligible)) return '';
       return `<button class="fs-card ${s.ready ? 'ready' : ''} ${k === 'broke' ? 'broke' : ''}" type="button" data-fs="${k}" ${s.ready ? '' : 'disabled'}>
@@ -150,7 +150,7 @@ export function freespinModal(kind, fs, { onDone }) {
   const { m, close } = modal(`${info.title} ingyen pörgetés`, `<div class="modal-box fs-box">
     <button class="x" type="button" aria-label="Bezárás">×</button>
     <h2>${info.title} ingyen pörgetés</h2>
-    <p>${kind === 'broke' ? 'Szeszták bácsi megszánt. Nem sok, és lehet, hogy semmi sem jön ki, de hátha.' : 'A nagyobb szelet gyakoribb.'} Fődíj: <b>${fmt(s.values.at(-1))} coin</b>.</p>
+    <p>${kind === 'broke' ? 'Seszták bácsi megszánt. Nem sok, és lehet, hogy semmi sem jön ki, de hátha.' : 'A nagyobb szelet gyakoribb.'} Fődíj: <b>${fmt(s.values.at(-1))} coin</b>.</p>
     <div class="fs-big"><canvas width="640" height="640"></canvas><span class="fs-ptr" aria-hidden="true"></span></div>
     <div class="amt fs-amt" aria-live="polite">&nbsp;</div>
     <button class="go" type="button">Pörgetés</button></div>`);
