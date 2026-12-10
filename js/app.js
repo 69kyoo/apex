@@ -1162,18 +1162,16 @@ function hackerMode() {
   clearTimeout(hackerMode.t); hackerMode.t = setTimeout(() => document.body.classList.remove('hacker'), 12000);
 }
 function launchGame() { openGame({ api, unlock, toast, chime }); }
-async function launchLobby() {
-  const { openLobby } = await import('./lobby.js');
+// Az udvar (2D/3D többjátékos játék) külön oldalra költözött: game.richardatkari.hu
+const GAME_URL = 'https://game.richardatkari.hu/';
+function launchLobby(mode = '2d') {
   $('#modal').hidden = true; umenu.hidden = true;
-  openLobby({ api, me, toast, unlock, chime, onSwitch: launchLobby3d });
+  unlock(mode === '3d' ? 'yard3d' : 'yard');
+  const url = GAME_URL + '#' + mode, w = window.open(url, '_blank');
+  if (w) w.opener = null;
+  else toast(`🏭 Az udvar új helyre költözött: <a href="${url}" target="_blank" rel="noopener" style="color:inherit;font-weight:600">game.richardatkari.hu</a>`, 7000);
 }
-async function launchLobby3d() {
-  $('#modal').hidden = true; umenu.hidden = true;
-  try {
-    const { openLobby3D } = await import('./lobby3d.js');
-    openLobby3D({ api, me, toast, unlock, chime, onSwitch: launchLobby });
-  } catch (e) { console.error(e); toast('A 3D udvar most nem tölthető be (internet kell hozzá).', 4000, 'warn'); }
-}
+function launchLobby3d() { launchLobby('3d'); }
 
 // logó: 7 gyors kattintás = röntgen
 let logoHits = 0, logoT;

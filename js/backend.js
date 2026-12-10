@@ -225,19 +225,6 @@ async function makeSupabase() {
         signal: payload => ch.send({ type: 'broadcast', event: 'signal', payload: { ...payload, from: me.username } }),
       };
     },
-    // Rejtett udvar játék: pozíciók és események élőben (nem kerül adatbázisba)
-    lobby(me, { onState, onEvent, onLeave }) {
-      const ch = sb.channel('apex-lobby', { config: { broadcast: { self: false }, presence: { key: me.id } } });
-      ch.on('broadcast', { event: 'st' }, ({ payload }) => onState?.(payload))
-        .on('broadcast', { event: 'ev' }, ({ payload }) => onEvent?.(payload))
-        .on('presence', { event: 'leave' }, ({ key }) => onLeave?.(key))
-        .subscribe(status => { if (status === 'SUBSCRIBED') ch.track({ id: me.id, at: Date.now() }); });
-      return {
-        state: p => ch.send({ type: 'broadcast', event: 'st', payload: p }),
-        event: p => ch.send({ type: 'broadcast', event: 'ev', payload: p }),
-        leave: () => { ch.untrack().catch(() => {}); sb.removeChannel(ch); },
-      };
-    },
     events(onEvent) {
       return sb.channel('apex-events')
         .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'admin_events' }, ({ new: e }) => onEvent?.(e))
@@ -487,19 +474,6 @@ function makeDemo() {
         typing: channel => emit({ type: 'typing', payload: { id: me.id, username: me.username, display_name: me.display_name, channel } }),
         retrack: beat,
         signal: payload => emit({ type: 'signal', payload: { ...payload, from: me.username } }),
-      };
-    },
-    lobby(me, { onState, onEvent, onLeave }) {
-      const bc = 'BroadcastChannel' in self ? new BroadcastChannel('apex-lobby') : null;
-      if (bc) bc.onmessage = ({ data: d }) => {
-        if (d.t === 'st') onState?.(d.p);
-        if (d.t === 'ev') onEvent?.(d.p);
-        if (d.t === 'leave') onLeave?.(d.id);
-      };
-      return {
-        state: p => bc?.postMessage({ t: 'st', p }),
-        event: p => bc?.postMessage({ t: 'ev', p }),
-        leave: () => { bc?.postMessage({ t: 'leave', id: me.id }); bc?.close(); },
       };
     },
     events(onEvent) {
