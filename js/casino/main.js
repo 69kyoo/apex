@@ -214,6 +214,45 @@ async function loadLastWins() {
   if (rows) paintLastWin(rows);
   return rows || [];
 }
+// napi toplista: te vs. a nap bajnoka
+const GAME_SHORT = { plinko: 'Plinko', wheel: 'Kerék', crash: 'Crash', avia: 'Jacht', roulette: 'Rulett', blackjack: 'Blackjack' };
+function paintDaily(t) {
+  const box = $('#dSec'); if (!box || !t) return;
+  const me = t.me, iAmTop = t.top?.is_me, rival = iAmTop ? t.runner : t.top;
+  const nm = u => u ? `<b style="color:${esc(u.color || '#ffc93c')}">${winName(u)}</b>` : '';
+  const sgn = v => (v > 0 ? '+' : v < 0 ? '−' : '') + fmt(Math.abs(v));
+  const rows = [
+    { k: 'Legnagyobb nyerés', i: '💰', a: me?.best_win || 0, b: rival?.best_win || 0, f: v => v ? '+' + fmt(v) : '–', g: 'best_game', cls: 'win' },
+    { k: 'Legnagyobb bukás', i: '💸', a: me?.worst_loss || 0, b: rival?.worst_loss || 0, f: v => v ? '−' + fmt(v) : '–', g: 'worst_game', cls: 'loss', neutral: true },
+    { k: 'Mai egyenleg', i: '📈', a: me?.net || 0, b: rival?.net || 0, f: sgn, cls: 'net', signed: true },
+    { k: 'Legnagyobb szorzó', i: '✖️', a: me?.best_mult || 0, b: rival?.best_mult || 0, f: v => v ? fmtX(v) : '–', cls: 'mult' },
+    { k: 'Nyert / lejátszott kör', i: '🎲', a: me?.rounds || 0, b: rival?.rounds || 0, f: (v, u) => u ? `${fmt(u.wins)} / ${fmt(v)}` : '0 / 0', cls: 'rounds', neutral: true },
+  ];
+  const side = (r, v, u, who) => {
+    const max = Math.max(Math.abs(r.a), Math.abs(r.b), 1), w = Math.abs(v) / max * 100;
+    const other = who === 'a' ? r.b : r.a;
+    const lead = !r.neutral && v > other && v > 0;
+    const neg = r.signed && v < 0;
+    const gm = r.g && u?.[r.g] ? `<small>${GAME_SHORT[u[r.g]] || ''}</small>` : '';
+    return `<div class="dv ${who}${lead ? ' lead' : ''}${neg ? ' neg' : ''}"><span class="dn">${r.f(v, u)}${gm}</span><span class="db"><i style="--w:${w.toFixed(1)}%"></i></span></div>`;
+  };
+  const myCol = me?.color || 'var(--led)';
+  box.innerHTML = `
+    <div class="dpanel">
+      <header class="dhead">
+        <div class="dp a"><span class="dav" style="--c:${esc(myCol)}">TE</span><div><b>${me ? winName(me) : 'Te'}</b><small>${me ? `${fmt(me.rounds)} kör ma` : 'Ma még nem játszottál'}</small></div></div>
+        <span class="dvs">VS</span>
+        <div class="dp b"><div><b>${rival ? nm(rival) : 'Még senki'}</b><small>${rival ? (iAmTop ? '2. helyezett ma' : '👑 a nap bajnoka') : 'Ma még senki nem nyert'}</small></div><span class="dav crown" style="--c:${esc(rival?.color || '#ffc93c')}">${iAmTop ? '2' : '👑'}</span></div>
+      </header>
+      ${iAmTop ? `<p class="dking">👑 Ma <b>te vagy a nap bajnoka</b> – a legnagyobb nyerés a tiéd. A 2. helyezetthez mérünk.</p>` : ''}
+      <div class="drows">${rows.map(r => `<div class="drow ${r.cls}">${side(r, r.a, me, 'a')}<span class="dk"><i>${r.i}</i>${r.k}</span>${side(r, r.b, rival, 'b')}</div>`).join('')}</div>
+      <footer class="dfoot"><div>${t.loser ? `💀 A nap nagy bukója: ${nm(t.loser)} <em>−${fmt(t.loser.worst_loss)}</em> egy körben${t.loser.worst_game ? ` ${GAME_ON[t.loser.worst_game] || ''}` : ''}` : '💀 Ma még senki nem bukott nagyot.'}</div><span>${fmt(t.players || 0)} játékos ma · éjfélkor nullázódik</span></footer>
+    </div>`;
+}
+async function loadDaily() {
+  const t = await api.casino('casino_daily_top').catch(() => null);
+  if (t) paintDaily(t);
+}
 const words = (txt, from = 0) => txt.split(' ').map((w, i) => `<span class="w" style="--i:${from + i}">${w}</span>`).join(' ');
 
 async function renderLobby() {
@@ -247,6 +286,8 @@ async function renderLobby() {
     <section class="games" aria-label="Játékok">
       ${Object.entries(GAMES).map(([id, g]) => `<button class="chip" data-game="${id}" style="--gc:${GAME_COLOR[id]}">${GAME_TAG[id] || ''}<span class="art">${ART[id]}</span><span class="txt"><b>${g.title}</b><span>${g.sub}</span></span></button>`).join('')}
     </section>
+    <h2 class="sec-h" id="napi">Napi toplista <small>A mai legjobb nyerésed és legnagyobb bukásod – a nap bajnokához mérve.</small></h2>
+    <section class="dtop" id="dSec" aria-label="Napi toplista"><div class="dpanel"><p class="empty">Betöltés…</p></div></section>
     <h2 class="sec-h" id="kuldetesek">Küldetések <small>Teljesítsd, és vedd fel a jutalmat. Csak a legalább 10 coin tétű körök számítanak.</small></h2>
     <section class="quests" id="qSec" aria-label="Küldetések"><div class="qpanel"><p class="empty">Betöltés…</p></div></section>
     <div class="ticker" aria-label="Ranglista futószalag"><div class="ticker-in" id="ticker"><span>🎰 Betöltés…</span></div></div>
@@ -264,6 +305,7 @@ async function renderLobby() {
   magnet(view);
   view.querySelector('[data-jump2]')?.addEventListener('click', e => { e.preventDefault(); $('#jatekok').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   view.querySelector('[data-daily]')?.addEventListener('click', dailyModal);
+  loadDaily();
   if (qw.state) paintQuests(qw.state);
   qw.check().then(s => paintQuests(s));
   // egyenleg felpörgetése a kártyán
@@ -298,7 +340,7 @@ async function renderLobby() {
     const wins = await loadLastWins();
     const achs = await api.casino('quest_recent_ach').catch(() => []);
     clearInterval(lastWinTimer);
-    lastWinTimer = setInterval(() => { if (!$('#vlast')) { clearInterval(lastWinTimer); return; } loadLastWins(); }, 15000);
+    lastWinTimer = setInterval(() => { if (!$('#vlast')) { clearInterval(lastWinTimer); return; } loadLastWins(); loadDaily(); }, 15000);
     const medal = ['🥇', '🥈', '🥉'];
     const items = [
       ...wins.slice(0, 6).map(w => { const m = w.bet > 0 ? w.payout / w.bet : 0; return m >= 10

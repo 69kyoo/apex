@@ -162,6 +162,29 @@ const FN = {
       return { username: u.username || '?', display_name: u.display_name, color: u.color, game: r.game, bet: r.bet, payout: r.payout, profit: r.payout - r.bet, created_at: r.created_at };
     });
   },
+  casino_daily_top(d, w, uid) {
+    let users = []; try { users = JSON.parse(localStorage.getItem('apex-demo-db-v2')).users || []; } catch {}
+    const day0 = new Date(); day0.setHours(0, 0, 0, 0);
+    const per = {};
+    for (const r of d.rounds) {
+      if (!LV_GAMES.has(r.game) || !(r.bet > 0) || new Date(r.created_at) < day0) continue;
+      const s = per[r.uid] ??= { rounds: 0, wins: 0, best_win: 0, worst_loss: 0, net: 0, wagered: 0, best_mult: 0, best_game: null, worst_game: null, _b: -Infinity, _w: Infinity };
+      const dd = r.payout - r.bet;
+      s.rounds++; if (dd > 0) s.wins++; s.net += dd; s.wagered += r.bet;
+      s.best_mult = Math.max(s.best_mult, Math.round(r.payout / r.bet * 100) / 100);
+      if (dd > s._b) { s._b = dd; s.best_game = r.game; }
+      if (dd < s._w) { s._w = dd; s.worst_game = r.game; }
+    }
+    const list = Object.entries(per).map(([id, s]) => {
+      const u = users.find(x => x.id === id) || (id === uid ? { username: 'te' } : {});
+      const best_win = Math.max(s._b, 0), worst_loss = Math.max(-s._w, 0);
+      return { username: u.username || '?', display_name: u.display_name, color: u.color, rounds: s.rounds, wins: s.wins, best_win, worst_loss,
+        net: s.net, wagered: s.wagered, best_mult: s.best_mult, best_game: best_win > 0 ? s.best_game : null, worst_game: worst_loss > 0 ? s.worst_game : null, is_me: id === uid };
+    });
+    const byWin = list.filter(x => x.best_win > 0).sort((a, b) => b.best_win - a.best_win || b.net - a.net);
+    const byLoss = list.filter(x => x.worst_loss > 0).sort((a, b) => b.worst_loss - a.worst_loss || a.net - b.net);
+    return { me: list.find(x => x.is_me) || null, top: byWin[0] || null, runner: byWin[1] || null, loser: byLoss[0] || null, players: list.length, day: day0.toISOString().slice(0, 10) };
+  },
   quest_state(d, w, uid) { const s = questState(d, w, uid); delete s._per; return s; },
   quest_claim(d, w, uid, { p_id }) {
     const st = questState(d, w, uid);
