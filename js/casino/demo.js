@@ -120,6 +120,13 @@ const FN = {
     const pr = lvProgress(s.xp), events = s.events; s.events = [];
     return { xp: s.xp, level: pr.level, into: pr.into, need: pr.need, next_reward: pr.level >= 100 ? 0 : lvReward(pr.level + 1), events, balance: w.balance };
   },
+  casino_last_wins(d, w, uid, { p_limit = 8 }) {
+    let users = []; try { users = JSON.parse(localStorage.getItem('apex-demo-db-v2')).users || []; } catch {}
+    return d.rounds.filter(r => LV_GAMES.has(r.game) && r.payout > r.bet).slice(0, Math.min(Math.max(p_limit, 1), 20)).map(r => {
+      const u = users.find(x => x.id === r.uid) || {};
+      return { username: u.username || '?', display_name: u.display_name, color: u.color, game: r.game, bet: r.bet, payout: r.payout, profit: r.payout - r.bet, created_at: r.created_at };
+    });
+  },
   level_top(d) {
     let users = []; try { users = JSON.parse(localStorage.getItem('apex-demo-db-v2')).users || []; } catch {}
     return Object.entries(d.lv || {}).filter(([, s]) => s.xp > 0).sort((a, b) => b[1].xp - a[1].xp).slice(0, 10)

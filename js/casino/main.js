@@ -2,7 +2,7 @@
 //  Kaszinó — oldal: belépés-ellenőrzés, háttér, lobbi, napi bónusz, útválasztás
 // =====================================================================
 import { api } from '../backend.js';
-import { $, call, setBalance, balance, onBalance, toast, sfx, coinBurst, fmt, esc, reduce, sleep } from './core.js';
+import { $, call, setBalance, balance, onBalance, toast, sfx, coinBurst, fmt, fmtX, esc, reduce, sleep } from './core.js';
 import { mountXpPill, levelWatcher, openLadder, progress as lvProgress, tierOf as lvTier, reward as lvReward } from '../levels.js';
 import { payModal, transfersCard, checkInbox, freespinSection, freespinModal, startCountdowns } from './extras.js';
 
@@ -174,6 +174,25 @@ const ago = iso => { const s = (Date.now() - new Date(iso)) / 1000; return s < 6
 
 const GAME_COLOR = { plinko: '#ff4fa3', wheel: '#ffc93c', crash: '#3ef0c8', avia: '#4fc3ff', roulette: '#ff5b6e', blackjack: '#c77dff' };
 const GAME_TAG = { plinko: '<span class="tag hot">HOT</span>', wheel: '<span class="tag new">ÚJ</span>' };
+const GAME_ON = { plinko: 'a Vagyon-Plinkón', wheel: 'a Káosz Keréken', crash: 'a Kassza Crashen', avia: 'a Jacht Pilótán', roulette: 'a Közös Ruletten', blackjack: 'a Blackjacken' };
+const winName = w => esc(w.display_name || w.username || 'Valaki');
+// a kassza-kártya "Legutóbb nyert" sora
+let lastWinKey = '', lastWinTimer = 0;
+function paintLastWin(rows) {
+  const box = $('#vlast'); if (!box) return;
+  const w = rows?.[0];
+  if (!w) { box.querySelector('.vl-v').innerHTML = 'Még senki nem nyert. Te lehetsz az első!'; return; }
+  const key = w.created_at + w.username;
+  const mult = w.bet > 0 ? w.payout / w.bet : 0;
+  box.querySelector('.vl-v').innerHTML = `<b style="color:${esc(w.color || '#ffc93c')}">${winName(w)}</b> elpörgetett <em>+${fmt(w.profit)} coint</em> ${GAME_ON[w.game] || ''}${mult >= 2 ? ` <span class="vl-x">${fmtX(mult)}</span>` : ''} <time>${ago(w.created_at)}</time>`;
+  if (lastWinKey && key !== lastWinKey) { box.classList.remove('flash'); void box.offsetWidth; box.classList.add('flash'); sfx.chip(); }
+  lastWinKey = key;
+}
+async function loadLastWins() {
+  const rows = await api.casino('casino_last_wins', { p_limit: 8 }).catch(() => null);
+  if (rows) paintLastWin(rows);
+  return rows || [];
+}
 const words = (txt, from = 0) => txt.split(' ').map((w, i) => `<span class="w" style="--i:${from + i}">${w}</span>`).join(' ');
 
 async function renderLobby() {
@@ -199,6 +218,7 @@ async function renderLobby() {
         <div class="vmeta"><span>${pr ? (pr.level >= 100 ? 'Maximális szint!' : `XP: ${fmt(pr.into)} / ${fmt(pr.need)}`) : 'Nyerj, és szintet lépsz'}</span><span>${pr && pr.level < 100 ? `Következő szint: <b style="color:#ffc93c">+${fmt(lvReward(pr.level + 1))}</b>` : ''}</span></div>
         <div class="vstreak">${Array.from({ length: 7 }, (_, i) => `<i class="${i < streak ? 'on' : ''}${ready && i === Math.min(streak, 6) ? ' next' : ''}"${ready && i === Math.min(streak, 6) ? ' data-daily title="Napi bónusz felvétele"' : ''}>${i + 1}</i>`).join('')}
           <span>${ready ? `Ma: <b>+${fmt(state.daily_amount)}</b>` : `Holnap: <b>+${fmt(state?.daily_amount || 250)}</b>`}</span></div>
+        <div class="vlast" id="vlast"><span class="vl-k">🏆 Legutóbb nyert a közösből</span><div class="vl-v">Betöltés…</div></div>
       </aside>
     </section>
     <section class="fs" id="fsSec" aria-label="Ingyen pörgetések"></section>
@@ -248,8 +268,14 @@ async function renderLobby() {
     const rank = $('#rank'); if (!rank) return;
     rank.innerHTML = top.length ? top.map(t => `<li class="${t.username === me.username ? 'me' : ''}"><span class="n"><i style="background:${esc(t.color || '#5bf0e0')}"></i>${esc(t.username)}</span><span class="v">${fmt(t.balance)}</span></li>`).join('') : '<li class="empty">Még senki nem játszott.</li>';
     const lt = await api.casino('level_top').catch(() => []);
+    const wins = await loadLastWins();
+    clearInterval(lastWinTimer);
+    lastWinTimer = setInterval(() => { if (!$('#vlast')) { clearInterval(lastWinTimer); return; } loadLastWins(); }, 15000);
     const medal = ['🥇', '🥈', '🥉'];
     const items = [
+      ...wins.slice(0, 6).map(w => { const m = w.bet > 0 ? w.payout / w.bet : 0; return m >= 10
+        ? `<span>💎 <b style="color:${esc(w.color || '#ffc93c')}">${winName(w)}</b> ${fmtX(m)} szorzó ${GAME_ON[w.game] || ''}: <b>+${fmt(w.profit)}</b></span>`
+        : `<span>🎉 <b style="color:${esc(w.color || '#ffc93c')}">${winName(w)}</b> elpörgetett <b>${fmt(w.profit)}</b> coint a Szeszták-kasszából ${GAME_ON[w.game] || ''}</span>`; }),
       ...top.slice(0, 5).map((t, i) => `<span>${medal[i] || '💰'} <b style="color:${esc(t.color || '#ffc93c')}">${esc(t.username)}</b> egyenlege: <b>${fmt(t.balance)}</b> coin</span>`),
       ...(lt || []).slice(0, 5).map(u => `<span>⬢ <b style="color:${esc(u.color || '#ffc93c')}">${esc(u.display_name || u.username)}</b> már <b>${u.level}.</b> szintű</span>`),
       '<span>🛥️ Szeszták bácsi épp új jachtot néz – pörgess, amíg lehet!</span>', '<span>🎡 Óránként ingyen pörgetés: Szeszták bácsi állja</span>', '<span>💸 Minden elpörgetett coin egy lépés a közös kassza felé</span>', '<span>✨ Animált név, keret, háttér a Kozmetika boltban</span>',

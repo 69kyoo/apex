@@ -453,3 +453,21 @@ main{max-width:1280px}
   .games{grid-template-columns:repeat(2,1fr)}
   .btn{height:48px;padding:0 18px;font-size:15px}
 }
+/* legutóbbi nyertes a kassza-kártyán */
+.vlast{position:relative;margin-top:16px;padding:12px 14px;border-radius:14px;background:rgba(0,0,0,.25);box-shadow:inset 0 0 0 1px rgba(255,201,60,.25);overflow:hidden}
+.vl-k{display:block;font:800 11px var(--body);letter-spacing:.16em;text-transform:uppercase;color:#ffc93c;margin-bottom:4px}
+.vl-v{font-size:14px;line-height:1.4;color:#e8e3ff}
+.vl-v em{font-style:normal;font-weight:800;color:#3ef0c8;text-shadow:0 0 10px rgba(62,240,200,.45)}
+.vl-x{display:inline-block;padding:0 6px;border-radius:6px;font:800 12px var(--num);color:#2a0a2a;background:linear-gradient(135deg,#ff9ad0,#ff4fa3);vertical-align:1px}
+.vl-v time{display:block;margin-top:2px;font-size:12px;color:#9d96c8}
+.vlast.flash{animation:vlflash 1.4s ease-out}
+.vlast.flash::after{content:'';position:absolute;inset:0;background:linear-gradient(105deg,transparent 30%,rgba(255,220,120,.35) 50%,transparent 70%);background-size:250% 100%;animation:vlsweep 1s ease-out forwards}
+@keyframes vlflash{0%{box-shadow:inset 0 0 0 2px #ffc93c,0 0 30px rgba(255,201,60,.6)}100%{box-shadow:inset 0 0 0 1px rgba(255,201,60,.25)}}
+@keyframes vlsweep{from{background-position:150% 0}to{background-position:-50% 0}}
+.cz-nav a,.cz-nav .brand{white-space:nowrap}
+.fsbtn,.paybtn{white-space:nowrap}
+@media (max-width:1320px){.cz-nav .nav-back{display:none}.cz-nav a,.cz-nav .brand{padding:8px 9px;font-size:14px}}
+@media (max-width:1180px){.cz-nav{display:none}.top-right{margin-left:auto}}
+.cz-nav .nav-back{display:none}
+.cz-top{gap:14px}
+@media (max-width:1380px){.cz-nav{display:none}.top-right{margin-left:auto}}
