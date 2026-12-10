@@ -105,7 +105,7 @@ export const FS_INFO = {
   hourly: { title: 'Óránkénti', sub: 'Minden órában egyszer' },
   daily: { title: 'Napi', sub: '24 óránként egyszer' },
   weekly: { title: 'Heti „Vagyonkerék”', sub: '7 naponta egyszer' },
-  broke: { title: 'Csődkerék', sub: 'Ha elfogyott minden pénzed · 15 percenként' },
+  broke: { title: 'Csődkerék', sub: 'Ha elfogyott minden pénzed · azonnal pörgethető' },
 };
 const SLICE = ['#ff4fa3', '#ffc93c', '#3ef0c8', '#7c5cff', '#ff8a3d', '#4fc3ff', '#ff5b6e', '#b6f24a', '#c77dff'];
 const left = iso => {
@@ -213,7 +213,7 @@ export function freespinModal(kind, fs, { onDone }) {
     if (!res.amount) sfx.lose(); else if (res.index >= s.values.length - 2) sfx.big(); else sfx.win();
     coinBurst(out, res.amount);
     await sleep(600); setBalance(res.balance);
-    toast(res.amount ? `<b>+${fmt(res.amount)} coin</b> — ${info.title.toLowerCase()} ingyen pörgetés.` : 'Most nem jött össze. 15 perc múlva újra próbálhatod a Csődkereket.');
+    toast(res.amount ? `<b>+${fmt(res.amount)} coin</b> — ${info.title.toLowerCase()} ingyen pörgetés.` : 'Most nem jött össze. Pörgesd meg újra a Csődkereket!');
     done = true; delete m.dataset.busy; go.disabled = false; go.textContent = 'Szuper!';
     onDone?.(res);
   });

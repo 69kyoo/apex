@@ -1,7 +1,8 @@
 -- =====================================================================
 --  015 — Csődkerék: ingyen pörgetés annak, akinek elfogyott a pénze
 --  Csak akkor pörgethető, ha 10 coin alatt van az egyenleg, és nincs
---  folyamatban lévő játék (Crash, Blackjack). 15 percenként egyszer.
+--  folyamatban lévő játék (Crash, Blackjack). Nincs várakozási idő:
+--  amíg csóró vagy, újra és újra pörgetheted.
 --  A legkevésbé megérős kerék: 35% eséllyel semmi, a fődíj 500 coin,
 --  átlagosan kb. 30 coin egy pörgetés.
 --
@@ -18,7 +19,7 @@ returns jsonb language sql immutable as $$
     "hourly": {"secs": 3600,   "values": [20,30,50,75,100,150,250,500,1000]},
     "daily":  {"secs": 86400,  "values": [200,300,500,750,1000,1500,2500,5000,10000]},
     "weekly": {"secs": 604800, "values": [1500,2500,4000,6000,8000,12000,20000,40000,100000]},
-    "broke":  {"secs": 900,    "values": [0,10,25,50,100,200,500], "weights": [35,25,18,11,7,3,1]},
+    "broke":  {"secs": 0,      "values": [0,10,25,50,100,200,500], "weights": [35,25,18,11,7,3,1]},
     "weights": [24,20,18,13,10,7,5,2,1]
   }'::jsonb;
 $$;
