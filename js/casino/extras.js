@@ -106,7 +106,7 @@ export const FS_INFO = {
   daily: { title: 'Napi', sub: '24 óránként egyszer' },
   weekly: { title: 'Heti', sub: '7 naponta egyszer' },
 };
-const SLICE = ['#1f6f5a', '#2b6cb0', '#6b46c1', '#2f855a', '#b7791f', '#c05621', '#c53030', '#d69e2e', '#e3a15e'];
+const SLICE = ['#ff4fa3', '#ffc93c', '#3ef0c8', '#7c5cff', '#ff8a3d', '#4fc3ff', '#ff5b6e', '#b6f24a', '#c77dff'];
 const left = iso => {
   const s = Math.max(0, Math.ceil((new Date(iso) - Date.now()) / 1000)), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), mi = Math.floor(s % 3600 / 60), se = s % 60;
   return d ? `${d} nap ${h} óra` : h ? `${h}:${String(mi).padStart(2, '0')}:${String(se).padStart(2, '0')}` : `${mi}:${String(se).padStart(2, '0')}`;
@@ -117,7 +117,7 @@ function wheelSvg(values, weights) {
   return `<svg viewBox="-60 -60 120 120" aria-hidden="true">${values.map((_, i) => {
     const b = a + weights[i] / tot * Math.PI * 2, R = 56, p = `M0 0L${Math.cos(a) * R} ${Math.sin(a) * R}A${R} ${R} 0 ${b - a > Math.PI ? 1 : 0} 1 ${Math.cos(b) * R} ${Math.sin(b) * R}Z`;
     a = b; return `<path d="${p}" fill="${SLICE[i % SLICE.length]}"/>`;
-  }).join('')}<circle r="12" fill="#061d16" stroke="#e3a15e" stroke-width="2.5"/></svg>`;
+  }).join('')}<circle r="12" fill="#140f33" stroke="#ffffff" stroke-width="3"/></svg>`;
 }
 
 export function freespinSection(host, fs, { onSpin }) {

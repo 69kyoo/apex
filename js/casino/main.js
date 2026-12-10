@@ -3,7 +3,7 @@
 // =====================================================================
 import { api } from '../backend.js';
 import { $, call, setBalance, balance, onBalance, toast, sfx, coinBurst, fmt, esc, reduce, sleep } from './core.js';
-import { mountXpPill, levelWatcher, openLadder } from '../levels.js';
+import { mountXpPill, levelWatcher, openLadder, progress as lvProgress, tierOf as lvTier, reward as lvReward } from '../levels.js';
 import { payModal, transfersCard, checkInbox, freespinSection, freespinModal, startCountdowns } from './extras.js';
 
 const GAMES = {
@@ -16,10 +16,10 @@ const GAMES = {
 };
 
 const ART = {
-  plinko: `<svg viewBox="0 0 260 150">${Array.from({ length: 5 }, (_, r) => Array.from({ length: r + 3 }, (_, i) => `<circle cx="${130 - (r + 2) * 13 + i * 26}" cy="${28 + r * 22}" r="3.2" fill="#e9ece2" opacity=".7"/>`).join('')).join('')}<circle cx="143" cy="62" r="8" fill="#5bf0e0"><animate attributeName="cy" values="20;62;84;106;128" dur="2.4s" repeatCount="indefinite"/><animate attributeName="cx" values="130;143;130;143;156" dur="2.4s" repeatCount="indefinite"/></circle></svg>`,
-  wheel: `<svg viewBox="0 0 260 150"><g transform="translate(130 82)"><g><animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="14s" repeatCount="indefinite"/>${Array.from({ length: 18 }, (_, i) => { const a = i * 20 * Math.PI / 180, b = (i + 1) * 20 * Math.PI / 180, R = 62; const c = ['#e3a15e', '#2b6cb0', '#6b46c1', '#2f855a', '#c53030', '#b7791f'][i % 6]; return `<path d="M0 0 L${Math.cos(a) * R} ${Math.sin(a) * R} A${R} ${R} 0 0 1 ${Math.cos(b) * R} ${Math.sin(b) * R}Z" fill="${c}" opacity=".85"/>`; }).join('')}</g><circle r="16" fill="#061d16" stroke="#e3a15e" stroke-width="3"/></g><path d="M130 10 l-8 -2 8 18 8 -18z" fill="#5bf0e0"/></svg>`,
-  crash: `<svg viewBox="0 0 260 150"><path d="M20 130 Q140 128 230 30" fill="none" stroke="#5bf0e0" stroke-width="4" stroke-dasharray="300" stroke-dashoffset="300"><animate attributeName="stroke-dashoffset" values="300;0;0" dur="3s" repeatCount="indefinite"/></path><text x="40" y="60" fill="#e9ece2" font-family="Chakra Petch" font-weight="700" font-size="34">2.48×</text></svg>`,
-  avia: `<svg viewBox="0 0 260 150"><path d="M0 120 Q30 112 60 120 T120 120 T180 120 T240 120 T300 120V150H0z" fill="#0c5b6b" opacity=".8"/><rect x="170" y="108" width="70" height="10" rx="3" fill="#e9ece2" opacity=".8"/><g><animateTransform attributeName="transform" type="translate" values="0 0;150 40;0 0" dur="5s" repeatCount="indefinite"/><path d="M30 40 l34 6 l10 -10 l4 2 l-6 12 l18 3 l-2 5 l-20 -1 l-10 10 l-5 -2 l6 -10 l-28 -6z" fill="#e3a15e"/></g><text x="96" y="40" fill="#5bf0e0" font-family="Chakra Petch" font-weight="700" font-size="20">+5</text></svg>`,
+  plinko: `<svg viewBox="0 0 260 150">${Array.from({ length: 5 }, (_, r) => Array.from({ length: r + 3 }, (_, i) => `<circle cx="${130 - (r + 2) * 13 + i * 26}" cy="${28 + r * 22}" r="3.2" fill="#f4f1ff" opacity=".7"/>`).join('')).join('')}<circle cx="143" cy="62" r="8" fill="#3ef0c8"><animate attributeName="cy" values="20;62;84;106;128" dur="2.4s" repeatCount="indefinite"/><animate attributeName="cx" values="130;143;130;143;156" dur="2.4s" repeatCount="indefinite"/></circle></svg>`,
+  wheel: `<svg viewBox="0 0 260 150"><g transform="translate(130 82)"><g><animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="14s" repeatCount="indefinite"/>${Array.from({ length: 18 }, (_, i) => { const a = i * 20 * Math.PI / 180, b = (i + 1) * 20 * Math.PI / 180, R = 62; const c = ['#ffc93c', '#4fc3ff', '#7c5cff', '#3ef0c8', '#ff4fa3', '#ff8a3d'][i % 6]; return `<path d="M0 0 L${Math.cos(a) * R} ${Math.sin(a) * R} A${R} ${R} 0 0 1 ${Math.cos(b) * R} ${Math.sin(b) * R}Z" fill="${c}" opacity=".85"/>`; }).join('')}</g><circle r="16" fill="#140f33" stroke="#ffc93c" stroke-width="3"/></g><path d="M130 10 l-8 -2 8 18 8 -18z" fill="#3ef0c8"/></svg>`,
+  crash: `<svg viewBox="0 0 260 150"><path d="M20 130 Q140 128 230 30" fill="none" stroke="#3ef0c8" stroke-width="4" stroke-dasharray="300" stroke-dashoffset="300"><animate attributeName="stroke-dashoffset" values="300;0;0" dur="3s" repeatCount="indefinite"/></path><text x="40" y="60" fill="#f4f1ff" font-family="Chakra Petch" font-weight="700" font-size="34">2.48×</text></svg>`,
+  avia: `<svg viewBox="0 0 260 150"><path d="M0 120 Q30 112 60 120 T120 120 T180 120 T240 120 T300 120V150H0z" fill="#2a5bd7" opacity=".8"/><rect x="170" y="108" width="70" height="10" rx="3" fill="#f4f1ff" opacity=".8"/><g><animateTransform attributeName="transform" type="translate" values="0 0;150 40;0 0" dur="5s" repeatCount="indefinite"/><path d="M30 40 l34 6 l10 -10 l4 2 l-6 12 l18 3 l-2 5 l-20 -1 l-10 10 l-5 -2 l6 -10 l-28 -6z" fill="#ffc93c"/></g><text x="96" y="40" fill="#3ef0c8" font-family="Chakra Petch" font-weight="700" font-size="20">+5</text></svg>`,
   roulette: `<svg viewBox="0 0 260 150"><g transform="translate(130 76)"><circle r="60" fill="#3a2414"/><g><animateTransform attributeName="transform" type="rotate" from="0" to="-360" dur="9s" repeatCount="indefinite"/>${Array.from({ length: 37 }, (_, i) => { const a = i / 37 * Math.PI * 2, b = (i + 1) / 37 * Math.PI * 2; return `<path d="M${Math.cos(a) * 30} ${Math.sin(a) * 30} L${Math.cos(a) * 52} ${Math.sin(a) * 52} A52 52 0 0 1 ${Math.cos(b) * 52} ${Math.sin(b) * 52} L${Math.cos(b) * 30} ${Math.sin(b) * 30}Z" fill="${i === 0 ? '#1e7a4c' : i % 2 ? '#b7322a' : '#18201d'}"/>`; }).join('')}</g><circle r="26" fill="#a8672b"/><circle cx="0" cy="-42" r="4.5" fill="#fff"><animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="3s" repeatCount="indefinite"/></circle></g></svg>`,
   blackjack: `<svg viewBox="0 0 260 150"><g transform="translate(92 26) rotate(-10)"><rect width="62" height="88" rx="7" fill="#f8f6ee"/><text x="8" y="24" font-family="Chakra Petch" font-weight="700" font-size="20" fill="#16201c">A</text><text x="20" y="62" font-size="30" fill="#16201c">♠</text></g><g transform="translate(130 22) rotate(8)"><rect width="62" height="88" rx="7" fill="#f8f6ee"/><text x="8" y="24" font-family="Chakra Petch" font-weight="700" font-size="20" fill="#c0322a">K</text><text x="20" y="62" font-size="30" fill="#c0322a">♥</text></g></svg>`,
 };
@@ -30,56 +30,85 @@ if (!me) { location.replace('index.html'); throw new Error('nincs belépve'); }
 const view = $('#view');
 let state = null, unmount = null;
 
-// ---------------------------------------------------------------- háttér: NYÁK-nyomvonalak, kurzorral megvilágítva
+// ---------------------------------------------------------------- háttér: lebegő kártyajelek, coinok, konfetti — a kurzorra reagálnak
 (() => {
   const cvs = $('#bg'), g = cvs.getContext('2d');
-  let W, H, dim, lit, tmp, mx = -999, my = -999, dirty = true;
-  const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
+  let W, H, items = [], mx = innerWidth / 2, my = innerHeight / 2, tx = 0, ty = 0;
+  const COLS = ['#ff4fa3', '#ffc93c', '#3ef0c8', '#7c5cff', '#4fc3ff', '#ff8a3d'];
+  const GLYPHS = ['♠', '♥', '♦', '♣', '7', '★'];
   function build() {
-    W = cvs.width = innerWidth; H = cvs.height = innerHeight;
-    dim = mk(); lit = mk(); tmp = mk();
-    const step = 28, cols = Math.ceil(W / step), rows = Math.ceil(H / step);
-    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    const paths = [];
-    for (let i = 0; i < (W * H) / 9000; i++) {
-      let x = Math.floor(rnd() * cols), y = Math.floor(rnd() * rows); const pts = [[x, y]];
-      let dir = Math.floor(rnd() * 4);
-      for (let s = 0; s < 4 + rnd() * 8; s++) {
-        if (rnd() < .35) dir = (dir + (rnd() < .5 ? 1 : 3)) % 4;
-        const len = 1 + Math.floor(rnd() * 4);
-        x += [1, 0, -1, 0][dir] * len; y += [0, 1, 0, -1][dir] * len; pts.push([x, y]);
-      }
-      paths.push(pts);
-    }
-    for (const [c, col, w] of [[dim, 'rgba(120,190,150,.07)', 1.4], [lit, 'rgba(227,161,94,.85)', 1.8]]) {
-      const x = c.getContext('2d'); x.strokeStyle = col; x.fillStyle = col; x.lineWidth = w; x.lineJoin = 'round';
-      for (const p of paths) {
-        x.beginPath(); p.forEach(([a, b], i) => i ? x.lineTo(a * step, b * step) : x.moveTo(a * step, b * step)); x.stroke();
-        for (const [a, b] of [p[0], p.at(-1)]) { x.beginPath(); x.arc(a * step, b * step, 3.2, 0, 7); x.fill(); }
-      }
-    }
-    dirty = true;
+    W = cvs.width = innerWidth * devicePixelRatio; H = cvs.height = innerHeight * devicePixelRatio;
+    cvs.style.width = innerWidth + 'px'; cvs.style.height = innerHeight + 'px';
+    const n = Math.round(innerWidth * innerHeight / 26000);
+    items = Array.from({ length: n }, (_, i) => {
+      const kind = i % 7 === 0 ? 'glyph' : i % 3 === 0 ? 'dash' : 'dot';
+      return { kind, x: Math.random() * W, y: Math.random() * H, z: .3 + Math.random() * 1.2, r: (kind === 'glyph' ? 26 + Math.random() * 34 : 2 + Math.random() * 3.5) * devicePixelRatio,
+        c: COLS[i % COLS.length], gl: GLYPHS[i % GLYPHS.length], a: Math.random() * 6.28, va: (Math.random() - .5) * .01, vy: -(.08 + Math.random() * .25) * devicePixelRatio, ph: Math.random() * 6.28 };
+    });
   }
-  function draw() {
-    if (dirty) {
-      dirty = false;
-      g.clearRect(0, 0, W, H); g.drawImage(dim, 0, 0);
-      if (mx > -500) {
-        const t = tmp.getContext('2d'); t.globalCompositeOperation = 'source-over'; t.clearRect(0, 0, W, H); t.drawImage(lit, 0, 0);
-        t.globalCompositeOperation = 'destination-in';
-        const gr = t.createRadialGradient(mx, my, 0, mx, my, 240); gr.addColorStop(0, 'rgba(0,0,0,.9)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-        t.fillStyle = gr; t.fillRect(0, 0, W, H); g.drawImage(tmp, 0, 0);
+  function draw(t) {
+    tx += (mx - innerWidth / 2 - tx) * .05; ty += (my - innerHeight / 2 - ty) * .05;
+    g.clearRect(0, 0, W, H);
+    const px = mx * devicePixelRatio, py = my * devicePixelRatio;
+    for (const it of items) {
+      it.y += it.vy * it.z; it.a += it.va;
+      if (it.y < -80) { it.y = H + 60; it.x = Math.random() * W; }
+      // kurzor közelében elúsznak
+      const ox = -tx * it.z * .06 * devicePixelRatio, oy = -ty * it.z * .06 * devicePixelRatio;
+      let x = it.x + ox, y = it.y + oy;
+      const dx = x - px, dy = y - py, d = Math.hypot(dx, dy), R = 140 * devicePixelRatio;
+      if (d < R && d > 0) { const k = (1 - d / R) * 34 * devicePixelRatio; x += dx / d * k; y += dy / d * k; }
+      const tw = .55 + .45 * Math.sin(t / 900 + it.ph);
+      g.save(); g.translate(x, y); g.rotate(it.a);
+      if (it.kind === 'glyph') {
+        g.globalAlpha = .09 + .06 * tw; g.fillStyle = it.c; g.font = `900 ${it.r}px Outfit, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(it.gl, 0, 0);
+      } else if (it.kind === 'dash') {
+        g.globalAlpha = .45 * tw; g.fillStyle = it.c; g.fillRect(-it.r * 2, -it.r / 2.4, it.r * 4, it.r / 1.2);
+      } else {
+        g.globalAlpha = .5 * tw; g.fillStyle = it.c; g.beginPath(); g.arc(0, 0, it.r, 0, 7); g.fill();
       }
+      g.restore();
     }
     requestAnimationFrame(draw);
   }
+  const glow = $('#cglow');
   addEventListener('pointermove', e => {
-    mx = e.clientX; my = e.clientY; dirty = true;
+    mx = e.clientX; my = e.clientY;
     document.body.style.setProperty('--mx', mx + 'px'); document.body.style.setProperty('--my', my + 'px');
+    if (e.pointerType === 'mouse') { document.body.classList.add('has-cursor'); glow.style.setProperty('--cx', mx + 'px'); glow.style.setProperty('--cy', my + 'px'); }
+    const hot = e.target.closest?.('button,a,.chip,.fs-card');
+    glow.style.setProperty('--cs', hot ? 2.2 : 1);
+  });
+  addEventListener('pointerleave', () => document.body.classList.remove('has-cursor'));
+  // kattintásra kis színes szikra-robbanás
+  addEventListener('pointerdown', e => {
+    if (reduce) return;
+    for (let i = 0; i < 12; i++) {
+      const s = document.createElement('i'); s.className = 'click-burst';
+      const a = Math.random() * 6.28, d = 30 + Math.random() * 50;
+      s.style.cssText = `background:${COLS[i % COLS.length]};--x0:${e.clientX}px;--y0:${e.clientY}px;--x1:${e.clientX + Math.cos(a) * d}px;--y1:${e.clientY + Math.sin(a) * d}px`;
+      document.body.append(s); setTimeout(() => s.remove(), 750);
+    }
   });
   let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(build, 150); });
-  build(); if (!reduce) draw(); else { g.drawImage(dim, 0, 0); }
+  build(); if (!reduce) requestAnimationFrame(draw); else draw(0);
 })();
+
+// mágneses gombok: a kurzor felé húzódnak
+function magnet(root) {
+  if (reduce) return;
+  root.querySelectorAll('.btn').forEach(b => {
+    b.addEventListener('pointermove', e => { const r = b.getBoundingClientRect(); b.style.setProperty('--tx', ((e.clientX - r.left - r.width / 2) * .18).toFixed(1) + 'px'); b.style.setProperty('--ty', ((e.clientY - r.top - r.height / 2) * .25).toFixed(1) + 'px'); });
+    b.addEventListener('pointerleave', () => { b.style.setProperty('--tx', '0px'); b.style.setProperty('--ty', '0px'); });
+  });
+}
+// felső menü: görgetés a lobbi szakaszaihoz
+document.querySelectorAll('[data-jump]').forEach(a => a.addEventListener('click', async e => {
+  e.preventDefault();
+  if (location.hash.slice(1)) { location.hash = ''; await sleep(350); }
+  document.getElementById(a.dataset.jump)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}));
 
 // ---------------------------------------------------------------- szintrendszer (012_levels.sql)
 // Nyerés után (nő az egyenleg) lekérjük az XP-t: lebegő +XP, töltődő sáv, szintlépésnél ünneplés.
@@ -143,34 +172,66 @@ $('#fsBtn').addEventListener('click', () => {
 const GAME_LABEL = { plinko: 'Plinko', wheel: 'Káosz Kerék', crash: 'Crash', avia: 'Tengeri Pilóta', roulette: 'Rulett', blackjack: 'Blackjack', daily: 'Napi bónusz', admin: 'Admin jóváírás', gift: 'Ajándék', freespin: 'Ingyen pörgetés', pay_in: 'Kapott utalás', pay_out: 'Küldött utalás', troll: 'Troll bolt', cosm: 'Kozmetika bolt', levelup: 'Szintlépés jutalom' };
 const ago = iso => { const s = (Date.now() - new Date(iso)) / 1000; return s < 60 ? 'most' : s < 3600 ? `${Math.floor(s / 60)} perce` : s < 86400 ? `${Math.floor(s / 3600)} órája` : new Date(iso).toLocaleDateString('hu-HU'); };
 
+const GAME_COLOR = { plinko: '#ff4fa3', wheel: '#ffc93c', crash: '#3ef0c8', avia: '#4fc3ff', roulette: '#ff5b6e', blackjack: '#c77dff' };
+const GAME_TAG = { plinko: '<span class="tag hot">HOT</span>', wheel: '<span class="tag new">ÚJ</span>' };
+const words = (txt, from = 0) => txt.split(' ').map((w, i) => `<span class="w" style="--i:${from + i}">${w}</span>`).join(' ');
+
 async function renderLobby() {
   const streak = state?.streak || 0, ready = state?.daily_ready;
+  const ls = lv.state, pr = ls ? lvProgress(ls.xp) : null, tier = pr ? lvTier(pr.level) : null;
   view.innerHTML = `
-    <section class="lobby-head">
+    <section class="hero">
       <div>
-        <h1>Műszak után jár egy kis szerencse</h1>
-        <p>Virtuális coinokkal játszol, valódi pénz nincs a dologban. Minden nap jár bónusz, és a coinod mind a hat játékban ugyanaz.</p>
-        <a class="shop-link" href="app.html?shop=1">✨ Költsd el a coinod: animált név, keret, profilháttér a Kozmetika boltban →</a>
+        <span class="live"><i></i>${pr ? `${tier.icon} ${tier.name} rang · ${pr.level}. szint` : 'Élő kaszinó · csak virtuális coin'}</span>
+        <h1>${words('Műszak után')}<br><span class="gr">${words('jöhet a szerencse!', 2)}</span></h1>
+        <p class="lead">Milyen lenne <em>megduplázni a coinjaidat?</em> Most kiderül.</p>
+        <p class="sub">Virtuális coinokkal játszol, valódi pénz nincs a dologban. Minden nap jár bónusz, minden nyeremény XP-t ad, és a coinod mind a hat játékban ugyanaz.</p>
+        <div class="cta">
+          <a class="btn gold" href="#" data-jump2="jatekok">🎰 Beszállok</a>
+          <a class="btn ghost" href="app.html?shop=1">✨ Kozmetika bolt →</a>
+        </div>
       </div>
-      <aside class="streak" aria-label="Napi bónusz sorozat">
-        <h2>Belépési sorozat</h2>
-        <ol>${Array.from({ length: 7 }, (_, i) => `<li class="${i < streak ? 'on' : ''} ${ready && i === Math.min(streak, 6) ? 'next' : ''}"><i></i>${i + 1}.</li>`).join('')}</ol>
-        <div class="s-foot">${ready ? `Ma még felveheted: <b>+${fmt(state.daily_amount)} coin</b>` : `Mai bónusz felvéve. Holnap: <b>+${fmt(state?.daily_amount || 250)} coin</b>`}</div>
+      <aside class="vault" id="vault">
+        <h3>💰 AZ EGYENLEGED</h3>
+        <b class="big" id="vaultBal">0</b>
+        <div class="cap">virtuális coin, amit még nem pörgettél el${pr ? ` · ${pr.level}. szint` : ''}</div>
+        <div class="vbar"><i style="width:${pr ? Math.max(2, pr.pct * 100).toFixed(1) : 2}%"></i></div>
+        <div class="vmeta"><span>${pr ? (pr.level >= 100 ? 'Maximális szint!' : `XP: ${fmt(pr.into)} / ${fmt(pr.need)}`) : 'Nyerj, és szintet lépsz'}</span><span>${pr && pr.level < 100 ? `Következő szint: <b style="color:#ffc93c">+${fmt(lvReward(pr.level + 1))}</b>` : ''}</span></div>
+        <div class="vstreak">${Array.from({ length: 7 }, (_, i) => `<i class="${i < streak ? 'on' : ''}${ready && i === Math.min(streak, 6) ? ' next' : ''}"${ready && i === Math.min(streak, 6) ? ' data-daily title="Napi bónusz felvétele"' : ''}>${i + 1}</i>`).join('')}
+          <span>${ready ? `Ma: <b>+${fmt(state.daily_amount)}</b>` : `Holnap: <b>+${fmt(state?.daily_amount || 250)}</b>`}</span></div>
       </aside>
     </section>
     <section class="fs" id="fsSec" aria-label="Ingyen pörgetések"></section>
-    <h2 class="sec-h">Játékok</h2>
+    <h2 class="sec-h" id="jatekok">Játékok <small>Hat játék, egy közös egyenleg.</small></h2>
     <section class="games" aria-label="Játékok">
-      ${Object.entries(GAMES).map(([id, g]) => `<button class="chip" data-game="${id}"><span class="pin1"></span><span class="art">${ART[id]}</span><span class="txt"><b>${g.title}</b><span>${g.sub}</span></span></button>`).join('')}
+      ${Object.entries(GAMES).map(([id, g]) => `<button class="chip" data-game="${id}" style="--gc:${GAME_COLOR[id]}">${GAME_TAG[id] || ''}<span class="art">${ART[id]}</span><span class="txt"><b>${g.title}</b><span>${g.sub}</span></span></button>`).join('')}
     </section>
-    <section class="board">
-      <div class="card"><h2>Ranglista</h2><ol class="rank" id="rank"><li class="empty">Betöltés…</li></ol></div>
-      <div class="card"><h2>Az utolsó köreid</h2>${state?.history?.length ? `<ul class="hist">${state.history.map(h => { const d = h.payout - h.bet; return `<li><span>${GAME_LABEL[h.game] || h.game}</span><span class="d ${d >= 0 ? 'plus' : 'minus'}">${d >= 0 ? '+' : '−'}${fmt(Math.abs(d))}</span><time>${ago(h.created_at)}</time></li>`; }).join('')}</ul>` : '<p class="empty">Még nem játszottál. Válassz egy játékot fent.</p>'}</div>
+    <div class="ticker" aria-label="Ranglista futószalag"><div class="ticker-in" id="ticker"><span>🎰 Betöltés…</span></div></div>
+    <section class="board" id="ranglista">
+      <div class="card"><h2>🏆 Ranglista</h2><ol class="rank" id="rank"><li class="empty">Betöltés…</li></ol></div>
+      <div class="card"><h2>🕒 Az utolsó köreid</h2>${state?.history?.length ? `<ul class="hist">${state.history.map(h => { const d = h.payout - h.bet; return `<li><span>${GAME_LABEL[h.game] || h.game}</span><span class="d ${d >= 0 ? 'plus' : 'minus'}">${d >= 0 ? '+' : '−'}${fmt(Math.abs(d))}</span><time>${ago(h.created_at)}</time></li>`; }).join('')}</ul>` : '<p class="empty">Még nem játszottál. Válassz egy játékot fent.</p>'}</div>
       <div class="card" id="trCard"></div>
-    </section>`;
+    </section>
+    <p class="foot">Csak virtuális coin, valódi pénz nincs a dologban · 18+</p>`;
   freespinSection($('#fsSec'), state?.freespins, { onSpin: openSpin });
   startCountdowns(async () => { await refresh(); if (!unmount) renderLobby(); });
   transfersCard($('#trCard'), { me, onPay: () => openPay() });
+  magnet(view);
+  view.querySelector('[data-jump2]')?.addEventListener('click', e => { e.preventDefault(); $('#jatekok').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  view.querySelector('[data-daily]')?.addEventListener('click', dailyModal);
+  // egyenleg felpörgetése a kártyán
+  const vb = $('#vaultBal'), to = balance(), t0 = performance.now();
+  const tick = now => { const k = reduce ? 1 : Math.min(1, (now - t0) / 1400); if (!vb.isConnected) return; vb.textContent = fmt(to * (1 - Math.pow(1 - k, 4))); if (k < 1) requestAnimationFrame(tick); };
+  requestAnimationFrame(tick); setTimeout(() => { if (vb.isConnected) vb.textContent = fmt(balance()); }, 1600);
+  // a széf-kártya a kurzor felé dől
+  const vault = $('#vault');
+  vault.addEventListener('pointermove', e => {
+    if (reduce) return;
+    const r = vault.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+    vault.style.setProperty('--ry', ((x - .5) * 10).toFixed(2) + 'deg'); vault.style.setProperty('--rx', ((.5 - y) * 8).toFixed(2) + 'deg');
+    vault.style.setProperty('--gx', x * 100 + '%'); vault.style.setProperty('--gy', y * 100 + '%');
+  });
+  vault.addEventListener('pointerleave', () => { vault.style.setProperty('--rx', '0deg'); vault.style.setProperty('--ry', '0deg'); });
   // kurzorra dőlő chipek
   view.querySelectorAll('.chip').forEach(c => {
     c.addEventListener('pointermove', e => {
@@ -186,6 +247,14 @@ async function renderLobby() {
     const top = await call('casino_top');
     const rank = $('#rank'); if (!rank) return;
     rank.innerHTML = top.length ? top.map(t => `<li class="${t.username === me.username ? 'me' : ''}"><span class="n"><i style="background:${esc(t.color || '#5bf0e0')}"></i>${esc(t.username)}</span><span class="v">${fmt(t.balance)}</span></li>`).join('') : '<li class="empty">Még senki nem játszott.</li>';
+    const lt = await api.casino('level_top').catch(() => []);
+    const medal = ['🥇', '🥈', '🥉'];
+    const items = [
+      ...top.slice(0, 5).map((t, i) => `<span>${medal[i] || '💰'} <b style="color:${esc(t.color || '#ffc93c')}">${esc(t.username)}</b> egyenlege: <b>${fmt(t.balance)}</b> coin</span>`),
+      ...(lt || []).slice(0, 5).map(u => `<span>⬢ <b style="color:${esc(u.color || '#ffc93c')}">${esc(u.display_name || u.username)}</b> már <b>${u.level}.</b> szintű</span>`),
+      '<span>🎡 Óránként ingyen pörgetés jár</span>', '<span>✨ Animált név, keret, háttér a Kozmetika boltban</span>',
+    ];
+    const tk = $('#ticker'); if (tk && items.length) tk.innerHTML = items.join('') + items.join('');
   } catch {}
 }
 
@@ -207,7 +276,9 @@ $('#home').addEventListener('click', () => { location.hash = ''; });
 await refresh();
 await route();
 document.body.classList.remove('booting');
+const hadLv = !!lv.state;
 await lv.check();
+if (!hadLv && lv.state && !unmount) renderLobby();
 checkInbox();
 const payTo = new URLSearchParams(location.search).get('pay');
 if (payTo) { history.replaceState(null, '', location.pathname + location.hash); openPay(payTo); }
