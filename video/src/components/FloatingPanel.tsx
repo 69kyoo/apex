@@ -34,6 +34,8 @@ export type FloatingPanelProps = {
   x?: number;
   y?: number;
   playbackRate?: number;
+  /** When false the panel is already at rest on frame 0 (no spring entry) – for hard cuts. */
+  entry?: boolean;
 };
 
 export const FloatingPanel: React.FC<FloatingPanelProps> = ({
@@ -51,6 +53,7 @@ export const FloatingPanel: React.FC<FloatingPanelProps> = ({
   x = 0,
   y = 0,
   playbackRate = 1,
+  entry = true,
 }) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames: seqDur } = useVideoConfig();
@@ -59,7 +62,7 @@ export const FloatingPanel: React.FC<FloatingPanelProps> = ({
   const height = (width * c.h) / c.w;
   const k = width / c.w; // source px → canvas px
 
-  const p = spring({ frame: t, fps, config: SPRING_UI, durationInFrames: 34 });
+  const p = entry ? spring({ frame: t, fps, config: SPRING_UI, durationInFrames: 34 }) : 1;
   const kbDur = Math.max(1, durationInFrames ?? seqDur - delay);
   const zoom = interpolate(t, [0, kbDur], [zoomFrom, zoomTo], {
     easing: easeInOut,

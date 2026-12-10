@@ -13,6 +13,7 @@ import {
   SafeOverlay,
   StatWall,
 } from './components';
+import { SHOWCASE_FRAMES, Showcase } from './Showcase';
 
 type PreviewProps = { showSafe: boolean };
 
@@ -70,6 +71,7 @@ const previewComps = previews.map((p) => {
 
 export const RemotionRoot: React.FC = () => (
   <>
+    <Composition id="Showcase" component={Showcase} durationInFrames={SHOWCASE_FRAMES} fps={FPS} width={W} height={H} />
     {previewComps.map((p) => {
       const Comp = p.Comp;
       return (

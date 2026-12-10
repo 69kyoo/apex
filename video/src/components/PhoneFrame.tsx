@@ -21,6 +21,8 @@ export type PhoneFrameProps = {
   /** Gentle idle float after the entry (default true). */
   float?: boolean;
   playbackRate?: number;
+  /** When false the phone is already at rest on frame 0 (no spring entry) – for hard cuts. */
+  entry?: boolean;
 };
 
 // Mobile clips are 430×932 CSS px.
@@ -37,12 +39,13 @@ export const PhoneFrame: React.FC<PhoneFrameProps> = ({
   width = 800,
   float = true,
   playbackRate = 1,
+  entry = true,
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const t = frame - delay;
 
-  const p = spring({ frame: t, fps, config: SPRING_UI, durationInFrames: 36 });
+  const p = entry ? spring({ frame: t, fps, config: SPRING_UI, durationInFrames: 36 }) : 1;
   const k = width / 800;
   const ring = 3 * k; // polished edge
   const bezel = 15 * k; // black glass border
