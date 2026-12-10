@@ -79,13 +79,16 @@ const FS = {
   hourly: { secs: 3600, values: [20, 30, 50, 75, 100, 150, 250, 500, 1000] },
   daily: { secs: 86400, values: [200, 300, 500, 750, 1000, 1500, 2500, 5000, 10000] },
   weekly: { secs: 604800, values: [1500, 2500, 4000, 6000, 8000, 12000, 20000, 40000, 100000] },
+  broke: { secs: 900, values: [0, 10, 25, 50, 100, 200, 500], weights: [35, 25, 18, 11, 7, 3, 1] },
 };
 const FS_WEIGHTS = [24, 20, 18, 13, 10, 7, 5, 2, 1];
-function fsStatus(w) {
+function fsStatus(w, d, uid) {
   w.fs ??= {};
+  const broke = w.balance < 10 && !Object.values(d?.live || {}).some(r => r.uid === uid && !r.done);
   return Object.fromEntries(Object.entries(FS).map(([k, c]) => {
-    const nxt = w.fs[k] ? w.fs[k] + c.secs * 1000 : 0, ready = !w.fs[k] || nxt <= Date.now();
-    return [k, { ready, next: ready ? null : new Date(nxt).toISOString(), values: c.values, weights: FS_WEIGHTS }];
+    const ok = k !== 'broke' || broke;
+    const nxt = w.fs[k] ? w.fs[k] + c.secs * 1000 : 0, cool = !w.fs[k] || nxt <= Date.now();
+    return [k, { ready: ok && cool, eligible: ok, next: cool ? null : new Date(nxt).toISOString(), values: c.values, weights: c.weights || FS_WEIGHTS }];
   }));
 }
 
@@ -194,7 +197,7 @@ const FN = {
     return {
       balance: w.balance, streak: w.last_daily && w.last_daily >= dayBefore(t) ? w.streak : 0,
       daily_ready: w.last_daily !== t, daily_amount: dailyAmount(w.last_daily === t ? w.streak + 1 : next),
-      next_daily: tomorrow.toISOString(), won_total: w.won_total, freespins: fsStatus(w),
+      next_daily: tomorrow.toISOString(), won_total: w.won_total, freespins: fsStatus(w, d, uid),
       history: d.rounds.filter(r => r.uid === uid).slice(0, 12),
     };
   },
@@ -208,11 +211,14 @@ const FN = {
   },
   casino_freespin(d, w, uid, { p_kind }) {
     const c = FS[p_kind] || fail('Ismeretlen pörgetés.');
-    if (!fsStatus(w)[p_kind].ready) fail('Ezt a pörgetést még nem használhatod. Nézz vissza később.');
-    const index = pick(c.values.map((_, i) => i), FS_WEIGHTS), amount = c.values[index];
+    const st = fsStatus(w, d, uid)[p_kind];
+    if (p_kind === 'broke' && w.balance >= 10) fail('A Csődkereket csak akkor pörgetheted, ha 10 coin alá fogyott az egyenleged.');
+    if (!st.eligible) fail('Előbb fejezd be a folyamatban lévő játékodat.');
+    if (!st.ready) fail('Ezt a pörgetést még nem használhatod. Nézz vissza később.');
+    const index = pick(c.values.map((_, i) => i), c.weights || FS_WEIGHTS), amount = c.values[index];
     w.fs[p_kind] = Date.now(); w.balance += amount;
     d.rounds.unshift({ uid, game: 'freespin', bet: 0, payout: amount, created_at: new Date().toISOString() });
-    return { balance: w.balance, amount, index, kind: p_kind, freespins: fsStatus(w) };
+    return { balance: w.balance, amount, index, kind: p_kind, freespins: fsStatus(w, d, uid) };
   },
   casino_pay(d, w, uid, { p_to, p_amount, p_note }) {
     if (!p_to) fail('Válaszd ki, kinek küldöd.');

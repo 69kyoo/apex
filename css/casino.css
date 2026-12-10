@@ -564,3 +564,7 @@ main{max-width:1280px}
   .logo-ic{width:38px;height:38px}
   .wallet{padding-right:10px}.wallet .led{font-size:17px}
 }
+/* Csődkerék */
+.fs-card.broke{background:linear-gradient(135deg,rgba(255,91,110,.16),rgba(40,20,60,.6));box-shadow:inset 0 0 0 1px rgba(255,91,110,.4)}
+.fs-card.broke.ready{background:linear-gradient(135deg,rgba(255,91,110,.28),rgba(124,92,255,.14));box-shadow:inset 0 0 0 1.5px #ff5b6e,0 0 34px -8px rgba(255,91,110,.7)}
+.fs-card.broke .fs-wheel svg{filter:saturate(.7)}

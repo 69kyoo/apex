@@ -9,7 +9,7 @@ let usersP = null;
 export const users = () => (usersP ??= api.users().catch(() => []));
 const userName = (list, id, fallback) => list.find(u => u.id === id)?.username || fallback || 'ismeretlen';
 const ago = iso => { const s = (Date.now() - new Date(iso)) / 1000; return s < 60 ? 'most' : s < 3600 ? `${Math.floor(s / 60)} perce` : s < 86400 ? `${Math.floor(s / 3600)} órája` : new Date(iso).toLocaleDateString('hu-HU'); };
-const short = n => n >= 1e6 ? (n / 1e6).toLocaleString('hu-HU', { maximumFractionDigits: 1 }) + 'M' : n >= 1e3 ? (n / 1e3).toLocaleString('hu-HU', { maximumFractionDigits: 1 }) + 'K' : String(n);
+const short = n => !n ? 'Semmi' : n >= 1e6 ? (n / 1e6).toLocaleString('hu-HU', { maximumFractionDigits: 1 }) + 'M' : n >= 1e3 ? (n / 1e3).toLocaleString('hu-HU', { maximumFractionDigits: 1 }) + 'K' : String(n);
 
 function modal(label, html) {
   const m = document.createElement('div'); m.className = 'modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', label);
@@ -105,6 +105,7 @@ export const FS_INFO = {
   hourly: { title: 'Óránkénti', sub: 'Minden órában egyszer' },
   daily: { title: 'Napi', sub: '24 óránként egyszer' },
   weekly: { title: 'Heti „Vagyonkerék”', sub: '7 naponta egyszer' },
+  broke: { title: 'Csődkerék', sub: 'Ha elfogyott minden pénzed · 15 percenként' },
 };
 const SLICE = ['#ff4fa3', '#ffc93c', '#3ef0c8', '#7c5cff', '#ff8a3d', '#4fc3ff', '#ff5b6e', '#b6f24a', '#c77dff'];
 const left = iso => {
@@ -123,8 +124,8 @@ function wheelSvg(values, weights) {
 export function freespinSection(host, fs, { onSpin }) {
   host.innerHTML = `<h2 class="sec-h">Ingyen pörgetések <small>Ha elfogy a coin, Szeszták bácsi mindig dob egy kicsit.</small></h2>
     <div class="fs-row">${Object.entries(FS_INFO).map(([k, info]) => {
-      const s = fs?.[k]; if (!s) return '';
-      return `<button class="fs-card ${s.ready ? 'ready' : ''}" type="button" data-fs="${k}" ${s.ready ? '' : 'disabled'}>
+      const s = fs?.[k]; if (!s || (k === 'broke' && !s.eligible)) return '';
+      return `<button class="fs-card ${s.ready ? 'ready' : ''} ${k === 'broke' ? 'broke' : ''}" type="button" data-fs="${k}" ${s.ready ? '' : 'disabled'}>
         <span class="fs-wheel">${wheelSvg(s.values, s.weights)}</span>
         <span class="fs-txt"><b>${info.title}</b><span>${info.sub}</span><span class="fs-top">Fődíj: <b>${fmt(s.values.at(-1))}</b></span>
         <span class="fs-st" ${s.ready ? '' : `data-cd="${s.next}"`}>${s.ready ? 'Pörgess most!' : 'Újra: ' + left(s.next)}</span></span></button>`;
@@ -149,7 +150,7 @@ export function freespinModal(kind, fs, { onDone }) {
   const { m, close } = modal(`${info.title} ingyen pörgetés`, `<div class="modal-box fs-box">
     <button class="x" type="button" aria-label="Bezárás">×</button>
     <h2>${info.title} ingyen pörgetés</h2>
-    <p>A nagyobb szelet gyakoribb. Fődíj: <b>${fmt(s.values.at(-1))} coin</b>.</p>
+    <p>${kind === 'broke' ? 'Szeszták bácsi megszánt. Nem sok, és lehet, hogy semmi sem jön ki, de hátha.' : 'A nagyobb szelet gyakoribb.'} Fődíj: <b>${fmt(s.values.at(-1))} coin</b>.</p>
     <div class="fs-big"><canvas width="640" height="640"></canvas><span class="fs-ptr" aria-hidden="true"></span></div>
     <div class="amt fs-amt" aria-live="polite">&nbsp;</div>
     <button class="go" type="button">Pörgetés</button></div>`);
@@ -207,12 +208,12 @@ export function freespinModal(kind, fs, { onDone }) {
       };
       requestAnimationFrame(step);
     });
-    out.textContent = `+${fmt(res.amount)} coin`;
+    out.textContent = res.amount ? `+${fmt(res.amount)} coin` : 'Semmi… 😬';
     out.classList.add('show');
-    if (res.index >= s.values.length - 2) sfx.big(); else sfx.win();
+    if (!res.amount) sfx.lose(); else if (res.index >= s.values.length - 2) sfx.big(); else sfx.win();
     coinBurst(out, res.amount);
     await sleep(600); setBalance(res.balance);
-    toast(`<b>+${fmt(res.amount)} coin</b> — ${info.title.toLowerCase()} ingyen pörgetés.`);
+    toast(res.amount ? `<b>+${fmt(res.amount)} coin</b> — ${info.title.toLowerCase()} ingyen pörgetés.` : 'Most nem jött össze. 15 perc múlva újra próbálhatod a Csődkereket.');
     done = true; delete m.dataset.busy; go.disabled = false; go.textContent = 'Szuper!';
     onDone?.(res);
   });

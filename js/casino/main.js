@@ -126,6 +126,7 @@ const lv = levelWatcher({ fetch: () => api.casino('level_pending').catch(() => n
 let lvTimer = 0, qTimer = 0, lastBal = null;
 onBalance(v => {
   if (lastBal != null && v > lastBal) { clearTimeout(lvTimer); lvTimer = setTimeout(() => lv.check(), 900); }
+  if (lastBal != null && lastBal >= 10 && v < 10) setTimeout(() => toast('<b>💸 Elfogyott a coinod?</b><br>A lobbiban megpörgetheted a Csődkereket, vagy várd meg a következő ingyen pörgetést.', 'win', 6000), 1500);
   if (lastBal != null && v !== lastBal) { clearTimeout(qTimer); qTimer = setTimeout(() => qw.check().then(s => s && paintQuests(s)), 1400); }
   lastBal = v;
 });
@@ -184,7 +185,7 @@ function openSpin(kind) {
   freespinModal(kind, state.freespins, { onDone: async () => { await refresh(); if (!unmount) renderLobby(); } });
 }
 $('#fsBtn').addEventListener('click', () => {
-  const k = ['weekly', 'daily', 'hourly'].find(k => state?.freespins?.[k]?.ready);
+  const k = ['weekly', 'daily', 'hourly', 'broke'].find(k => state?.freespins?.[k]?.ready);
   if (k) openSpin(k);
 });
 
