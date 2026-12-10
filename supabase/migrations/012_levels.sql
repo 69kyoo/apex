@@ -117,6 +117,7 @@ returns jsonb language sql stable security definer set search_path = public as $
 $$;
 
 revoke all on function public.level_on_round() from public, anon, authenticated;
+revoke all on function public.level_pending(), public.level_top() from public, anon;
 grant execute on function public.level_pending(), public.level_top(),
   public.level_need(int), public.level_reward(int) to authenticated;
 
