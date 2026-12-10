@@ -12,6 +12,10 @@ export const HIDE_CSS = `
 .cz-toast[data-demo-hidden] { display: none !important; }
 `;
 
+// js/levels.js képlete (a modul böngésző-API-t használ, Node-ban nem importálható)
+const need = l => Math.round(150 * Math.pow(Math.max(l, 1), 1.5) / 10) * 10;
+const xpAtLevel = (level, frac = 0) => { let x = 0; for (let l = 1; l < level; l++) x += need(l); return x + Math.floor(need(level) * frac); };
+
 export function seedState() {
   const now = Date.now(), min = 60e3;
   const iso = m => new Date(now - m * min).toISOString();
@@ -44,6 +48,6 @@ export function seedState() {
     channels: null, events: [], log: [],
     scores: [{ user_id: 'u-tomi', score: 340, created_at: new Date(now - 2e8).toISOString() }, { user_id: 'u-anna', score: 210, created_at: new Date(now - 3e8).toISOString() }],
   };
-  const casino = { w: { 'u-me': { balance: 48250, streak: 0, last_daily: null, won_total: 0 } }, rounds: [], live: {}, lv: { 'u-me': { xp: 52000, level: 37, events: [] } } };
+  const casino = { w: { 'u-me': { balance: 48250, streak: 0, last_daily: null, won_total: 0 } }, rounds: [], live: {}, lv: { 'u-me': { xp: xpAtLevel(37, 0.4), level: 37, events: [] } } };
   return { db, session: 'u-me', casino };
 }
