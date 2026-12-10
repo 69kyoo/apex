@@ -184,16 +184,54 @@
 .adm-ask-box input.bad{border-color:var(--a-red)}
 
 @media (max-width:800px){
-  .adm{grid-template-columns:1fr;grid-template-rows:auto 1fr}
-  .adm-nav{flex-direction:row;flex-wrap:wrap;align-items:center;padding:10px;gap:8px}
-  .adm-nav nav{flex-direction:row;overflow:auto}
-  .adm-nav nav button{white-space:nowrap;padding:8px 10px}
-  .adm-nav nav button.on::before{display:none}
-  .adm-foot{margin:0 0 0 auto;flex-direction:row}
+  .adm{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+  .adm-nav{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:8px 10px;padding:10px 12px 0;border-right:0;border-bottom:1px solid var(--a-line);min-width:0}
+  .adm-brand{padding:0;font-size:15px}
+  .adm-brand svg{width:28px;height:28px}
   .adm-brand small,.adm-live{display:none}
-  .adm-head{padding:14px 16px 10px}.adm-body{padding:14px 16px 30px}
+  .adm-foot{margin:0;justify-self:end;padding:0;grid-row:1;grid-column:2}
+  .adm-close{padding:7px 11px;font-size:12px;white-space:nowrap}
+  .adm-nav nav{grid-column:1/-1;flex-direction:row;overflow-x:auto;gap:2px;margin:0 -12px;padding:0 12px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .adm-nav nav::-webkit-scrollbar{display:none}
+  .adm-nav nav button{flex:none;white-space:nowrap;padding:8px 11px;gap:6px}
+  .adm-nav nav button:hover{transform:none}
+  .adm-nav nav button.on::before{display:none}
+  .adm-nav nav button.on{background:rgba(63,191,110,.2);box-shadow:inset 0 -2px 0 var(--a-green)}
+  .adm-head{padding:12px 14px 10px;align-items:center;gap:10px}
+  .adm-head h2{font-size:20px}
+  .adm-head p{font-size:12px}
+  .adm-clock{font-size:15px}
+  .adm-body{padding:12px 12px calc(30px + env(safe-area-inset-bottom))}
+  .adm-card{padding:14px}
   .adm-card.wide{grid-column:auto}
-  .adm-log li{grid-template-columns:1fr 1fr}
+  .adm-grid{grid-template-columns:minmax(0,1fr);gap:12px}
+  .adm-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .adm-stat{padding:12px}
+  .adm-stat b{font-size:24px}
+  .adm-tools{flex-wrap:wrap;gap:8px}
+  .adm-tools input{flex:1 1 100%;max-width:none}
+  .adm-btn{margin-left:auto}
+  .adm .row input{min-width:0}
+  .adm-hbar,.adm-gauge{grid-template-columns:90px minmax(0,1fr) 40px}
+  .adm-log li{grid-template-columns:1fr 1fr;gap:4px 10px}
+  .adm-log li>:nth-child(n+3){grid-column:1/-1}
+  .adm-fx{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+  /* táblázatok → kártyák */
+  .adm-table-wrap{border:0;background:none;overflow:visible}
+  .adm-table,.adm-table tbody,.adm-table tr,.adm-table td{display:block;width:100%}
+  .adm-table thead{display:none}
+  .adm-table tbody{display:flex;flex-direction:column;gap:10px}
+  .adm-table tbody tr{border:1px solid var(--a-line);border-radius:12px;background:var(--a-panel);padding:10px 12px}
+  .adm-table tbody tr[hidden]{display:none}
+  .adm-table td{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid rgba(31,58,46,.6);min-width:0}
+  .adm-table td[data-l]::before{content:attr(data-l);flex:none;color:var(--a-muted);font:600 11px "Chakra Petch";letter-spacing:.08em;text-transform:uppercase}
+  .adm-table td select,.adm-table td input{max-width:62%;flex:0 1 auto}
+  .adm-table td input{width:62%}
+  .adm-table td:first-child{padding-top:0}
+  .adm-table td.acts{border:0;padding-bottom:0;justify-content:flex-start;flex-wrap:wrap;gap:6px;white-space:normal}
+  .acts button,.acts select{margin:0;width:40px;height:36px}
+  .acts select{width:52px}
+}
 }
 
 /* =====================================================================
@@ -295,3 +333,8 @@ body.fx-discobody{animation:discohue .5s steps(4) infinite}
 .adm-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 13px;border:1px solid rgba(227,161,94,.55);border-radius:8px;background:rgba(227,161,94,.12);cursor:pointer;font-weight:600;transition:.15s;margin-left:auto}
 .adm-btn:hover{background:rgba(227,161,94,.22);transform:translateY(-1px)}
 .adm-table td.coin{color:#5bf0e0;font-weight:600;font-variant-numeric:tabular-nums}
+
+/* kaszinó „szerencse” */
+.adm select.rig{padding:6px 8px;font-weight:600}
+.adm select.rig.win{border-color:rgba(63,191,110,.7);background:rgba(63,191,110,.15);color:#7ff0a8}
+.adm select.rig.lose{border-color:rgba(239,90,90,.7);background:rgba(239,90,90,.14);color:#ff9b9b}

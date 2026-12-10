@@ -331,7 +331,9 @@ body.hacker .tb-sel,body.hacker .tb-in,body.hacker .role{background:#000;color:#
   .vdoc,.vright #print{display:none}
   .main{padding-left:6px}
 }
-@media (max-width:600px){ #stype{display:none} .vmid .vpage,.vmid .vsep{display:none} .sn-tab{font-size:13px} }
+@media (max-width:600px){ #stype{display:none} .vmid .vpage,.vmid .vsep{display:none} .sn-tab{font-size:13px}
+  .vbar{padding:0 6px;gap:2px;min-width:0;overflow-x:auto;scrollbar-width:none} .vbar::-webkit-scrollbar{display:none}
+  .vb{width:30px;flex:none} .vmid{gap:2px} .vright{gap:2px} .vzoom{min-width:44px;padding:3px 4px} }
 @media print{
   body *{visibility:hidden}
   .page,.page *{visibility:visible}

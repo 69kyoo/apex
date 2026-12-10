@@ -26,6 +26,7 @@ const TABS = [
   ['troll', '😈', 'Troll központ', 'Ártalmatlan, de felejthetetlen meglepetések.'],
   ['log', '📜', 'Napló', 'Minden admin művelet nyoma.'],
 ];
+const RIG = [['', '🎲 Normál'], ['win', '🍀 Mindig nyer'], ['lose', '💀 Mindig veszít']];
 const TEMPLATES = [
   '☕ Kávészünet 10 perc múlva!', '🔁 Műszakátadás 5 perc múlva a pultnál.', '🧹 Műszak végén mindenki takarítsa le az asztalát.',
   '🍕 Ma pizza van az étkezőben. Aki lemarad, kimarad.', '🎂 Ma valakinek születésnapja van. Találd ki, kinek!',
@@ -159,19 +160,22 @@ const VIEWS = {
     let coins = null;
     if (!ctx.api.admin.casinoBalances) ctx.toast('A coin kezeléshez frissítsd az oldalt: <b>Ctrl+F5</b> (a böngésző egy régi fájlt tárolt el).', 6000, 'err');
     else coins = await ctx.api.admin.casinoBalances().catch(err => { ctx.toast('Coin egyenlegek: ' + esc(huError(err)), 5000, 'err'); return null; });
+    // „szerencse”: ki nyer / veszít mindig a kaszinóban (019_casino_rig.sql)
+    const rigs = coins && ctx.api.admin.casinoRigs ? await ctx.api.admin.casinoRigs().catch(() => null) : null;
     const onIds = new Set(online().map(p => p.id));
     body().innerHTML = `
       <div class="adm-tools"><input id="uq" placeholder="🔎 Keresés felhasználónévre…" autocomplete="off"><span class="muted">${users.length} fiók</span>${coins ? '<button class="adm-btn" data-coinall title="Coin jóváírás minden fióknak">🪙 Coin mindenkinek</button>' : ''}</div>
-      <div class="adm-table-wrap"><table class="adm-table"><thead><tr><th>Felhasználó</th><th>Beosztás</th><th>Coin</th><th>Üzenetek</th><th>Utoljára írt</th><th>Állapot</th><th></th></tr></thead>
+      <div class="adm-table-wrap"><table class="adm-table"><thead><tr><th>Felhasználó</th><th>Beosztás</th><th>Coin</th>${rigs ? '<th>Szerencse</th>' : ''}<th>Üzenetek</th><th>Utoljára írt</th><th>Állapot</th><th></th></tr></thead>
       <tbody>${users.map(u => {
         const muted = u.muted_until && new Date(u.muted_until) > new Date();
         return `<tr data-id="${u.id}" data-name="${esc(u.username.toLowerCase())}">
           <td><div class="adm-user"><span class="av" style="background:${u.color || '#888'}">${initials(u.username)}${onIds.has(u.id) ? '<i class="on"></i>' : ''}</span><div><b>${esc(u.username)}</b>${u.id === ctx.me.id ? ' <small class="you">te</small>' : ''}${u.title ? `<span class="chip">${esc(u.title)}</span>` : ''}<small>regisztrált: ${new Date(u.created_at).toLocaleDateString('hu-HU')}</small></div></div></td>
-          <td><select data-act="role">${roles.map(r => `<option value="${r.key}" ${r.key === u.role ? 'selected' : ''}>${esc(r.label)}</option>`).join('')}</select></td>
-          <td class="num coin">${coins ? (coins[u.id] ?? 1000).toLocaleString('hu-HU') : '—'}</td>
-          <td class="num">${u.messages}</td>
-          <td>${ago(u.last_message)}</td>
-          <td>${muted ? `<span class="pill red" title="${new Date(u.muted_until).toLocaleString('hu-HU')}">🤐 ${new Date(u.muted_until).toLocaleString('hu-HU', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}-ig</span>` : onIds.has(u.id) ? '<span class="pill green">online</span>' : '<span class="pill">offline</span>'}</td>
+          <td data-l="Beosztás"><select data-act="role">${roles.map(r => `<option value="${r.key}" ${r.key === u.role ? 'selected' : ''}>${esc(r.label)}</option>`).join('')}</select></td>
+          <td class="num coin" data-l="Coin">${coins ? (coins[u.id] ?? 1000).toLocaleString('hu-HU') : '—'}</td>
+          ${rigs ? `<td data-l="Szerencse"><select data-act="rig" class="rig ${rigs[u.id] || ''}" title="Kaszinó: mindig nyer / mindig veszít">${RIG.map(([k, l]) => `<option value="${k}" ${(rigs[u.id] || '') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></td>` : ''}
+          <td class="num" data-l="Üzenetek">${u.messages}</td>
+          <td data-l="Utoljára írt">${ago(u.last_message)}</td>
+          <td data-l="Állapot">${muted ? `<span class="pill red" title="${new Date(u.muted_until).toLocaleString('hu-HU')}">🤐 ${new Date(u.muted_until).toLocaleString('hu-HU', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}-ig</span>` : onIds.has(u.id) ? '<span class="pill green">online</span>' : '<span class="pill">offline</span>'}</td>
           <td class="acts">
             ${coins ? '<button data-act="coins" title="Coin jóváírás vagy levonás">🪙</button>' : ''}
             <button data-act="title" title="Egyedi címke (pl. „Forrasztás nagymestere”)">🏷</button>
@@ -194,6 +198,15 @@ const VIEWS = {
         const r = roles.find(x => x.key === e.target.value);
         const yes = await ask({ title: 'Beosztás módosítása', text: `<b>${esc(u.username)}</b> új beosztása: <b>${esc(r.label)}</b>?`, confirm: 'Módosítás' });
         if (!yes || !await act(() => ctx.api.admin.setRole(u.id, r.key), `✅ ${esc(u.username)} mostantól ${esc(r.label)}.`)) e.target.value = u.role; else u.role = r.key;
+      }
+      if (a === 'rig') {
+        const m = e.target.value, was = rigs[u.id] || '';
+        const ok = !m || await ask({ title: m === 'win' ? '🍀 Mindig nyer' : '💀 Mindig veszít',
+          text: `<b>${esc(u.username)}</b> mostantól a kaszinó <b>minden játékában ${m === 'win' ? 'nyerni' : 'veszíteni'}</b> fog, amíg vissza nem állítod „Normál”-ra.<br>Ő ebből semmit nem lát.`,
+          confirm: 'Beállítás', danger: m === 'lose' });
+        if (ok && await act(() => ctx.api.admin.setRig(u.id, m), m ? `${m === 'win' ? '🍀' : '💀'} ${esc(u.username)}: ${m === 'win' ? 'mindig nyer' : 'mindig veszít'}.` : `🎲 ${esc(u.username)}: újra normál szerencse.`)) {
+          rigs[u.id] = m; e.target.className = 'rig ' + m;
+        } else e.target.value = was;
       }
       if (a === 'mute' && e.target.value !== '') {
         const m = +e.target.value; e.target.value = '';
@@ -232,10 +245,10 @@ const VIEWS = {
     body().innerHTML = `
       <div class="adm-table-wrap"><table class="adm-table"><thead><tr><th>Csatorna</th><th>Név</th><th>Leírás</th><th>Ki látja?</th><th>Sorrend</th><th></th></tr></thead>
       <tbody>${list.map(c => `<tr data-id="${c.id}"><td><code>#${esc(c.id)}</code></td>
-        <td><input name="name" value="${esc(c.name)}" maxlength="32"></td>
-        <td><input name="description" value="${esc(c.description || '')}" maxlength="80"></td>
-        <td><select name="min_rank">${rankOpts(c.min_rank)}</select></td>
-        <td><input name="sort" type="number" value="${c.sort ?? 100}" style="width:70px"></td>
+        <td data-l="Név"><input name="name" value="${esc(c.name)}" maxlength="32"></td>
+        <td data-l="Leírás"><input name="description" value="${esc(c.description || '')}" maxlength="80"></td>
+        <td data-l="Ki látja?"><select name="min_rank">${rankOpts(c.min_rank)}</select></td>
+        <td data-l="Sorrend"><input name="sort" type="number" value="${c.sort ?? 100}" style="width:70px"></td>
         <td class="acts"><button data-act="save" title="Mentés">💾</button><button data-act="clear" title="Összes üzenet törlése">🧹</button>${c.id === 'altalanos' ? '' : '<button data-act="del" class="danger" title="Csatorna törlése">🗑</button>'}</td></tr>`).join('')}</tbody></table></div>
       <form class="adm-card adm-new" id="newCh"><h3>➕ Új csatorna</h3>
         <div class="row"><input name="name" placeholder="Név (pl. karbantartás)" required maxlength="32"><input name="description" placeholder="Leírás" maxlength="80"><select name="min_rank">${rankOpts(0)}</select><button class="go">Létrehozás</button></div>

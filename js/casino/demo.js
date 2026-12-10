@@ -489,10 +489,60 @@ const FN = {
   },
 };
 
+// ---- admin „szerencse” (019_casino_rig.sql): mindig nyer / mindig veszít
+const RIG_RETRY = new Set(['casino_plinko', 'casino_roulette', 'casino_wheel', 'casino_avia', 'casino_slot', 'casino_heist',
+  'casino_bj_start', 'casino_bj_action', 'casino_mines_pick', 'casino_chicken_step']);
+const RIG_STRICT = new Set(['casino_mines_pick', 'casino_chicken_step']);
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function rigOk(r, bet, mode, strict) {
+  if (r && r.done === false) return mode === 'win' || !strict;
+  const pay = r?.payout ?? 0, b = r?.bet ?? bet;
+  return mode === 'win' ? pay > b : pay < b;
+}
+function rigPre(fn, d, a, mode) {
+  const r = d.live[a.p_id];
+  if (!r || r.done) return;
+  if (fn === 'casino_bj_action') { const deck = shuffle([...r.deck, r.dealer[1]]); r.dealer = [r.dealer[0], deck.shift()]; r.deck = deck; }
+  if (fn === 'casino_mines_pick') r.mines = shuffle([...Array(25).keys()].filter(i => !r.picks.includes(i))).slice(0, r.n);
+  if (fn === 'casino_crash_cashout' && mode === 'lose') r.crash = Math.min(r.crash, crashMult(r.started));
+}
+function rigPost(fn, d, res, a, mode) {
+  const r = d.live[res?.id];
+  if (!r) return;
+  if (fn === 'casino_crash_start') r.crash = mode === 'win' ? 1000 : Math.max(1, Math.min(Math.floor((1 + rand() * 1.5) * 100) / 100, a.p_auto != null ? a.p_auto - 0.01 : 99));
+  if (fn === 'casino_stocks_start') {
+    const sig = [0, 0.012, 0.028, 0.05][a.p_vol]; let p = 1; r.path = [1];
+    for (let i = 1; i <= 300; i++) {
+      if (p > 0) {
+        const z = Math.sqrt(-2 * Math.log(1 - rand())) * Math.cos(2 * Math.PI * rand());
+        if (mode === 'win') { p *= Math.exp(sig * z + sig * 0.3); if (p < 1.04) p = 1.04 + (1.04 - p) * 0.5; }
+        else { p *= Math.exp(sig * z - sig * 0.3); if (p > 0.98) p = 0.98 - (p - 0.98) * 0.5; if (p < 0.02) p = 0; }
+        p = Math.min(p, 250);
+      }
+      r.path.push(Math.round(p * 1e4) / 1e4);
+    }
+  }
+}
+
 export async function call(fn, args, uid = 'me') {
   const f = FN[fn] || fail(`Ismeretlen kaszinó függvény: ${fn}`);
-  const d = db(), w = wallet(d, uid);
-  const res = f(d, w, uid, args || {});
+  args = args || {};
+  let d = db(), res;
+  const mode = d.rig?.[uid];
+  if (mode && RIG_RETRY.has(fn)) {
+    const snap = JSON.stringify(d);
+    for (let i = 1; i <= 300; i++) {
+      d = JSON.parse(snap); const w = wallet(d, uid);
+      rigPre(fn, d, args, mode);
+      res = f(d, w, uid, args);
+      if (i === 300 || rigOk(res, args.p_bet, mode, RIG_STRICT.has(fn))) break;
+    }
+  } else {
+    const w = wallet(d, uid);
+    if (mode) rigPre(fn, d, args, mode);
+    res = f(d, w, uid, args);
+    if (mode) rigPost(fn, d, res, args, mode);
+  }
   for (const [k, r] of Object.entries(d.live)) if (r.done && Date.now() - (r.started || 0) > 6e5) delete d.live[k];
   save(d);
   await new Promise(r => setTimeout(r, 120 + Math.random() * 120)); // hálózati késés imitálása
@@ -513,4 +563,10 @@ export function adminGive(uids, amount) {
     d.rounds.unshift({ uid: u, game: 'admin', bet: Math.max(-amount, 0), payout: Math.max(amount, 0), created_at: new Date().toISOString() });
   }
   save(d); return { users: uids.length, balance: uids.length === 1 ? wallet(d, uids[0]).balance : null };
+}
+export function adminRigs() { return { ...(db().rig || {}) }; }
+export function adminSetRig(uid, mode) {
+  const d = db(); d.rig ??= {};
+  if (mode === 'win' || mode === 'lose') d.rig[uid] = mode; else delete d.rig[uid];
+  save(d);
 }

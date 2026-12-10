@@ -250,6 +250,8 @@ async function makeSupabase() {
       event: async (kind, target = null, payload = {}) => ok(await sb.rpc('admin_event', { p_kind: kind, p_target: target, p_payload: payload })),
       casinoBalances: async () => ok(await sb.rpc('admin_casino_balances')),
       giveCoins: async (id, amount) => ok(await sb.rpc('admin_casino_give', { p_user: id, p_amount: amount })),
+      casinoRigs: async () => ok(await sb.rpc('admin_casino_rigs')),
+      setRig: async (id, mode) => ok(await sb.rpc('admin_casino_rig', { p_user: id, p_mode: mode || '' })),
       log: async () => {
         const rows = ok(await sb.from('admin_log').select('*').order('created_at', { ascending: false }).limit(150));
         return Promise.all(rows.map(async r => ({ ...r, actor_name: (await profile(r.actor))?.username || '—' })));
@@ -522,6 +524,8 @@ function makeDemo() {
         async event(kind, target = null, payload = {}) { const db = guard(); note(db, 'esemény: ' + kind, uname(db, target)); commit(db, fire(db, kind, target, payload)); },
         async casinoBalances() { const db = guard(); return (await import('./casino/demo.js')).adminBalances(db.users.map(u => u.id)); },
         async giveCoins(id, amount) { const db = guard(); const r = (await import('./casino/demo.js')).adminGive(id ? [id] : db.users.map(u => u.id), amount); note(db, 'coin', `${uname(db, id)}: ${amount > 0 ? '+' : ''}${amount}`); save(db); return r; },
+        async casinoRigs() { guard(); return (await import('./casino/demo.js')).adminRigs(); },
+        async setRig(id, mode) { const db = guard(); (await import('./casino/demo.js')).adminSetRig(id, mode); note(db, 'szerencse', `${uname(db, id)}: ${mode === 'win' ? 'mindig nyer' : mode === 'lose' ? 'mindig veszít' : 'normál'}`); save(db); return { user: id, mode: mode || null }; },
         async log() { const db = guard(); return db.log.slice(0, 150).map(r => ({ ...r, actor_name: uname(db, r.actor) })); },
         // csak demóban: a /sudo parancs adminná tesz, hogy ki lehessen próbálni a panelt
         async sudo() { const db = load(), u = db.users.find(x => x.id === meId()); u.role = 'admin'; save(db); },
