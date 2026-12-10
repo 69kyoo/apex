@@ -14,6 +14,11 @@ const GAMES = {
   avia:      { title: 'Jacht Pilóta',    sub: 'Gyűjts szorzókat, és tedd le a gépet a jachtra.',  load: () => import('./games/avia.js') },
   roulette:  { title: 'Közös Rulett',    sub: 'Európai rulett, egy nullával. Mindenki a pirosra!',                   load: () => import('./games/roulette.js') },
   blackjack: { title: 'Blackjack',       sub: 'Győzd le az osztót 21 alatt.',                    load: () => import('./games/blackjack.js') },
+  mines:     { title: 'Aknamező',        sub: 'Gyémántot keress, ne aknát. Szállj ki időben!',    load: () => import('./games/mines.js') },
+  stocks:    { title: 'Seszták Tőzsde',  sub: 'Vegyél SSZT-t, és add el a csúcson. Volatilitással.', load: () => import('./games/stocks.js') },
+  chicken:   { title: 'Csirke a sztrádán', sub: 'Sávról sávra nő a szorzó – ha nem ütik el.',     load: () => import('./games/chicken.js') },
+  slot:      { title: 'Arany Hetes',     sub: 'Klasszikus gyümölcsös gép, 10 nyerővonal.',        load: () => import('./games/slot.js') },
+  heist:     { title: 'Kasszafúró',      sub: 'Betörős nyerőgép: dinamit, betörő, pénzeszsákok.', load: () => import('./games/heist.js') },
 };
 
 const ART = {
@@ -22,6 +27,11 @@ const ART = {
   crash: `<svg viewBox="0 0 260 150"><path d="M20 130 Q140 128 230 30" fill="none" stroke="#3ef0c8" stroke-width="4" stroke-dasharray="300" stroke-dashoffset="300"><animate attributeName="stroke-dashoffset" values="300;0;0" dur="3s" repeatCount="indefinite"/></path><text x="40" y="60" fill="#f4f1ff" font-family="Chakra Petch" font-weight="700" font-size="34">2.48×</text></svg>`,
   avia: `<svg viewBox="0 0 260 150"><path d="M0 120 Q30 112 60 120 T120 120 T180 120 T240 120 T300 120V150H0z" fill="#2a5bd7" opacity=".8"/><rect x="170" y="108" width="70" height="10" rx="3" fill="#f4f1ff" opacity=".8"/><g><animateTransform attributeName="transform" type="translate" values="0 0;150 40;0 0" dur="5s" repeatCount="indefinite"/><path d="M30 40 l34 6 l10 -10 l4 2 l-6 12 l18 3 l-2 5 l-20 -1 l-10 10 l-5 -2 l6 -10 l-28 -6z" fill="#ffc93c"/></g><text x="96" y="40" fill="#3ef0c8" font-family="Chakra Petch" font-weight="700" font-size="20">+5</text></svg>`,
   roulette: `<svg viewBox="0 0 260 150"><g transform="translate(130 76)"><circle r="60" fill="#3a2414"/><g><animateTransform attributeName="transform" type="rotate" from="0" to="-360" dur="9s" repeatCount="indefinite"/>${Array.from({ length: 37 }, (_, i) => { const a = i / 37 * Math.PI * 2, b = (i + 1) / 37 * Math.PI * 2; return `<path d="M${Math.cos(a) * 30} ${Math.sin(a) * 30} L${Math.cos(a) * 52} ${Math.sin(a) * 52} A52 52 0 0 1 ${Math.cos(b) * 52} ${Math.sin(b) * 52} L${Math.cos(b) * 30} ${Math.sin(b) * 30}Z" fill="${i === 0 ? '#1e7a4c' : i % 2 ? '#b7322a' : '#18201d'}"/>`; }).join('')}</g><circle r="26" fill="#a8672b"/><circle cx="0" cy="-42" r="4.5" fill="#fff"><animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="3s" repeatCount="indefinite"/></circle></g></svg>`,
+  mines: `<svg viewBox="0 0 260 150">${Array.from({ length: 15 }, (_, i) => { const x = 62 + (i % 5) * 28, y = 30 + Math.floor(i / 5) * 32, gem = [1, 7, 8, 13].includes(i), bomb = i === 11; return `<rect x="${x}" y="${y}" width="24" height="26" rx="6" fill="${gem ? '#1f6b66' : bomb ? '#6b1830' : '#3b2a86'}"/>${gem ? `<text x="${x + 12}" y="${y + 19}" text-anchor="middle" font-size="15">💎</text>` : bomb ? `<text x="${x + 12}" y="${y + 19}" text-anchor="middle" font-size="15">💣</text>` : ''}`; }).join('')}</svg>`,
+  stocks: `<svg viewBox="0 0 260 150"><path d="M20 110 L50 96 L70 104 L95 70 L115 82 L140 52 L160 66 L185 34 L205 58 L240 24" fill="none" stroke="#3ef0c8" stroke-width="4" stroke-linejoin="round" stroke-dasharray="320" stroke-dashoffset="320"><animate attributeName="stroke-dashoffset" values="320;0;0" dur="3.2s" repeatCount="indefinite"/></path><text x="24" y="40" fill="#f4f1ff" font-family="Outfit" font-weight="900" font-size="24">SSZT</text><text x="24" y="62" fill="#3ef0c8" font-family="Outfit" font-weight="800" font-size="15">+12,4%</text></svg>`,
+  chicken: `<svg viewBox="0 0 260 150"><rect x="0" y="0" width="260" height="150" fill="#1a1638"/>${[60, 110, 160, 210].map(x => `<path d="M${x} 0V150" stroke="rgba(255,255,255,.35)" stroke-width="3" stroke-dasharray="14 12"/>`).join('')}<text x="135" y="60" font-size="34" transform="rotate(90 135 50)">🚕<animate attributeName="y" values="-60;190" dur="1.6s" repeatCount="indefinite"/></text><text x="30" y="92" font-size="38" text-anchor="middle">🐔<animate attributeName="x" values="30;85;85;135;135" dur="3s" repeatCount="indefinite"/></text></svg>`,
+  slot: `<svg viewBox="0 0 260 150"><rect x="36" y="26" width="188" height="98" rx="16" fill="#e08a12"/><rect x="46" y="36" width="168" height="78" rx="10" fill="#fff"/>${['🍒', '7', '🍒'].map((c, i) => c === '7' ? `<text x="${88 + i * 42}" y="88" text-anchor="middle" font-family="Outfit" font-weight="900" font-style="italic" font-size="44" fill="#d0142f">7</text>` : `<text x="${88 + i * 42}" y="88" text-anchor="middle" font-size="36">${c}</text>`).join('')}<path d="M52 75 H208" stroke="#ffc93c" stroke-width="3" opacity=".8"><animate attributeName="opacity" values=".1;.9;.1" dur="1.2s" repeatCount="indefinite"/></path></svg>`,
+  heist: `<svg viewBox="0 0 260 150"><rect x="70" y="18" width="120" height="114" rx="14" fill="#3a4256" stroke="#0b0e16" stroke-width="4"/><circle cx="130" cy="75" r="30" fill="#1a1f2c" stroke="#ffc93c" stroke-width="4"/><g transform="translate(130 75)"><animateTransform attributeName="transform" type="rotate" values="0 130 75;120 130 75;60 130 75;200 130 75" additive="sum" dur="3s" repeatCount="indefinite"/><path d="M0 -22V22M-22 0H22" stroke="#ffc93c" stroke-width="5" stroke-linecap="round"/></g><text x="40" y="128" font-size="34">🦹</text><text x="196" y="56" font-size="26">💰</text><text x="200" y="128" font-size="26">🧨</text></svg>`,
   blackjack: `<svg viewBox="0 0 260 150"><g transform="translate(92 26) rotate(-10)"><rect width="62" height="88" rx="7" fill="#f8f6ee"/><text x="8" y="24" font-family="Chakra Petch" font-weight="700" font-size="20" fill="#16201c">A</text><text x="20" y="62" font-size="30" fill="#16201c">♠</text></g><g transform="translate(130 22) rotate(8)"><rect width="62" height="88" rx="7" fill="#f8f6ee"/><text x="8" y="24" font-family="Chakra Petch" font-weight="700" font-size="20" fill="#c0322a">K</text><text x="20" y="62" font-size="30" fill="#c0322a">♥</text></g></svg>`,
 };
 
@@ -190,12 +200,12 @@ $('#fsBtn').addEventListener('click', () => {
 });
 
 // ---------------------------------------------------------------- lobbi
-const GAME_LABEL = { plinko: 'Vagyon-Plinko', wheel: 'Káosz Kerék', crash: 'Kassza Crash', avia: 'Jacht Pilóta', roulette: 'Közös Rulett', blackjack: 'Blackjack', daily: 'Napi bónusz', admin: 'Admin jóváírás', gift: 'Ajándék', freespin: 'Ingyen pörgetés', pay_in: 'Kapott utalás', pay_out: 'Küldött utalás', troll: 'Troll bolt', cosm: 'Kozmetika bolt', levelup: 'Szintlépés jutalom', quest: 'Küldetés jutalom', ach: 'Achievement jutalom' };
+const GAME_LABEL = { plinko: 'Vagyon-Plinko', wheel: 'Káosz Kerék', crash: 'Kassza Crash', avia: 'Jacht Pilóta', roulette: 'Közös Rulett', blackjack: 'Blackjack', mines: 'Aknamező', stocks: 'Seszták Tőzsde', chicken: 'Csirke a sztrádán', slot: 'Arany Hetes', heist: 'Kasszafúró', daily: 'Napi bónusz', admin: 'Admin jóváírás', gift: 'Ajándék', freespin: 'Ingyen pörgetés', pay_in: 'Kapott utalás', pay_out: 'Küldött utalás', troll: 'Troll bolt', cosm: 'Kozmetika bolt', levelup: 'Szintlépés jutalom', quest: 'Küldetés jutalom', ach: 'Achievement jutalom' };
 const ago = iso => { const s = (Date.now() - new Date(iso)) / 1000; return s < 60 ? 'most' : s < 3600 ? `${Math.floor(s / 60)} perce` : s < 86400 ? `${Math.floor(s / 3600)} órája` : new Date(iso).toLocaleDateString('hu-HU'); };
 
-const GAME_COLOR = { plinko: '#ff4fa3', wheel: '#ffc93c', crash: '#3ef0c8', avia: '#4fc3ff', roulette: '#ff5b6e', blackjack: '#c77dff' };
-const GAME_TAG = { plinko: '<span class="tag hot">HOT</span>', wheel: '<span class="tag new">ÚJ</span>' };
-const GAME_ON = { plinko: 'a Vagyon-Plinkón', wheel: 'a Káosz Keréken', crash: 'a Kassza Crashen', avia: 'a Jacht Pilótán', roulette: 'a Közös Ruletten', blackjack: 'a Blackjacken' };
+const GAME_COLOR = { plinko: '#ff4fa3', wheel: '#ffc93c', crash: '#3ef0c8', avia: '#4fc3ff', roulette: '#ff5b6e', blackjack: '#c77dff', mines: '#3ef0c8', stocks: '#b6f24a', chicken: '#ff8a3d', slot: '#ffc93c', heist: '#4fc3ff' };
+const GAME_TAG = { plinko: '<span class="tag hot">HOT</span>', mines: '<span class="tag new">ÚJ</span>', stocks: '<span class="tag new">ÚJ</span>', chicken: '<span class="tag new">ÚJ</span>', slot: '<span class="tag new">ÚJ</span>', heist: '<span class="tag new">ÚJ</span>' };
+const GAME_ON = { plinko: 'a Vagyon-Plinkón', wheel: 'a Káosz Keréken', crash: 'a Kassza Crashen', avia: 'a Jacht Pilótán', roulette: 'a Közös Ruletten', blackjack: 'a Blackjacken', mines: 'az Aknamezőn', stocks: 'a Seszták Tőzsdén', chicken: 'a sztrádán', slot: 'az Arany Hetesen', heist: 'a Kasszafúrón' };
 const winName = w => esc(w.display_name || w.username || 'Valaki');
 // a kassza-kártya "Legutóbb nyert" sora
 let lastWinKey = '', lastWinTimer = 0;
@@ -215,7 +225,7 @@ async function loadLastWins() {
   return rows || [];
 }
 // napi toplista: te vs. a nap bajnoka
-const GAME_SHORT = { plinko: 'Plinko', wheel: 'Kerék', crash: 'Crash', avia: 'Jacht', roulette: 'Rulett', blackjack: 'Blackjack' };
+const GAME_SHORT = { plinko: 'Plinko', wheel: 'Kerék', crash: 'Crash', avia: 'Jacht', roulette: 'Rulett', blackjack: 'Blackjack', mines: 'Akna', stocks: 'Tőzsde', chicken: 'Csirke', slot: 'Hetes', heist: 'Kasszafúró' };
 function paintDaily(t) {
   const box = $('#dSec'); if (!box || !t) return;
   const me = t.me, iAmTop = t.top?.is_me, rival = iAmTop ? t.runner : t.top;
@@ -264,7 +274,7 @@ async function renderLobby() {
         <span class="live"><i></i>${pr ? `${tier.icon} ${tier.name} rang · ${pr.level}. szint` : 'Seszták bácsi már ideges'}</span>
         <h1>${words('Közös kaszi,')}<br><span class="gr">${words('Sesztákkal!', 2)}</span></h1>
         <p class="lead">Milyen lenne <em>elpörgetni Seszták vagyonát?</em> Most kiderül.</p>
-        <p class="sub">Virtuális coinokkal játszol, valódi pénz nincs a dologban. Minden nap jár bónusz, minden nyeremény XP-t ad, a coinod mind a hat játékban ugyanaz – és a végén közösen nézzük, kié lett a kassza.</p>
+        <p class="sub">Virtuális coinokkal játszol, valódi pénz nincs a dologban. Minden nap jár bónusz, minden nyeremény XP-t ad, a coinod mind a tizenegy játékban ugyanaz – és a végén közösen nézzük, kié lett a kassza.</p>
         <div class="cta">
           <a class="btn gold" href="#" data-jump2="jatekok">🎰 Beszállok a közösbe</a>
           <a class="btn ghost" href="app.html?shop=1">✨ Kozmetika bolt →</a>
@@ -282,7 +292,7 @@ async function renderLobby() {
       </aside>
     </section>
     <section class="fs" id="fsSec" aria-label="Ingyen pörgetések"></section>
-    <h2 class="sec-h" id="jatekok">Játékok <small>Hat játék, egy közös kassza.</small></h2>
+    <h2 class="sec-h" id="jatekok">Játékok <small>Tizenegy játék, egy közös kassza.</small></h2>
     <section class="games" aria-label="Játékok">
       ${Object.entries(GAMES).map(([id, g]) => `<button class="chip" data-game="${id}" style="--gc:${GAME_COLOR[id]}">${GAME_TAG[id] || ''}<span class="art">${ART[id]}</span><span class="txt"><b>${g.title}</b><span>${g.sub}</span></span></button>`).join('')}
     </section>

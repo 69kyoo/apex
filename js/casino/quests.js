@@ -28,7 +28,7 @@ export const WEEKLY = [
   { id: 'w_mult',    m: 'mult',     g: 25,      r: 25000, i: '🌩️', t: 'Érj el legalább {g}× szorzót' },
   { id: 'w_profit',  m: 'profit',   g: 100000,  r: 30000, i: '💰', t: 'Nyerj összesen {g} coint a héten' },
   { id: 'w_streak',  m: 'streak',   g: 3,       r: 5000,  i: '📅', t: 'Lépj be {g} egymást követő napon (napi bónusz)' },
-  { id: 'w_games',   m: 'games',    g: 6,       r: 10000, i: '🧭', t: 'Játssz mind a {g} játékkal' },
+  { id: 'w_games',   m: 'games',    g: 6,       r: 10000, i: '🧭', t: 'Játssz {g} különböző játékkal' },
   { id: 'w_wager',   m: 'wagered',  g: 1000000, r: 25000, i: '🪙', t: 'Tegyél fel összesen {g} coint' },
   { id: 'w_best',    m: 'best',     g: 50000,   r: 20000, i: '🐟', t: 'Nyerj egyetlen körben legalább {g} coint' },
 ];
@@ -46,7 +46,7 @@ export const ACH = [
   { id: 'a_mega',   m: 'best',     g: 1000000,   r: 100000, i: '🐋', n: 'Bálna',              t: 'Nyerj egy körben {g} coint' },
   { id: 'a_wag1m',  m: 'wagered',  g: 1000000,   r: 10000,  i: '🎲', n: 'Nagyvad',            t: 'Tegyél fel összesen {g} coint' },
   { id: 'a_wag100m',m: 'wagered',  g: 100000000, r: 200000, i: '👑', n: 'Seszták-szint',     t: 'Tegyél fel összesen {g} coint' },
-  { id: 'a_all',    m: 'games',    g: 6,         r: 5000,   i: '🧭', n: 'Mindenevő',          t: 'Játssz mind a {g} játékkal' },
+  { id: 'a_all',    m: 'games',    g: 6,         r: 5000,   i: '🧭', n: 'Mindenevő',          t: 'Játssz {g} különböző játékkal' },
   { id: 'a_bj100',  m: 'bj_w',     g: 100,       r: 20000,  i: '🃏', n: 'Az osztó réme',      t: 'Nyerj {g}-szor Blackjackben' },
   { id: 'a_crash50',m: 'crash_w',  g: 50,        r: 15000,  i: '🪂', n: 'Ejtőernyős',         t: 'Szállj ki időben {g}-szer a Crashen' },
   { id: 'a_streak7',m: 'streak',   g: 7,         r: 10000,  i: '🔥', n: 'Hűséges',            t: '{g} napos napibónusz-sorozat' },

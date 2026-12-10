@@ -5,6 +5,7 @@
 // =====================================================================
 import { progress as lvProgress, xpFor, reward as lvReward } from '../levels.js';
 import { ACH, DAILY_ALL, WEEKLY_ALL, pickDaily, pickWeekly } from './quests.js';
+import { h7Spin, h7Eval, kfRound } from './slotmath.js';
 const KEY = 'apex-casino-demo';
 const rand = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
 const int = (lo, hi) => lo + Math.floor(rand() * (hi - lo + 1));
@@ -40,7 +41,7 @@ function settle(d, w, uid, game, bet, pay) {
   }
   return w.balance;
 }
-const LV_GAMES = new Set(['plinko', 'roulette', 'wheel', 'crash', 'avia', 'blackjack']);
+const LV_GAMES = new Set(['plinko', 'roulette', 'wheel', 'crash', 'avia', 'blackjack', 'mines', 'stocks', 'chicken', 'slot', 'heist']);
 // ---- küldetések (ugyanaz, mint a 014_quests.sql)
 const budaDay = () => new Date(today() + 'T00:00:00');
 function qStats(d, uid, since) {
@@ -147,6 +148,41 @@ function crashCashout(d, w, uid, r) {
   const m = crashMult(r.started), pay = Math.floor(r.bet * m);
   Object.assign(r, { done: true, result: 'cashed', payout: pay, mult: m });
   return { state: 'cashed', crash: r.crash, payout: pay, mult: m, balance: settle(d, w, uid, 'crash', r.bet, pay) };
+}
+
+// ---- új játékok (018_new_games.sql)
+const minesMult = (n, k) => { let m = 0.97; for (let i = 0; i < k; i++) m *= (25 - i) / (25 - n - i); return Math.floor(m * 100 + 1e-9) / 100; };
+const minesView = (r, bal) => ({ id: r.id, bet: r.bet, mines: r.n, picks: r.picks, mult: r.picks.length ? minesMult(r.n, r.picks.length) : 0,
+  next: r.picks.length >= 25 - r.n ? null : minesMult(r.n, r.picks.length + 1), done: r.done, result: r.result ?? null, payout: r.payout || 0,
+  hit: r.hit ?? null, field: r.done ? r.mines : null, balance: bal });
+function minesEnd(d, w, uid, r, cash) {
+  const pay = cash ? Math.floor(r.bet * minesMult(r.n, r.picks.length)) : 0;
+  Object.assign(r, { done: true, result: cash ? 'cashed' : 'boom', payout: pay });
+  return minesView(r, settle(d, w, uid, 'mines', r.bet, pay));
+}
+const CHICK = { easy: { s: 0.96, lanes: 24 }, medium: { s: 0.88, lanes: 20 }, hard: { s: 0.78, lanes: 16 }, daredevil: { s: 0.6, lanes: 10 } };
+const chickMult = (s, k) => k <= 0 ? 0 : Math.floor(0.97 / Math.pow(s, k) * 100 + 1e-9) / 100;
+const chickView = (r, bal) => { const c = CHICK[r.diff]; return { id: r.id, bet: r.bet, diff: r.diff, step: r.step, lanes: c.lanes,
+  mults: Array.from({ length: c.lanes }, (_, i) => chickMult(c.s, i + 1)), mult: chickMult(c.s, r.step), done: r.done, result: r.result ?? null, payout: r.payout || 0, balance: bal }; };
+function chickEnd(d, w, uid, r, cash) {
+  const pay = cash ? Math.floor(r.bet * chickMult(CHICK[r.diff].s, r.step)) : 0;
+  Object.assign(r, { done: true, result: cash ? 'cashed' : 'hit', payout: pay });
+  return chickView(r, settle(d, w, uid, 'chicken', r.bet, pay));
+}
+function stocksResolve(d, w, uid, r, from, sell) {
+  const end = (idx, why) => { const price = r.path[idx], pay = Math.floor(r.bet * 0.97 * price); Object.assign(r, { done: true, result: why, idx, price, payout: pay }); settle(d, w, uid, 'stocks', r.bet, pay); };
+  let idx;
+  if (r.done) idx = r.idx;
+  else {
+    idx = Math.min(300, Math.floor((Date.now() - r.started) / 200));
+    const bust = r.path.slice(0, idx + 1).indexOf(0);
+    if (bust >= 0) { end(bust, 'bust'); idx = bust; }
+    else if (idx >= 300) end(300, 'closed');
+    else if (sell) end(idx, 'sold');
+  }
+  const f = Math.min(Math.max(0, from || 0), idx + 1);
+  const base = r.done ? { state: r.result, idx, price: r.price, payout: r.payout, balance: w.balance } : { state: 'running', idx };
+  return { ...base, from: f, points: r.path.slice(f, idx + 1) };
 }
 
 const FN = {
@@ -360,6 +396,92 @@ const FN = {
     const v = bjValue(r.player);
     if (v >= 21) return bjFinish(d, w, uid, r, v === 21);
     return bjView(r, w.balance);
+  },
+  // ---- Aknamező
+  casino_mines_start(d, w, uid, { p_bet, p_mines }) {
+    if (!(p_mines >= 1 && p_mines <= 24)) fail('Az aknák száma 1 és 24 között lehet.');
+    for (const r of Object.values(d.live)) if (r.uid === uid && r.game === 'mines' && !r.done) {
+      if (r.picks.length) minesEnd(d, w, uid, r, true); else { r.done = true; settle(d, w, uid, 'mines', r.bet, r.bet); }
+    }
+    take(w, p_bet);
+    const cells = [...Array(25).keys()]; for (let i = 24; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [cells[i], cells[j]] = [cells[j], cells[i]]; }
+    const id = crypto.randomUUID();
+    return minesView(d.live[id] = { id, uid, game: 'mines', bet: p_bet, n: p_mines, mines: cells.slice(0, p_mines), picks: [], done: false, started: Date.now() }, w.balance);
+  },
+  casino_mines_pick(d, w, uid, { p_id, p_cell }) {
+    const r = d.live[p_id]; if (!r || r.done) fail('Ez a kör már véget ért.');
+    if (!(p_cell >= 0 && p_cell <= 24)) fail('Érvénytelen mező.');
+    if (r.picks.includes(p_cell)) fail('Ezt a mezőt már felfedted.');
+    if (r.mines.includes(p_cell)) { r.hit = p_cell; return minesEnd(d, w, uid, r, false); }
+    r.picks.push(p_cell);
+    if (r.picks.length >= 25 - r.n) return minesEnd(d, w, uid, r, true);
+    return minesView(r, w.balance);
+  },
+  casino_mines_cashout(d, w, uid, { p_id }) {
+    const r = d.live[p_id]; if (!r || r.done) fail('Ez a kör már véget ért.');
+    if (!r.picks.length) fail('Előbb fedj fel legalább egy mezőt.');
+    return minesEnd(d, w, uid, r, true);
+  },
+  casino_mines_current(d, w, uid) { const r = Object.values(d.live).find(x => x.uid === uid && x.game === 'mines' && !x.done); return r ? minesView(r, w.balance) : null; },
+  // ---- Csirke a sztrádán
+  casino_chicken_start(d, w, uid, { p_bet, p_diff }) {
+    if (!CHICK[p_diff]) fail('Ismeretlen nehézség.');
+    for (const r of Object.values(d.live)) if (r.uid === uid && r.game === 'chicken' && !r.done) {
+      if (r.step) chickEnd(d, w, uid, r, true); else { r.done = true; settle(d, w, uid, 'chicken', r.bet, r.bet); }
+    }
+    take(w, p_bet);
+    const id = crypto.randomUUID();
+    return chickView(d.live[id] = { id, uid, game: 'chicken', bet: p_bet, diff: p_diff, step: 0, done: false, started: Date.now() }, w.balance);
+  },
+  casino_chicken_step(d, w, uid, { p_id }) {
+    const r = d.live[p_id]; if (!r || r.done) fail('Ez a kör már véget ért.');
+    const c = CHICK[r.diff];
+    if (rand() >= c.s) return { ...chickEnd(d, w, uid, r, false), hit_lane: r.step + 1 };
+    r.step++;
+    if (r.step >= c.lanes) return chickEnd(d, w, uid, r, true);
+    return chickView(r, w.balance);
+  },
+  casino_chicken_cashout(d, w, uid, { p_id }) {
+    const r = d.live[p_id]; if (!r || r.done) fail('Ez a kör már véget ért.');
+    if (!r.step) fail('Előbb lépj legalább egy sávot.');
+    return chickEnd(d, w, uid, r, true);
+  },
+  casino_chicken_current(d, w, uid) { const r = Object.values(d.live).find(x => x.uid === uid && x.game === 'chicken' && !x.done); return r ? chickView(r, w.balance) : null; },
+  // ---- Seszták Tőzsde
+  casino_stocks_start(d, w, uid, { p_bet, p_vol }) {
+    if (![1, 2, 3].includes(p_vol)) fail('Érvénytelen volatilitás.');
+    for (const r of Object.values(d.live)) if (r.uid === uid && r.game === 'stocks' && !r.done) stocksResolve(d, w, uid, r, 0, true);
+    take(w, p_bet);
+    const sig = [0, 0.012, 0.028, 0.05][p_vol]; let p = 1; const path = [1];
+    for (let i = 1; i <= 300; i++) {
+      if (p > 0) {
+        const z = Math.sqrt(-2 * Math.log(1 - rand())) * Math.cos(2 * Math.PI * rand());
+        p *= Math.exp(sig * z - sig * sig / 2);
+        if (p_vol === 3) { const u = rand(); if (u < 0.006) p *= 1.6; else if (u < 0.012) p *= 0.4; }
+        p = Math.min(p, 250); if (p < 0.02) p = 0;
+      }
+      path.push(Math.round(p * 1e4) / 1e4);
+    }
+    const id = crypto.randomUUID();
+    d.live[id] = { id, uid, game: 'stocks', bet: p_bet, vol: p_vol, path, started: Date.now(), done: false };
+    return { id, balance: w.balance, idx: 0, points: [1] };
+  },
+  casino_stocks_poll(d, w, uid, { p_id, p_from }) { return stocksResolve(d, w, uid, d.live[p_id] || fail('Nincs ilyen kör.'), p_from, false); },
+  casino_stocks_sell(d, w, uid, { p_id, p_from }) { return stocksResolve(d, w, uid, d.live[p_id] || fail('Nincs ilyen kör.'), p_from, true); },
+  casino_stocks_current(d, w, uid) {
+    const r = Object.values(d.live).find(x => x.uid === uid && x.game === 'stocks' && !x.done);
+    return r ? { ...stocksResolve(d, w, uid, r, 0, false), id: r.id, bet: r.bet, vol: r.vol } : null;
+  },
+  // ---- nyerőgépek
+  casino_slot(d, w, uid, { p_bet }) {
+    take(w, p_bet);
+    const grid = h7Spin(rand), ev = h7Eval(grid), payout = Math.floor(p_bet * ev.mult);
+    return { grid, wins: ev.wins, mult: ev.mult, payout, balance: settle(d, w, uid, 'slot', p_bet, payout) };
+  },
+  casino_heist(d, w, uid, { p_bet }) {
+    take(w, p_bet);
+    const r = kfRound(rand), payout = Math.floor(p_bet * r.mult);
+    return { ...r, payout, balance: settle(d, w, uid, 'heist', p_bet, payout) };
   },
   casino_bj_current(d, w, uid) {
     const r = Object.values(d.live).find(x => x.uid === uid && x.game === 'blackjack' && !x.done);
