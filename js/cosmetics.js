@@ -3,6 +3,7 @@
 //  Az árakat és azt, hogy kinek mi van meg, az adatbázis dönti el;
 //  itt csak a megjelenés és a feliratok vannak.
 // =====================================================================
+import { levelChip } from './levels.js';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export const SLOTS = {
@@ -105,7 +106,7 @@ export const bubbleCls = p => (cx(p, 'bubble') ? ` bbl ${cx(p, 'bubble')}` : '')
 
 // jelvény ritkasága animációhoz (a bolt betöltése nélkül is)
 const BADGE_RARITY = { badge_ghost: 'rare', badge_rocket: 'rare', badge_rainbow: 'rare', badge_unicorn: 'rare', badge_diamond: 'epic', badge_dragon: 'epic', badge_trophy: 'legendary', badge_star: 'mythic' };
-export const badgeOf = p => badgeHtml(p, BADGE_RARITY[cx(p, 'badge')] || 'common');
+export const badgeOf = p => levelChip(p) + badgeHtml(p, BADGE_RARITY[cx(p, 'badge')] || 'common');
 
 // =====================================================================
 //  BOLT

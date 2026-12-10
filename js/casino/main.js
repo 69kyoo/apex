@@ -2,7 +2,8 @@
 //  Kaszinó — oldal: belépés-ellenőrzés, háttér, lobbi, napi bónusz, útválasztás
 // =====================================================================
 import { api } from '../backend.js';
-import { $, call, setBalance, balance, toast, sfx, coinBurst, fmt, esc, reduce, sleep } from './core.js';
+import { $, call, setBalance, balance, onBalance, toast, sfx, coinBurst, fmt, esc, reduce, sleep } from './core.js';
+import { mountXpPill, levelWatcher, openLadder } from '../levels.js';
 import { payModal, transfersCard, checkInbox, freespinSection, freespinModal, startCountdowns } from './extras.js';
 
 const GAMES = {
@@ -80,6 +81,19 @@ let state = null, unmount = null;
   build(); if (!reduce) draw(); else { g.drawImage(dim, 0, 0); }
 })();
 
+// ---------------------------------------------------------------- szintrendszer (012_levels.sql)
+// Nyerés után (nő az egyenleg) lekérjük az XP-t: lebegő +XP, töltődő sáv, szintlépésnél ünneplés.
+const xpPill = mountXpPill($('.top-right'), {
+  onClick: async () => { sfx.tick(); openLadder(lv.state, await api.casino('level_top').catch(() => [])); },
+});
+$('.top-right').insertBefore(xpPill.el, $('#wallet'));
+const lv = levelWatcher({ fetch: () => api.casino('level_pending').catch(() => null), pill: xpPill, onBalance: b => setBalance(b) });
+let lvTimer = 0, lastBal = null;
+onBalance(v => {
+  if (lastBal != null && v > lastBal) { clearTimeout(lvTimer); lvTimer = setTimeout(() => lv.check(), 900); }
+  lastBal = v;
+});
+
 // ---------------------------------------------------------------- állapot + napi bónusz
 async function refresh() {
   try { state = await call('casino_state'); } catch { return null; }
@@ -126,7 +140,7 @@ $('#fsBtn').addEventListener('click', () => {
 });
 
 // ---------------------------------------------------------------- lobbi
-const GAME_LABEL = { plinko: 'Plinko', wheel: 'Káosz Kerék', crash: 'Crash', avia: 'Tengeri Pilóta', roulette: 'Rulett', blackjack: 'Blackjack', daily: 'Napi bónusz', admin: 'Admin jóváírás', gift: 'Ajándék', freespin: 'Ingyen pörgetés', pay_in: 'Kapott utalás', pay_out: 'Küldött utalás', troll: 'Troll bolt', cosm: 'Kozmetika bolt' };
+const GAME_LABEL = { plinko: 'Plinko', wheel: 'Káosz Kerék', crash: 'Crash', avia: 'Tengeri Pilóta', roulette: 'Rulett', blackjack: 'Blackjack', daily: 'Napi bónusz', admin: 'Admin jóváírás', gift: 'Ajándék', freespin: 'Ingyen pörgetés', pay_in: 'Kapott utalás', pay_out: 'Küldött utalás', troll: 'Troll bolt', cosm: 'Kozmetika bolt', levelup: 'Szintlépés jutalom' };
 const ago = iso => { const s = (Date.now() - new Date(iso)) / 1000; return s < 60 ? 'most' : s < 3600 ? `${Math.floor(s / 60)} perce` : s < 86400 ? `${Math.floor(s / 3600)} órája` : new Date(iso).toLocaleDateString('hu-HU'); };
 
 async function renderLobby() {
@@ -193,6 +207,7 @@ $('#home').addEventListener('click', () => { location.hash = ''; });
 await refresh();
 await route();
 document.body.classList.remove('booting');
+await lv.check();
 checkInbox();
 const payTo = new URLSearchParams(location.search).get('pay');
 if (payTo) { history.replaceState(null, '', location.pathname + location.hash); openPay(payTo); }

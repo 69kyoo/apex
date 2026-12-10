@@ -30,6 +30,7 @@ const HU_ERRORS = [
   [/row-level security/i, 'Ezt most nem teheted meg. Lehet, hogy le vagy némítva. 🤐'],
   [/megjelenített nevet nem használhatod/i, 'Ezt a megjelenített nevet nem használhatod (más felhasználó neve, vagy foglalt szó).'],
   [/érvénytelen profilkép/i, 'Érvénytelen profilkép.'],
+  [/could not find the function public\.level_|function public\.level_\w+.* does not exist/i, 'A szintrendszer adatbázisa még nincs beállítva (supabase/migrations/012_levels.sql).'],
   [/could not find the function public\.cosm_|function public\.cosm_\w+.* does not exist/i, 'A kozmetika bolt adatbázisa még nincs beállítva (supabase/migrations/011_cosmetics.sql).'],
   [/could not find the function public\.troll_|function public\.troll_\w+.* does not exist/i, 'A troll bolt adatbázisa még nincs beállítva (supabase/migrations/009_troll_shop.sql).'],
   [/bucket not found/i, 'A profilképek tárolója még nincs beállítva (supabase/migrations/008_profile_custom.sql).'],
@@ -317,11 +318,18 @@ function makeDemo() {
   if (!localStorage.getItem(KEY)) save(seed());
 
   const sha = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('apex:' + s)))].map(b => b.toString(16).padStart(2, '0')).join('');
+  // demó szintek a kaszinó-demó tárolójából (élesben a profiles.xp / level oszlop)
+  let lvRaw = null, lvMap = {};
+  const lvOf = id => {
+    const raw = localStorage.getItem('apex-casino-demo');
+    if (raw !== lvRaw) { lvRaw = raw; try { lvMap = JSON.parse(raw)?.lv || {}; } catch { lvMap = {}; } }
+    const s = lvMap[id]; return s ? { xp: s.xp, level: s.level } : { xp: 0, level: 1 };
+  };
   const deco = u => {
     if (!u) return null;
     const r = DEFAULT_ROLES.find(x => x.key === u.role) || DEFAULT_ROLES[0];
     const { pw, ...rest } = u;
-    return { title: null, muted_until: null, ...rest, organization: 'Debrecen Mfg', role_label: r.label, role_color: r.color, rank: r.rank };
+    return { title: null, muted_until: null, ...rest, ...lvOf(u.id), organization: 'Debrecen Mfg', role_label: r.label, role_color: r.color, rank: r.rank };
   };
   const meId = () => localStorage.getItem(SKEY);
   const full = (db, m) => ({ ...m, profile: deco(db.users.find(u => u.id === m.user_id)), reactions: db.reactions.filter(r => r.message_id === m.id) });

@@ -3,6 +3,7 @@
 //  függvényei, csak a böngészőben (localStorage). Akkor fut, ha nincs
 //  Supabase beállítva. Élesben minden az adatbázisban dől el.
 // =====================================================================
+import { progress as lvProgress, xpFor, reward as lvReward } from '../levels.js';
 const KEY = 'apex-casino-demo';
 const rand = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
 const int = (lo, hi) => lo + Math.floor(rand() * (hi - lo + 1));
@@ -27,8 +28,18 @@ function settle(d, w, uid, game, bet, pay) {
   w.balance += pay; w.won_total += Math.max(0, pay - bet);
   d.rounds.unshift({ uid, game, bet, payout: pay, created_at: new Date().toISOString() });
   d.rounds.length = Math.min(d.rounds.length, 200);
+  // szintrendszer (ugyanaz, mint a 012_levels.sql triggere)
+  const gain = LV_GAMES.has(game) ? xpFor(bet, pay) : 0;
+  if (gain > 0) {
+    d.lv ??= {}; const s = d.lv[uid] ??= { xp: 0, level: 1, events: [] };
+    const old = s.level; s.xp += gain; s.level = lvProgress(s.xp).level;
+    let total = 0;
+    for (let l = old + 1; l <= s.level; l++) { s.events.push({ level: l, reward: lvReward(l) }); total += lvReward(l); }
+    if (total) { w.balance += total; d.rounds.unshift({ uid, game: 'levelup', bet: 0, payout: total, created_at: new Date().toISOString() }); }
+  }
   return w.balance;
 }
+const LV_GAMES = new Set(['plinko', 'roulette', 'wheel', 'crash', 'avia', 'blackjack']);
 const dailyAmount = s => 250 * Math.min(Math.max(s, 1), 7);
 
 // Ingyen pörgetés (ugyanaz, mint a 010_pay_freespin.sql casino_fs_config-ja)
@@ -104,6 +115,16 @@ function crashCashout(d, w, uid, r) {
 }
 
 const FN = {
+  level_pending(d, w, uid) {
+    d.lv ??= {}; const s = d.lv[uid] ??= { xp: 0, level: 1, events: [] };
+    const pr = lvProgress(s.xp), events = s.events; s.events = [];
+    return { xp: s.xp, level: pr.level, into: pr.into, need: pr.need, next_reward: pr.level >= 100 ? 0 : lvReward(pr.level + 1), events, balance: w.balance };
+  },
+  level_top(d) {
+    let users = []; try { users = JSON.parse(localStorage.getItem('apex-demo-db-v2')).users || []; } catch {}
+    return Object.entries(d.lv || {}).filter(([, s]) => s.xp > 0).sort((a, b) => b[1].xp - a[1].xp).slice(0, 10)
+      .map(([id, s]) => { const u = users.find(x => x.id === id) || {}; return { id, username: u.username || '?', display_name: u.display_name, color: u.color, level: s.level, xp: s.xp }; });
+  },
   casino_state(d, w, uid) {
     const t = today(), next = w.last_daily === dayBefore(t) ? w.streak + 1 : 1;
     const tomorrow = new Date(); tomorrow.setHours(24, 0, 0, 0);

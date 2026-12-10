@@ -1,0 +1,145 @@
+/* =====================================================================
+   Szintrendszer — jelvény, profilkártya, XP-sáv, szintlépés-ünneplés
+   ===================================================================== */
+@property --lva { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+
+/* ---------- szint-jelvény a név mellett ---------- */
+.lvx{position:relative;display:inline-flex;align-items:center;gap:2px;margin-left:5px;padding:0 6px 0 4px;height:16px;border-radius:4px;vertical-align:1px;
+  font:700 10.5px/16px "Chakra Petch",sans-serif;color:#10140f;background:linear-gradient(135deg,var(--c1),var(--c2));
+  clip-path:polygon(4px 0,100% 0,calc(100% - 4px) 100%,0 100%);overflow:hidden;white-space:nowrap;letter-spacing:.02em}
+.lvx i{font-style:normal;font-size:9px;opacity:.8}
+.lvx.t0{color:#fff}
+.lvx.t1,.lvx.t4,.lvx.t5,.lvx.t6,.lvx.t7,.lvx.t9{color:#fff;text-shadow:0 1px 0 rgba(0,0,0,.35)}
+/* Arany ranggól fénycsík fut végig */
+.lvx.t3::after,.lvx.t4::after,.lvx.t5::after,.lvx.t6::after,.lvx.t7::after,.lvx.t8::after,.lvx.t9::after,.lvx.t10::after{
+  content:'';position:absolute;inset:0;background:linear-gradient(105deg,transparent 30%,rgba(255,255,255,.75) 48%,transparent 62%);
+  transform:translateX(-120%);animation:lvshine 3.2s ease-in-out infinite}
+.lvx.t6,.lvx.t7{animation:lvglow 2.4s ease-in-out infinite}
+.lvx.t8,.lvx.t9{background-size:200% 200%;background-image:linear-gradient(120deg,var(--c1),var(--c2),var(--c1));animation:lvflow 3s linear infinite,lvglow 2s ease-in-out infinite}
+.lvx.t10{color:#fff;text-shadow:0 0 4px #000;background-size:300% 100%;
+  background-image:linear-gradient(90deg,#ff4f6d,#ffb347,#fff35c,#5bf08a,#4fc3ff,#b26bff,#ff4fd8,#ff4f6d);animation:lvflow 2.5s linear infinite,lvglow 1.6s ease-in-out infinite}
+@keyframes lvshine{0%,55%{transform:translateX(-120%)}85%,100%{transform:translateX(120%)}}
+@keyframes lvglow{0%,100%{filter:drop-shadow(0 0 0 transparent)}50%{filter:drop-shadow(0 0 4px var(--c1))}}
+@keyframes lvflow{to{background-position:200% 0}}
+
+/* ---------- profilkártya ---------- */
+.pcard.lv-card{border-color:var(--c2)}
+.pcard.lv-card.t2,.pcard.lv-card.t3{box-shadow:0 22px 50px -12px rgba(0,0,0,.5),0 0 0 1px var(--c1),0 0 18px -6px var(--c1)}
+.pcard.lv-card.t4,.pcard.lv-card.t5,.pcard.lv-card.t6,.pcard.lv-card.t7,.pcard.lv-card.t8,.pcard.lv-card.t9,.pcard.lv-card.t10{border-color:transparent;
+  box-shadow:0 22px 50px -12px rgba(0,0,0,.5),0 0 26px -8px var(--c1)}
+.pcard.lv-card.t4::after,.pcard.lv-card.t5::after,.pcard.lv-card.t6::after,.pcard.lv-card.t7::after,.pcard.lv-card.t8::after,.pcard.lv-card.t9::after,.pcard.lv-card.t10::after{
+  content:'';position:absolute;inset:0;border-radius:inherit;padding:2px;pointer-events:none;z-index:3;
+  background:conic-gradient(from var(--lva),var(--c2),var(--c1),#fff,var(--c1),var(--c2));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;
+  animation:lvspin 4s linear infinite}
+.pcard.lv-card.t7::after,.pcard.lv-card.t8::after,.pcard.lv-card.t9::after{animation-duration:2.6s;padding:3px}
+.pcard.lv-card.t10::after{padding:3px;animation-duration:2s;background:conic-gradient(from var(--lva),#ff4f6d,#ffb347,#fff35c,#5bf08a,#4fc3ff,#b26bff,#ff4fd8,#ff4f6d)}
+@keyframes lvspin{to{--lva:360deg}}
+/* Rubin ranggól csillámok úsznak a kártyán */
+.pcard.lv-card.t6 .pc-body::before,.pcard.lv-card.t7 .pc-body::before,.pcard.lv-card.t8 .pc-body::before,.pcard.lv-card.t9 .pc-body::before,.pcard.lv-card.t10 .pc-body::before{
+  content:'';position:absolute;inset:0;pointer-events:none;opacity:.55;
+  background-image:radial-gradient(1.6px 1.6px at 12% 30%,var(--c1) 50%,transparent),radial-gradient(1.4px 1.4px at 78% 18%,#fff 50%,transparent),
+    radial-gradient(2px 2px at 60% 70%,var(--c1) 50%,transparent),radial-gradient(1.2px 1.2px at 30% 85%,#fff 50%,transparent),
+    radial-gradient(1.8px 1.8px at 90% 60%,var(--c1) 50%,transparent),radial-gradient(1.3px 1.3px at 45% 45%,#fff 50%,transparent);
+  animation:lvdrift 6s ease-in-out infinite alternate}
+@keyframes lvdrift{from{transform:translateY(4px);opacity:.3}to{transform:translateY(-6px);opacity:.75}}
+.pcard.lv-card.t3 .pc-av,.pcard.lv-card.t4 .pc-av,.pcard.lv-card.t5 .pc-av{box-shadow:0 0 0 2px var(--c1),0 0 14px -2px var(--c1)}
+.pcard.lv-card.t6 .pc-av,.pcard.lv-card.t7 .pc-av,.pcard.lv-card.t8 .pc-av,.pcard.lv-card.t9 .pc-av,.pcard.lv-card.t10 .pc-av{box-shadow:0 0 0 2px var(--c1),0 0 22px 2px var(--c1);animation:lvavglow 2.2s ease-in-out infinite}
+@keyframes lvavglow{50%{box-shadow:0 0 0 2px var(--c1),0 0 34px 6px var(--c1)}}
+
+.lv-sec .lv-row{display:flex;align-items:center;gap:10px}
+.lv-emb{position:relative;flex:none;width:38px;height:42px;display:grid;place-items:center;
+  background:linear-gradient(135deg,var(--c1),var(--c2));clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+.lv-emb::before{content:'';position:absolute;inset:3px;background:rgba(0,0,0,.28);clip-path:inherit}
+.lv-emb b{position:relative;font:700 15px "Chakra Petch",sans-serif;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.5)}
+.lv-sec.t10 .lv-emb{background:linear-gradient(90deg,#ff4f6d,#ffb347,#fff35c,#5bf08a,#4fc3ff,#b26bff,#ff4fd8);background-size:300% 100%;animation:lvflow 2.5s linear infinite}
+.lv-txt{display:flex;flex-direction:column;line-height:1.25}
+.lv-txt b{font:700 13px "Chakra Petch",sans-serif;color:var(--c2)}
+body.night .lv-txt b,.lv-modal .lv-txt b{color:var(--c1)}
+.lv-txt small{color:var(--muted,#9fb0a8);font-size:11px}
+.lv-bar{margin-top:7px;height:7px;border-radius:4px;background:rgba(127,140,135,.22);overflow:hidden}
+.lv-bar i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--c2),var(--c1));box-shadow:0 0 8px var(--c1);
+  background-size:200% 100%;animation:lvflow 2.4s linear infinite;transition:width .6s cubic-bezier(.2,.8,.2,1)}
+.lv-next{display:block;margin-top:5px;color:var(--muted,#9fb0a8);font-size:11px}
+.lv-hint{font-size:12px;color:var(--muted,#9fb0a8)}
+
+/* ---------- XP-pirula ---------- */
+.lv-pill{display:inline-flex;flex-direction:column;align-items:stretch;justify-content:center;gap:3px;min-width:58px;padding:4px 8px;border-radius:9px;cursor:pointer;
+  background:rgba(0,0,0,.28);border:1px solid color-mix(in srgb,var(--c1) 55%,transparent);color:#fff;font:inherit;transition:transform .15s,box-shadow .2s}
+.lv-pill:hover{transform:translateY(-1px);box-shadow:0 0 14px -3px var(--c1)}
+.lv-pill[hidden]{display:none}
+.lv-pill-n{display:flex;align-items:center;justify-content:center;gap:4px;font:700 13px/1 "Chakra Petch",sans-serif}
+.lv-pill-n i{font-style:normal;color:var(--c1);font-size:11px}
+.lv-pill-bar{height:4px;border-radius:2px;background:rgba(255,255,255,.14);overflow:hidden}
+.lv-pill-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--c2),var(--c1));box-shadow:0 0 6px var(--c1)}
+.lv-pill.t10 .lv-pill-bar i{background:linear-gradient(90deg,#ff4f6d,#ffb347,#fff35c,#5bf08a,#4fc3ff,#b26bff)}
+
+.lv-float{position:fixed;z-index:9998;transform:translate(-50%,0);pointer-events:none;font:700 15px "Chakra Petch",sans-serif;color:#9dffcf;
+  text-shadow:0 0 8px rgba(80,255,170,.8),0 2px 3px rgba(0,0,0,.6);animation:lvfloat 1.7s cubic-bezier(.2,.8,.2,1) forwards}
+@keyframes lvfloat{0%{opacity:0;transform:translate(-50%,6px) scale(.7)}15%{opacity:1;transform:translate(-50%,0) scale(1.15)}30%{transform:translate(-50%,-4px) scale(1)}100%{opacity:0;transform:translate(-50%,-34px)}}
+
+/* ---------- SZINTLÉPÉS ---------- */
+.lvup{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;cursor:pointer;overflow:hidden;
+  background:radial-gradient(circle at 50% 42%,color-mix(in srgb,var(--c2) 45%,transparent),rgba(4,8,6,.92) 62%);animation:lvin .35s ease-out}
+.lvup.out{animation:lvout .38s ease-in forwards}
+@keyframes lvin{from{opacity:0}}
+@keyframes lvout{to{opacity:0;transform:scale(1.04)}}
+.lvup canvas{position:absolute;inset:0;pointer-events:none}
+.lvup-rays{position:absolute;left:50%;top:42%;width:170vmax;height:170vmax;transform:translate(-50%,-50%);pointer-events:none;opacity:0;
+  background:repeating-conic-gradient(from 0deg,color-mix(in srgb,var(--c1) 30%,transparent) 0 6deg,transparent 6deg 18deg);
+  -webkit-mask:radial-gradient(circle,#000 0,transparent 55%);mask:radial-gradient(circle,#000 0,transparent 55%);
+  animation:lvrays 14s linear infinite,lvraysin 1s .5s ease-out forwards}
+.lvup.big .lvup-rays{animation:lvrays 7s linear infinite,lvraysin 1s .5s ease-out forwards}
+@keyframes lvrays{to{transform:translate(-50%,-50%) rotate(360deg)}}
+@keyframes lvraysin{to{opacity:1}}
+.lvup-in{position:relative;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;color:#fff;padding:20px;transform:translateY(-4vh)}
+.lvup-kick{font:700 clamp(26px,6vw,54px)/1 "Chakra Petch",sans-serif;letter-spacing:.18em;
+  background:linear-gradient(180deg,#fff,var(--c1));-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 0 18px var(--c1));animation:lvkick .7s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes lvkick{from{opacity:0;transform:scale(2.4);letter-spacing:.6em;filter:blur(8px)}}
+.lvup-emb{position:relative;width:clamp(130px,24vw,190px);aspect-ratio:1;display:grid;place-items:center;
+  animation:lvemb .9s .15s cubic-bezier(.2,1.5,.35,1) both;filter:drop-shadow(0 0 28px var(--c1))}
+.lvup-emb svg{position:absolute;inset:0;width:100%;height:100%;animation:lvbob 3s ease-in-out infinite}
+.lvup-emb b{position:relative;font:700 clamp(48px,9vw,76px)/1 "Chakra Petch",sans-serif;text-shadow:0 3px 10px rgba(0,0,0,.6)}
+.lvup.landed .lvup-emb b{animation:lvpop .45s cubic-bezier(.2,1.8,.4,1)}
+.lvup.landed .lvup-emb::after{content:'';position:absolute;inset:-10%;border-radius:50%;border:3px solid var(--c1);animation:lvring .8s ease-out forwards}
+@keyframes lvemb{from{opacity:0;transform:scale(.2) rotate(-200deg)}}
+@keyframes lvbob{50%{transform:translateY(-6px) rotate(2deg)}}
+@keyframes lvpop{40%{transform:scale(1.35)}}
+@keyframes lvring{from{opacity:1;transform:scale(.6)}to{opacity:0;transform:scale(1.8)}}
+.lvup-tier{font:700 clamp(16px,3vw,24px) "Chakra Petch",sans-serif;color:var(--c1);text-shadow:0 0 12px var(--c1);animation:lvup .5s .9s both}
+.lvup.big .lvup-tier{font-size:clamp(20px,4vw,32px);animation:lvup .5s .9s both,lvpulse 1.4s 1.4s ease-in-out infinite}
+.lvup-rw{display:flex;align-items:center;gap:8px;padding:8px 18px;border-radius:30px;background:rgba(0,0,0,.4);border:1px solid rgba(255,224,122,.5);
+  font:700 clamp(18px,3.4vw,26px) "Chakra Petch",sans-serif;color:#ffe07a;animation:lvup .5s 1.4s both}
+.lvup-coin{width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff6c4,#ffcf3f 45%,#b97a0c);box-shadow:0 0 10px #ffcf3f;animation:lvflip 1s 1.5s ease-in-out 2}
+@keyframes lvflip{50%{transform:scaleX(.1)}}
+.lvup-perk{max-width:340px;font-size:14px;color:rgba(255,255,255,.85);animation:lvup .5s 1.9s both}
+.lvup-tap{color:rgba(255,255,255,.45);font-size:12px;animation:lvup .5s 2.4s both}
+@keyframes lvup{from{opacity:0;transform:translateY(14px)}}
+@keyframes lvpulse{50%{transform:scale(1.06)}}
+.lvup.t10 .lvup-kick{background:linear-gradient(90deg,#ff4f6d,#ffb347,#fff35c,#5bf08a,#4fc3ff,#b26bff,#ff4fd8);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;animation:lvkick .7s cubic-bezier(.2,1.6,.4,1) both,lvflow 2s linear infinite}
+
+/* ---------- szintek ablak ---------- */
+.lv-modal{position:fixed;inset:0;z-index:9990;display:grid;place-items:center;padding:16px;background:rgba(3,8,6,.7);backdrop-filter:blur(3px);animation:lvin .2s}
+.lv-dlg{position:relative;width:min(520px,100%);max-height:88vh;overflow:auto;padding:20px;border-radius:14px;background:#0f1f19;color:#e7ece9;border:1px solid #2e4038;box-shadow:0 30px 70px -20px #000;font:13px/1.45 "IBM Plex Sans",sans-serif}
+.lv-dlg h3{margin:0 0 6px;font:700 20px "Chakra Petch",sans-serif}
+.lv-dlg h4{margin:16px 0 6px;font:700 14px "Chakra Petch",sans-serif}
+.lv-x{position:absolute;right:10px;top:8px;border:0;background:none;color:#9fb0a8;font-size:24px;cursor:pointer}
+.lv-how{color:#b9c7c0;margin:0 0 12px}
+.lv-me .pc-sec{margin:0;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid color-mix(in srgb,var(--c1) 35%,transparent)}
+.lv-me h5{display:none}
+.lv-ladder{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px;margin-top:12px}
+.lv-step{display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:6px;padding:6px 8px;border-radius:8px;background:rgba(255,255,255,.03);border:1px solid #23362e;opacity:.55}
+.lv-step.done{opacity:.8}
+.lv-step.cur{opacity:1;border-color:var(--c1);box-shadow:0 0 12px -4px var(--c1)}
+.lv-step .lvx{grid-row:span 2;margin:0}
+.lv-step b{font:600 12.5px "Chakra Petch",sans-serif}
+.lv-step small{color:#9fb0a8;font-size:10.5px}
+.lv-top{margin:0;padding:0 0 0 22px}
+.lv-top li{display:flex;align-items:center;gap:6px;padding:3px 0}
+.lv-top li .lvx{margin:0}
+.lv-top small{margin-left:auto;color:#9fb0a8}
+
+@media (prefers-reduced-motion:reduce){
+  .lvx::after,.lvx,.pcard.lv-card::after,.pcard.lv-card .pc-body::before,.pcard.lv-card .pc-av,.lv-bar i,.lvup *{animation:none!important}
+}

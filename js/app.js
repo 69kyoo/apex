@@ -8,6 +8,7 @@ import { openGame } from './game.js';
 import { SECRETS, found, unlock, toast, chime, confetti, keyWatcher, consoleHello } from './eggs.js';
 import { nameHtml, badgeOf, frameCls, bannerCls, bubbleCls, openShop } from './cosmetics.js';
 import { initEffects, transformOutgoing, EFFECTS } from './troll.js';
+import { levelChip, cardTierCls, cardTierStyle, cardLevelHtml, levelWatcher, openLadder } from './levels.js';
 
 let adminMod;
 async function openAdminPanel() {
@@ -55,7 +56,7 @@ function paintUser() {
   $('#role span').textContent = me.role_label;
   $('#role i').style.background = me.role_color;
   $('#role').title = `Beosztás: ${me.role_label}`;
-  $('#uname').textContent = dname(me);
+  $('#uname').innerHTML = esc(dname(me)) + levelChip(me);
   $('#m-name').textContent = dname(me);
   $('#m-meta').textContent = `@${me.username} · ${me.role_label}`;
   const uav = $('#uAv'); uav.outerHTML = avatarHtml({ ...me, id: null }, 'u-av').replace('class="u-av', 'id="uAv" class="u-av');
@@ -77,6 +78,18 @@ api.casino?.('casino_state').then(st => {
     toast(`🪙 <b>${esc(from)}</b> küldött neked <b>${Math.floor(t.amount).toLocaleString('hu-HU')} coint</b>${t.note ? `: „${esc(t.note)}”` : '.'}`, 6000);
   }));
 }).catch(() => {});
+// szintrendszer (012_levels.sql): elmaradt szintlépések megünneplése, jelvény frissítése
+const lvWatch = levelWatcher({
+  fetch: () => api.casino('level_pending'),
+  onBalance: b => { $('#czBal').textContent = Math.floor(b).toLocaleString('hu-HU'); },
+  onLevel: s => { try { room?.signal({ type: 'profile', id: me.id }); } catch {} },
+});
+lvWatch.check().then(s => { if (s && (s.xp !== me.xp || s.level !== me.level)) { me.xp = s.xp; me.level = s.level; paintUser(); } });
+async function openLevels() {
+  const s = lvWatch.state || await api.casino('level_pending').catch(() => null);
+  if (!s) return toast('A szintrendszer még nincs beállítva.', 3000, 'err');
+  openLadder(s, await api.casino('level_top').catch(() => []));
+}
 if (api.mode === 'demo') { const p = $('#modePill'); p.hidden = false; p.textContent = 'Demó mód'; p.title = 'Nincs Supabase beállítva: az adatok csak ebben a böngészőben tárolódnak.'; }
 
 const umenu = $('#umenu');
@@ -97,6 +110,7 @@ umenu.addEventListener('click', async e => {
   if (act === 'profile') openProfileEditor();
   if (act === 'troll') openTrollShop();
   if (act === 'shop') openCosmShop();
+  if (act === 'levels') openLevels();
   if (act === 'members') openMembers();
   if (act === 'logout') { await api.signOut(); location.replace('index.html'); }
   if (act === 'admin') openAdminPanel();
@@ -820,6 +834,7 @@ function cardHtml(p, { preview = false } = {}) {
       <div class="pc-tags">${p.role_label ? `<span class="badge" style="background:${esc(p.role_color)}">${esc(p.role_label)}</span>` : ''}${p.title ? `<span class="title-chip">${esc(p.title)}</span>` : ''}</div>
       ${p.status_emoji || p.status_text ? `<div class="pc-status">${esc(p.status_emoji || '💬')} ${esc(p.status_text || '')}</div>` : ''}
       ${p.bio ? `<div class="pc-sec"><h5>Bemutatkozás</h5><p>${esc(p.bio).replace(/\n/g, '<br>')}</p></div>` : ''}
+      ${cardLevelHtml(p, self && !preview)}
       ${since ? `<div class="pc-sec"><h5>Apex tag</h5><p>${since} óta</p></div>` : ''}
       ${preview ? '' : `<div class="pc-act">${self
         ? '<button data-pc="edit">✏️ Profil szerkesztése</button><button data-pc="shop" title="Kozmetika bolt">✨</button>'
@@ -831,6 +846,7 @@ async function showCard(id, anchor) {
   const p = id === me.id ? me : await profileOf(id);
   if (!p) return toast('Ez a felhasználó már nem létezik.', 2500, 'err');
   pcard.innerHTML = cardHtml(p);
+  pcard.className = 'pcard' + cardTierCls(p); pcard.style.cssText = cardTierStyle(p);
   pcard.dataset.uid = id;
   const r = anchor.getBoundingClientRect();
   pcard.hidden = false;
@@ -1034,6 +1050,7 @@ function openProfileEditor() {
   const paint = () => {
     $('#peAv').innerHTML = avatarHtml({ ...view(), id: null }, 'pe-av');
     $('#pePrev').innerHTML = cardHtml(view(), { preview: true });
+    $('#pePrev').className = 'pcard static' + cardTierCls(view()); $('#pePrev').style.cssText = cardTierStyle(view());
     $('#peDnN').textContent = draft.display_name.length;
     $('#peBioN').textContent = draft.bio.length;
     $('#peNoAv').hidden = !(previewUrl || draft.avatar_url);
