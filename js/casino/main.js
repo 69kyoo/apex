@@ -7,11 +7,11 @@ import { mountXpPill, levelWatcher, openLadder, progress as lvProgress, tierOf a
 import { payModal, transfersCard, checkInbox, freespinSection, freespinModal, startCountdowns } from './extras.js';
 
 const GAMES = {
-  plinko:    { title: 'Plinko',          sub: 'Ejtsd le a golyót a tüskék között.',              load: () => import('./games/plinko.js') },
+  plinko:    { title: 'Vagyon-Plinko',   sub: 'Ejtsd le a golyót, és nézd, hova gurul a közös pénz.',              load: () => import('./games/plinko.js') },
   wheel:     { title: 'Káosz Kerék',     sub: 'Szerencsekerék-show négy bónuszjátékkal.',        load: () => import('./games/wheel.js') },
-  crash:     { title: 'Crash',           sub: 'Száll a szorzó. Szállj ki, mielőtt lezuhan.',     load: () => import('./games/crash.js') },
-  avia:      { title: 'Tengeri Pilóta',  sub: 'Gyűjts szorzókat, és tedd le a gépet a hajóra.',  load: () => import('./games/avia.js') },
-  roulette:  { title: 'Rulett',          sub: 'Európai rulett, egy nullával.',                   load: () => import('./games/roulette.js') },
+  crash:     { title: 'Kassza Crash',    sub: 'Száll a szorzó. Szállj ki, mielőtt lezuhan.',     load: () => import('./games/crash.js') },
+  avia:      { title: 'Jacht Pilóta',    sub: 'Gyűjts szorzókat, és tedd le a gépet a jachtra.',  load: () => import('./games/avia.js') },
+  roulette:  { title: 'Közös Rulett',    sub: 'Európai rulett, egy nullával. Mindenki a pirosra!',                   load: () => import('./games/roulette.js') },
   blackjack: { title: 'Blackjack',       sub: 'Győzd le az osztót 21 alatt.',                    load: () => import('./games/blackjack.js') },
 };
 
@@ -169,7 +169,7 @@ $('#fsBtn').addEventListener('click', () => {
 });
 
 // ---------------------------------------------------------------- lobbi
-const GAME_LABEL = { plinko: 'Plinko', wheel: 'Káosz Kerék', crash: 'Crash', avia: 'Tengeri Pilóta', roulette: 'Rulett', blackjack: 'Blackjack', daily: 'Napi bónusz', admin: 'Admin jóváírás', gift: 'Ajándék', freespin: 'Ingyen pörgetés', pay_in: 'Kapott utalás', pay_out: 'Küldött utalás', troll: 'Troll bolt', cosm: 'Kozmetika bolt', levelup: 'Szintlépés jutalom' };
+const GAME_LABEL = { plinko: 'Vagyon-Plinko', wheel: 'Káosz Kerék', crash: 'Kassza Crash', avia: 'Jacht Pilóta', roulette: 'Közös Rulett', blackjack: 'Blackjack', daily: 'Napi bónusz', admin: 'Admin jóváírás', gift: 'Ajándék', freespin: 'Ingyen pörgetés', pay_in: 'Kapott utalás', pay_out: 'Küldött utalás', troll: 'Troll bolt', cosm: 'Kozmetika bolt', levelup: 'Szintlépés jutalom' };
 const ago = iso => { const s = (Date.now() - new Date(iso)) / 1000; return s < 60 ? 'most' : s < 3600 ? `${Math.floor(s / 60)} perce` : s < 86400 ? `${Math.floor(s / 3600)} órája` : new Date(iso).toLocaleDateString('hu-HU'); };
 
 const GAME_COLOR = { plinko: '#ff4fa3', wheel: '#ffc93c', crash: '#3ef0c8', avia: '#4fc3ff', roulette: '#ff5b6e', blackjack: '#c77dff' };
@@ -182,19 +182,19 @@ async function renderLobby() {
   view.innerHTML = `
     <section class="hero">
       <div>
-        <span class="live"><i></i>${pr ? `${tier.icon} ${tier.name} rang · ${pr.level}. szint` : 'Élő kaszinó · csak virtuális coin'}</span>
-        <h1>${words('Műszak után')}<br><span class="gr">${words('jöhet a szerencse!', 2)}</span></h1>
-        <p class="lead">Milyen lenne <em>megduplázni a coinjaidat?</em> Most kiderül.</p>
-        <p class="sub">Virtuális coinokkal játszol, valódi pénz nincs a dologban. Minden nap jár bónusz, minden nyeremény XP-t ad, és a coinod mind a hat játékban ugyanaz.</p>
+        <span class="live"><i></i>${pr ? `${tier.icon} ${tier.name} rang · ${pr.level}. szint` : 'Szeszták bácsi már ideges'}</span>
+        <h1>${words('Közös kaszi,')}<br><span class="gr">${words('Szesztákkal!', 2)}</span></h1>
+        <p class="lead">Milyen lenne <em>elpörgetni Szeszták vagyonát?</em> Most kiderül.</p>
+        <p class="sub">Virtuális coinokkal játszol, valódi pénz nincs a dologban. Minden nap jár bónusz, minden nyeremény XP-t ad, a coinod mind a hat játékban ugyanaz – és a végén közösen nézzük, kié lett a kassza.</p>
         <div class="cta">
-          <a class="btn gold" href="#" data-jump2="jatekok">🎰 Beszállok</a>
+          <a class="btn gold" href="#" data-jump2="jatekok">🎰 Beszállok a közösbe</a>
           <a class="btn ghost" href="app.html?shop=1">✨ Kozmetika bolt →</a>
         </div>
       </div>
       <aside class="vault" id="vault">
-        <h3>💰 AZ EGYENLEGED</h3>
+        <h3>💰 A TE RÉSZED A SZESZTÁK-KASSZÁBÓL</h3>
         <b class="big" id="vaultBal">0</b>
-        <div class="cap">virtuális coin, amit még nem pörgettél el${pr ? ` · ${pr.level}. szint` : ''}</div>
+        <div class="cap">virtuális coin, amit Szeszták bácsi még nem kért vissza${pr ? ` · ${pr.level}. szint` : ''}</div>
         <div class="vbar"><i style="width:${pr ? Math.max(2, pr.pct * 100).toFixed(1) : 2}%"></i></div>
         <div class="vmeta"><span>${pr ? (pr.level >= 100 ? 'Maximális szint!' : `XP: ${fmt(pr.into)} / ${fmt(pr.need)}`) : 'Nyerj, és szintet lépsz'}</span><span>${pr && pr.level < 100 ? `Következő szint: <b style="color:#ffc93c">+${fmt(lvReward(pr.level + 1))}</b>` : ''}</span></div>
         <div class="vstreak">${Array.from({ length: 7 }, (_, i) => `<i class="${i < streak ? 'on' : ''}${ready && i === Math.min(streak, 6) ? ' next' : ''}"${ready && i === Math.min(streak, 6) ? ' data-daily title="Napi bónusz felvétele"' : ''}>${i + 1}</i>`).join('')}
@@ -202,7 +202,7 @@ async function renderLobby() {
       </aside>
     </section>
     <section class="fs" id="fsSec" aria-label="Ingyen pörgetések"></section>
-    <h2 class="sec-h" id="jatekok">Játékok <small>Hat játék, egy közös egyenleg.</small></h2>
+    <h2 class="sec-h" id="jatekok">Játékok <small>Hat játék, egy közös kassza.</small></h2>
     <section class="games" aria-label="Játékok">
       ${Object.entries(GAMES).map(([id, g]) => `<button class="chip" data-game="${id}" style="--gc:${GAME_COLOR[id]}">${GAME_TAG[id] || ''}<span class="art">${ART[id]}</span><span class="txt"><b>${g.title}</b><span>${g.sub}</span></span></button>`).join('')}
     </section>
@@ -212,7 +212,7 @@ async function renderLobby() {
       <div class="card"><h2>🕒 Az utolsó köreid</h2>${state?.history?.length ? `<ul class="hist">${state.history.map(h => { const d = h.payout - h.bet; return `<li><span>${GAME_LABEL[h.game] || h.game}</span><span class="d ${d >= 0 ? 'plus' : 'minus'}">${d >= 0 ? '+' : '−'}${fmt(Math.abs(d))}</span><time>${ago(h.created_at)}</time></li>`; }).join('')}</ul>` : '<p class="empty">Még nem játszottál. Válassz egy játékot fent.</p>'}</div>
       <div class="card" id="trCard"></div>
     </section>
-    <p class="foot">Csak virtuális coin, valódi pénz nincs a dologban · 18+</p>`;
+    <p class="foot">Paródia · Csak virtuális coin, valódi pénz nincs a dologban · 18+</p>`;
   freespinSection($('#fsSec'), state?.freespins, { onSpin: openSpin });
   startCountdowns(async () => { await refresh(); if (!unmount) renderLobby(); });
   transfersCard($('#trCard'), { me, onPay: () => openPay() });
@@ -252,7 +252,7 @@ async function renderLobby() {
     const items = [
       ...top.slice(0, 5).map((t, i) => `<span>${medal[i] || '💰'} <b style="color:${esc(t.color || '#ffc93c')}">${esc(t.username)}</b> egyenlege: <b>${fmt(t.balance)}</b> coin</span>`),
       ...(lt || []).slice(0, 5).map(u => `<span>⬢ <b style="color:${esc(u.color || '#ffc93c')}">${esc(u.display_name || u.username)}</b> már <b>${u.level}.</b> szintű</span>`),
-      '<span>🎡 Óránként ingyen pörgetés jár</span>', '<span>✨ Animált név, keret, háttér a Kozmetika boltban</span>',
+      '<span>🛥️ Szeszták bácsi épp új jachtot néz – pörgess, amíg lehet!</span>', '<span>🎡 Óránként ingyen pörgetés: Szeszták bácsi állja</span>', '<span>💸 Minden elpörgetett coin egy lépés a közös kassza felé</span>', '<span>✨ Animált név, keret, háttér a Kozmetika boltban</span>',
     ];
     const tk = $('#ticker'); if (tk && items.length) tk.innerHTML = items.join('') + items.join('');
   } catch {}
@@ -263,8 +263,8 @@ async function route() {
   unmount?.(); unmount = null;
   const id = location.hash.slice(1), g = GAMES[id];
   scrollTo({ top: 0 });
-  if (!g) { await refresh(); renderLobby(); document.title = 'Apex · Műszakvégi kaszinó'; return; }
-  document.title = `Apex · ${g.title}`;
+  if (!g) { await refresh(); renderLobby(); document.title = 'Közös Kaszi · Szesztákkal'; return; }
+  document.title = `${g.title} · Közös Kaszi`;
   view.innerHTML = `<section class="game"><header class="game-head"><h1>${g.title}</h1><p>${g.sub}</p></header></section>`;
   const mod = await g.load();
   if (location.hash.slice(1) !== id) return;

@@ -104,7 +104,7 @@ export async function checkInbox() {
 export const FS_INFO = {
   hourly: { title: 'Óránkénti', sub: 'Minden órában egyszer' },
   daily: { title: 'Napi', sub: '24 óránként egyszer' },
-  weekly: { title: 'Heti', sub: '7 naponta egyszer' },
+  weekly: { title: 'Heti „Vagyonkerék”', sub: '7 naponta egyszer' },
 };
 const SLICE = ['#ff4fa3', '#ffc93c', '#3ef0c8', '#7c5cff', '#ff8a3d', '#4fc3ff', '#ff5b6e', '#b6f24a', '#c77dff'];
 const left = iso => {
@@ -121,7 +121,7 @@ function wheelSvg(values, weights) {
 }
 
 export function freespinSection(host, fs, { onSpin }) {
-  host.innerHTML = `<h2 class="sec-h">Ingyen pörgetések <small>Ha elfogyna a coinod, itt mindig van utánpótlás.</small></h2>
+  host.innerHTML = `<h2 class="sec-h">Ingyen pörgetések <small>Ha elfogy a coin, Szeszták bácsi mindig dob egy kicsit.</small></h2>
     <div class="fs-row">${Object.entries(FS_INFO).map(([k, info]) => {
       const s = fs?.[k]; if (!s) return '';
       return `<button class="fs-card ${s.ready ? 'ready' : ''}" type="button" data-fs="${k}" ${s.ready ? '' : 'disabled'}>
