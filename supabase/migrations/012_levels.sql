@@ -125,7 +125,7 @@ do $$
 declare r record; lv int; l int; total bigint;
 begin
   for r in
-    select c.user_id, sum(level_xp_for(c.bet, c.payout)) as gx
+    select c.user_id, sum(level_xp_for(c.bet, c.payout))::bigint as gx
       from casino_rounds c join profiles p on p.id = c.user_id
      where c.game in ('plinko','roulette','wheel','crash','avia','blackjack') and c.payout > c.bet
        and p.xp = 0 and not exists (select 1 from level_events e where e.user_id = c.user_id)
