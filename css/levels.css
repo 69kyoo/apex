@@ -143,3 +143,11 @@ body.night .lv-txt b,.lv-modal .lv-txt b{color:var(--c1)}
 @media (prefers-reduced-motion:reduce){
   .lvx::after,.lvx,.pcard.lv-card::after,.pcard.lv-card .pc-body::before,.pcard.lv-card .pc-av,.lv-bar i,.lvup *{animation:none!important}
 }
+
+/* 100 fölötti rangok (Titán … Halhatatlan): Legenda-effektek a rang saját színeivel */
+.lvx.tx{background-image:linear-gradient(90deg,var(--c1),var(--c2),var(--c1),var(--c2),var(--c1))}
+.pcard.lv-card.tx::after{background:conic-gradient(from var(--lva),var(--c1),var(--c2),#fff,var(--c1),var(--c2),var(--c1))}
+.lv-sec.tx .lv-emb{background:linear-gradient(90deg,var(--c1),var(--c2),var(--c1),var(--c2));background-size:300% 100%}
+.lv-pill.tx .lv-pill-bar i{background:linear-gradient(90deg,var(--c2),var(--c1),#fff)}
+.lvup.tx .lvup-kick{background:linear-gradient(90deg,var(--c1),#fff,var(--c2),var(--c1));background-size:300% 100%;-webkit-background-clip:text;background-clip:text}
+.lvx.t19,.pcard.lv-card.t19::after{animation-duration:1.2s}

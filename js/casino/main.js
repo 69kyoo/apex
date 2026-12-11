@@ -285,7 +285,7 @@ async function renderLobby() {
         <b class="big" id="vaultBal">0</b>
         <div class="cap">virtuális coin, amit Seszták bácsi még nem kért vissza${pr ? ` · ${pr.level}. szint` : ''}</div>
         <div class="vbar"><i style="width:${pr ? Math.max(2, pr.pct * 100).toFixed(1) : 2}%"></i></div>
-        <div class="vmeta"><span>${pr ? (pr.level >= 100 ? 'Maximális szint!' : `XP: ${fmt(pr.into)} / ${fmt(pr.need)}`) : 'Nyerj, és szintet lépsz'}</span><span>${pr && pr.level < 100 ? `Következő szint: <b style="color:#ffc93c">+${fmt(lvReward(pr.level + 1))}</b>` : ''}</span></div>
+        <div class="vmeta"><span>${pr ? (pr.level >= 1000 ? 'Maximális szint!' : `XP: ${fmt(pr.into)} / ${fmt(pr.need)}`) : 'Nyerj, és szintet lépsz'}</span><span>${pr && pr.level < 100 ? `Következő szint: <b style="color:#ffc93c">+${fmt(lvReward(pr.level + 1))}</b>` : ''}</span></div>
         <div class="vstreak">${Array.from({ length: 7 }, (_, i) => `<i class="${i < streak ? 'on' : ''}${ready && i === Math.min(streak, 6) ? ' next' : ''}"${ready && i === Math.min(streak, 6) ? ' data-daily title="Napi bónusz felvétele"' : ''}>${i + 1}</i>`).join('')}
           <span>${ready ? `Ma: <b>+${fmt(state.daily_amount)}</b>` : `Holnap: <b>+${fmt(state?.daily_amount || 250)}</b>`}</span></div>
         <div class="vlast" id="vlast"><span class="vl-k">🏆 Legutóbb nyert a közösből</span><div class="vl-v">Betöltés…</div></div>

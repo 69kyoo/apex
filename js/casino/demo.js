@@ -11,6 +11,9 @@ const rand = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
 const int = (lo, hi) => lo + Math.floor(rand() * (hi - lo + 1));
 const pick = (items, w) => { let t = w.reduce((a, b) => a + b, 0), r = rand() * t; for (let i = 0; i < w.length; i++) { r -= w[i]; if (r < 0) return items[i]; } return items.at(-1); };
 const fail = msg => { throw new Error(msg); };
+// adminok nem szerepelnek a toplistákon (020_hide_admins_levels_1000.sql)
+const demoUsers = () => { try { return JSON.parse(localStorage.getItem('apex-demo-db-v2')).users || []; } catch { return []; } };
+const hiddenIds = () => new Set(demoUsers().filter(u => u.role === 'admin').map(u => u.id));
 const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Budapest' });
 const dayBefore = d => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() - 1); return x.toISOString().slice(0, 10); };
 
@@ -189,11 +192,12 @@ const FN = {
   level_pending(d, w, uid) {
     d.lv ??= {}; const s = d.lv[uid] ??= { xp: 0, level: 1, events: [] };
     const pr = lvProgress(s.xp), events = s.events; s.events = [];
-    return { xp: s.xp, level: pr.level, into: pr.into, need: pr.need, next_reward: pr.level >= 100 ? 0 : lvReward(pr.level + 1), events, balance: w.balance };
+    return { xp: s.xp, level: pr.level, into: pr.into, need: pr.need, next_reward: pr.level >= 1000 ? 0 : lvReward(pr.level + 1), events, balance: w.balance };
   },
   casino_last_wins(d, w, uid, { p_limit = 8 }) {
     let users = []; try { users = JSON.parse(localStorage.getItem('apex-demo-db-v2')).users || []; } catch {}
-    return d.rounds.filter(r => LV_GAMES.has(r.game) && r.payout > r.bet).slice(0, Math.min(Math.max(p_limit, 1), 20)).map(r => {
+    const hid = hiddenIds();
+    return d.rounds.filter(r => LV_GAMES.has(r.game) && r.payout > r.bet && !hid.has(r.uid)).slice(0, Math.min(Math.max(p_limit, 1), 20)).map(r => {
       const u = users.find(x => x.id === r.uid) || {};
       return { username: u.username || '?', display_name: u.display_name, color: u.color, game: r.game, bet: r.bet, payout: r.payout, profit: r.payout - r.bet, created_at: r.created_at };
     });
@@ -215,11 +219,12 @@ const FN = {
       const u = users.find(x => x.id === id) || (id === uid ? { username: 'te' } : {});
       const best_win = Math.max(s._b, 0), worst_loss = Math.max(-s._w, 0);
       return { username: u.username || '?', display_name: u.display_name, color: u.color, rounds: s.rounds, wins: s.wins, best_win, worst_loss,
-        net: s.net, wagered: s.wagered, best_mult: s.best_mult, best_game: best_win > 0 ? s.best_game : null, worst_game: worst_loss > 0 ? s.worst_game : null, is_me: id === uid };
+        net: s.net, wagered: s.wagered, best_mult: s.best_mult, best_game: best_win > 0 ? s.best_game : null, worst_game: worst_loss > 0 ? s.worst_game : null, is_me: id === uid, _id: id };
     });
-    const byWin = list.filter(x => x.best_win > 0).sort((a, b) => b.best_win - a.best_win || b.net - a.net);
-    const byLoss = list.filter(x => x.worst_loss > 0).sort((a, b) => b.worst_loss - a.worst_loss || a.net - b.net);
-    return { me: list.find(x => x.is_me) || null, top: byWin[0] || null, runner: byWin[1] || null, loser: byLoss[0] || null, players: list.length, day: day0.toISOString().slice(0, 10) };
+    const hid = hiddenIds(), pub = list.filter(x => !hid.has(x._id));
+    const byWin = pub.filter(x => x.best_win > 0).sort((a, b) => b.best_win - a.best_win || b.net - a.net);
+    const byLoss = pub.filter(x => x.worst_loss > 0).sort((a, b) => b.worst_loss - a.worst_loss || a.net - b.net);
+    return { me: list.find(x => x.is_me) || null, top: byWin[0] || null, runner: byWin[1] || null, loser: byLoss[0] || null, players: pub.length, day: day0.toISOString().slice(0, 10) };
   },
   quest_state(d, w, uid) { const s = questState(d, w, uid); delete s._per; return s; },
   quest_claim(d, w, uid, { p_id }) {
@@ -247,7 +252,8 @@ const FN = {
   },
   level_top(d) {
     let users = []; try { users = JSON.parse(localStorage.getItem('apex-demo-db-v2')).users || []; } catch {}
-    return Object.entries(d.lv || {}).filter(([, s]) => s.xp > 0).sort((a, b) => b[1].xp - a[1].xp).slice(0, 10)
+    const hid = hiddenIds();
+    return Object.entries(d.lv || {}).filter(([id, s]) => s.xp > 0 && !hid.has(id)).sort((a, b) => b[1].xp - a[1].xp).slice(0, 10)
       .map(([id, s]) => { const u = users.find(x => x.id === id) || {}; return { id, username: u.username || '?', display_name: u.display_name, color: u.color, level: s.level, xp: s.xp }; });
   },
   casino_state(d, w, uid) {
@@ -304,7 +310,8 @@ const FN = {
     return res;
   },
   casino_top(d) {
-    return Object.entries(d.w || {}).map(([uid, w]) => ({ username: uid === 'me' ? 'te' : uid.replace(/^u-/, '').slice(0, 8), balance: w.balance, won_total: w.won_total }))
+    const hid = hiddenIds();
+    return Object.entries(d.w || {}).filter(([uid]) => !hid.has(uid)).map(([uid, w]) => ({ username: uid === 'me' ? 'te' : uid.replace(/^u-/, '').slice(0, 8), balance: w.balance, won_total: w.won_total }))
       .sort((a, b) => b.balance - a.balance).slice(0, 10);
   },
   casino_plinko(d, w, uid, { p_bet, p_rows, p_risk }) {

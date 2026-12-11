@@ -1,5 +1,5 @@
 // =====================================================================
-//  Szintrendszer — 100 szint, XP a kaszinós nyereményekből
+//  Szintrendszer — 1000 szint, XP a kaszinós nyereményekből
 //  (supabase/migrations/012_levels.sql). Itt csak megjelenítés:
 //  szint-jelvény, profilkártya-rész, XP-sáv, szintlépés-animáció és hang.
 //  A képletek ugyanazok, mint az adatbázisban.
@@ -8,9 +8,9 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const fmt = n => Math.floor(Number(n) || 0).toLocaleString('hu-HU');
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export const MAX = 100;
+export const MAX = 1000;
 export const need = l => Math.round(150 * Math.pow(Math.max(l, 1), 1.5) / 10) * 10;
-export const reward = l => l * 500 + (l === 100 ? 1e6 : l % 10 === 0 ? l * 5000 : 0);
+export const reward = l => l * 500 + (l % 100 === 0 ? l * 10000 : l % 10 === 0 ? l * 5000 : 0);
 export const xpFor = (bet, payout) => payout <= bet ? 0 : Math.ceil(10 * Math.sqrt(payout - bet) * (bet > 0 && payout >= bet * 10 ? 2 : 1));
 export function progress(xp) {
   let l = 1, rest = Math.max(0, Number(xp) || 0);
@@ -32,8 +32,20 @@ export const TIERS = [
   { min: 80,  name: 'Gyémánt',  icon: '❂', c1: '#c8fbff', c2: '#28b8d8' },
   { min: 90,  name: 'Mitikus',  icon: '☀', c1: '#ffb347', c2: '#e2321c' },
   { min: 100, name: 'Legenda',  icon: '♛', c1: '#ffffff', c2: '#ff4fd8' },
+  // 100 fölött 100 szintenként új rang
+  { min: 200,  name: 'Titán',       icon: '⬢', c1: '#cfe0f5', c2: '#3a4f78' },
+  { min: 300,  name: 'Főnix',       icon: '✷', c1: '#ffc06b', c2: '#d8361a' },
+  { min: 400,  name: 'Sárkány',     icon: '✵', c1: '#7dffb0', c2: '#0a7a5c' },
+  { min: 500,  name: 'Csillagpor',  icon: '✪', c1: '#fff3a8', c2: '#b8861a' },
+  { min: 600,  name: 'Nova',        icon: '✸', c1: '#9fe9ff', c2: '#2a4cff' },
+  { min: 700,  name: 'Galaxis',     icon: '❋', c1: '#e5a8ff', c2: '#3b1a8f' },
+  { min: 800,  name: 'Kozmosz',     icon: '✾', c1: '#ff9ed2', c2: '#6a1478' },
+  { min: 900,  name: 'Végtelen',    icon: '∞', c1: '#a8fff4', c2: '#08607f' },
+  { min: 1000, name: 'Halhatatlan', icon: '♔', c1: '#fff8d6', c2: '#ff8a00' },
 ];
-export const tierIdx = l => Math.min(10, Math.floor(Math.max(1, l) / 10));
+export const tierIdx = l => { l = Math.max(1, l); return l < 100 ? Math.floor(l / 10) : Math.min(TIERS.length - 1, 9 + Math.floor(l / 100)); };
+// CSS osztály: a 100 fölötti rangok a Legenda effektjeit kapják, saját színekkel
+export const tcls = i => i > 10 ? `t10 tx t${i}` : `t${i}`;
 export const tierOf = l => TIERS[tierIdx(l)];
 const lvlOf = p => Math.max(1, Math.min(MAX, Number(p?.level) || progress(p?.xp).level));
 const hasLvl = p => Number(p?.xp) > 0 || Number(p?.level) > 1;
@@ -42,16 +54,16 @@ const hasLvl = p => Number(p?.xp) > 0 || Number(p?.level) > 1;
 export function levelChip(p) {
   if (!hasLvl(p)) return '';
   const l = lvlOf(p), t = tierOf(l);
-  return `<span class="lvx t${tierIdx(l)}" style="--c1:${t.c1};--c2:${t.c2}" title="${t.name} rang · ${l}. szint"><i>${t.icon}</i><b>${l}</b></span>`;
+  return `<span class="lvx ${tcls(tierIdx(l))}" style="--c1:${t.c1};--c2:${t.c2}" title="${t.name} rang · ${l}. szint"><i>${t.icon}</i><b>${l}</b></span>`;
 }
 // profilkártya osztály: a kártya kerete / ragyogása a ranggal együtt nő
-export function cardTierCls(p) { return hasLvl(p) ? ` lv-card t${tierIdx(lvlOf(p))}` : ''; }
+export function cardTierCls(p) { return hasLvl(p) ? ` lv-card ${tcls(tierIdx(lvlOf(p)))}` : ''; }
 export function cardTierStyle(p) { if (!hasLvl(p)) return ''; const t = tierOf(lvlOf(p)); return `--c1:${t.c1};--c2:${t.c2}`; }
 // profilkártya szint-rész
 export function cardLevelHtml(p, self = false) {
   if (!hasLvl(p)) return self ? `<div class="pc-sec lv-sec"><h5>Szint</h5><p class="lv-hint">Nyerj a kaszinóban, és szintet lépsz. Minden szint coint ad, és egyre látványosabb lesz a profilod. 🎰</p></div>` : '';
   const pr = progress(p.xp), t = tierOf(pr.level), ti = tierIdx(pr.level), nt = TIERS[ti + 1];
-  return `<div class="pc-sec lv-sec t${ti}" style="--c1:${t.c1};--c2:${t.c2}">
+  return `<div class="pc-sec lv-sec ${tcls(ti)}" style="--c1:${t.c1};--c2:${t.c2}">
     <div class="lv-row"><span class="lv-emb"><b>${pr.level}</b></span>
       <div class="lv-txt"><b>${t.icon} ${t.name}</b><small>${pr.level >= MAX ? 'Elérte a csúcsot' : `${fmt(pr.into)} / ${fmt(pr.need)} XP`}</small></div></div>
     <div class="lv-bar"><i style="width:${(pr.pct * 100).toFixed(1)}%"></i></div>
@@ -114,7 +126,7 @@ export function mountXpPill(host, { onClick } = {}) {
   function paint(s) {
     const pr = progress(s.xp), t = tierOf(pr.level);
     el.hidden = false;
-    el.className = `lv-pill t${tierIdx(pr.level)}`;
+    el.className = `lv-pill ${tcls(tierIdx(pr.level))}`;
     el.style.cssText = `--c1:${t.c1};--c2:${t.c2}`;
     el.querySelector('i').textContent = t.icon;
     el.querySelector('b').textContent = pr.level;
@@ -164,7 +176,7 @@ function show({ from, to, reward: rw = 0 }) {
   return new Promise(resolve => {
     const t = tierOf(to), ti = tierIdx(to), tierUp = tierIdx(from) !== ti, big = tierUp || to === MAX;
     const box = document.createElement('div');
-    box.className = `lvup t${ti}${big ? ' big' : ''}`;
+    box.className = `lvup ${tcls(ti)}${big ? ' big' : ''}`;
     box.style.cssText = `--c1:${t.c1};--c2:${t.c2}`;
     box.innerHTML = `<canvas></canvas><div class="lvup-rays"></div>
       <div class="lvup-in">
@@ -172,7 +184,7 @@ function show({ from, to, reward: rw = 0 }) {
         <div class="lvup-emb"><svg viewBox="0 0 100 100"><defs><linearGradient id="lvg${ti}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${t.c1}"/><stop offset="1" stop-color="${t.c2}"/></linearGradient></defs><polygon points="50,3 93,27 93,73 50,97 7,73 7,27" fill="url(#lvg${ti})"/><polygon points="50,12 85,32 85,68 50,88 15,68 15,32" fill="rgba(0,0,0,.28)"/></svg><b>${from}</b></div>
         <div class="lvup-tier">${t.icon} ${tierUp ? `Új rang: ${t.name}!` : `${t.name} rang`}</div>
         ${rw ? `<div class="lvup-rw"><span class="lvup-coin"></span>+<b>0</b> coin</div>` : ''}
-        ${big ? `<div class="lvup-perk">${to === MAX ? 'Legenda lettél. A profilod mostantól szivárványban ragyog.' : 'A profilkártyád és a szint-jelvényed új külsőt kapott.'}</div>` : ''}
+        ${big ? `<div class="lvup-perk">${to === MAX ? 'Halhatatlan lettél. Elérted a legmagasabb szintet!' : ti === 10 ? 'Legenda lettél. A profilod mostantól szivárványban ragyog.' : 'A profilkártyád és a szint-jelvényed új külsőt kapott.'}</div>` : ''}
         <small class="lvup-tap">Kattints a folytatáshoz</small>
       </div>`;
     document.body.append(box);
@@ -248,11 +260,11 @@ export function openLadder(state, top = []) {
     <button class="lv-x" type="button" aria-label="Bezárás">×</button>
     <h3>Szintek és rangok</h3>
     <p class="lv-how">XP-t a kaszinóban kapsz, ha <b>nyersz</b> egy játékban. Minél nagyobb a nyeremény, annál több XP; 10× vagy nagyobb szorzónál <b>duplán</b>. Minden szintlépés <b>coint</b> ad, minden 10. szint nagy bónuszt, és új rangot, amitől a profilkártyád és a jelvényed egyre látványosabb.</p>
-    <div class="lv-me t${ti}" style="--c1:${tierOf(pr.level).c1};--c2:${tierOf(pr.level).c2}">${cardLevelHtml({ xp: state?.xp || 0, level: pr.level }, true)}</div>
-    <div class="lv-ladder">${TIERS.map((t, i) => `<div class="lv-step t${i}${i === ti ? ' cur' : ''}${i < ti ? ' done' : ''}" style="--c1:${t.c1};--c2:${t.c2}">
-      <span class="lvx t${i}" style="--c1:${t.c1};--c2:${t.c2}"><i>${t.icon}</i><b>${t.min}</b></span>
+    <div class="lv-me ${tcls(ti)}" style="--c1:${tierOf(pr.level).c1};--c2:${tierOf(pr.level).c2}">${cardLevelHtml({ xp: state?.xp || 0, level: pr.level }, true)}</div>
+    <div class="lv-ladder">${TIERS.map((t, i) => `<div class="lv-step ${tcls(i)}${i === ti ? ' cur' : ''}${i < ti ? ' done' : ''}" style="--c1:${t.c1};--c2:${t.c2}">
+      <span class="lvx ${tcls(i)}" style="--c1:${t.c1};--c2:${t.c2}"><i>${t.icon}</i><b>${t.min}</b></span>
       <b>${t.name}</b><small>${t.min === 1 ? 'Kezdő rang' : `Rangbónusz: +${fmt(reward(t.min))} coin`}</small></div>`).join('')}</div>
-    ${top.length ? `<h4>Legmagasabb szintűek</h4><ol class="lv-top">${top.map(u => { const t = tierOf(u.level); return `<li><span class="lvx t${tierIdx(u.level)}" style="--c1:${t.c1};--c2:${t.c2}"><i>${t.icon}</i><b>${u.level}</b></span><b style="color:${esc(u.color || 'inherit')}">${esc(u.display_name || u.username)}</b><small>${fmt(u.xp)} XP</small></li>`; }).join('')}</ol>` : ''}
+    ${top.length ? `<h4>Legmagasabb szintűek</h4><ol class="lv-top">${top.map(u => { const t = tierOf(u.level); return `<li><span class="lvx ${tcls(tierIdx(u.level))}" style="--c1:${t.c1};--c2:${t.c2}"><i>${t.icon}</i><b>${u.level}</b></span><b style="color:${esc(u.color || 'inherit')}">${esc(u.display_name || u.username)}</b><small>${fmt(u.xp)} XP</small></li>`; }).join('')}</ol>` : ''}
   </div>`;
   document.body.append(box);
   const close = () => box.remove();
