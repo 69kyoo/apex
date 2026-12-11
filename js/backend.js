@@ -181,6 +181,18 @@ async function makeSupabase() {
       buy: async item => ok(await sb.rpc('cosm_buy', { p_item: item })),
       equip: async (slot, item) => ok(await sb.rpc('cosm_equip', { p_slot: slot, p_item: item })),
     },
+    // Privát üzenetek (supabase/migrations/022_direct_messages.sql)
+    dm: {
+      threads: async () => ok(await sb.rpc('dm_threads')),
+      history: async (peer, limit = 80) => ok(await sb.rpc('dm_history', { p_peer: peer, p_limit: limit })),
+      send: async (peer, content) => ok(await sb.from('direct_messages').insert({ recipient: peer, content }).select().single()),
+      read: async peer => ok(await sb.rpc('dm_read', { p_peer: peer })),
+      live(onMessage) {
+        return sb.channel('apex-dm-' + Math.random().toString(36).slice(2))
+          .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'direct_messages' }, ({ new: m }) => onMessage?.(m))
+          .subscribe();
+      },
+    },
     forget(id) { id ? profileCache.delete(id) : profileCache.clear(); rolesCache = null; },
     async channels() { return ok(await sb.from('channels').select('*').order('sort')); },
     async messages(channelId, limit = 80) {
@@ -447,6 +459,42 @@ function makeDemo() {
         return { slot, item };
       },
     },
+    dm: (() => {
+      const pair = (m, me, peer) => (m.sender === me && m.recipient === peer) || (m.sender === peer && m.recipient === me);
+      const put = (db, m) => { db.dms ||= []; db.dms.push(m); save(db); emit({ type: 'dm', m }); return m; };
+      return {
+        async threads() {
+          const db = load(), me = meId(), by = new Map();
+          for (const m of db.dms || []) {
+            if (m.sender !== me && m.recipient !== me) continue;
+            const peer = m.sender === me ? m.recipient : m.sender, t = by.get(peer) || { peer, unread: 0 };
+            Object.assign(t, { last_content: m.content, last_at: m.created_at, last_from_me: m.sender === me });
+            if (m.recipient === me && !m.read_at) t.unread++;
+            by.set(peer, t);
+          }
+          return [...by.values()].sort((x, y) => y.last_at.localeCompare(x.last_at));
+        },
+        async history(peer, limit = 80) { const me = meId(); return (load().dms || []).filter(m => pair(m, me, peer)).slice(-limit); },
+        async send(peer, content) {
+          const db = load(), u = db.users.find(x => x.id === meId());
+          if (u?.muted_until && new Date(u.muted_until) > new Date()) throw new Error('row-level security');
+          const m = put(db, { id: ++db.seq, sender: meId(), recipient: peer, content, created_at: new Date().toISOString(), read_at: null });
+          // a demó-botok néha visszaírnak
+          const bot = db.users.find(x => x.id === peer && !x.pw);
+          if (bot && Math.random() < .8) setTimeout(() => {
+            const d = load(), lines = ['Szia! 👋', 'Na, mennyit nyertél ma? 😄', 'Épp a rulettnél vagyok, majd írok!', 'Haha, jó! 😂', 'Most nem érek rá, műszak van.', 'Küldj egy kis coint, és megbocsátok. 🪙'];
+            put(d, { id: ++d.seq, sender: peer, recipient: meId(), content: lines[Math.floor(Math.random() * lines.length)], created_at: new Date().toISOString(), read_at: null });
+          }, 2200 + Math.random() * 2500);
+          return m;
+        },
+        async read(peer) { const db = load(), me = meId(); let n = 0; for (const m of db.dms || []) if (m.recipient === me && m.sender === peer && !m.read_at) { m.read_at = new Date().toISOString(); n++; } save(db); return n; },
+        live(onMessage) {
+          const fn = ev => { if (ev.type === 'dm' && (ev.m.sender === meId() || ev.m.recipient === meId())) onMessage?.(ev.m); };
+          listeners.add(fn);
+          return { unsubscribe: () => listeners.delete(fn) };
+        },
+      };
+    })(),
     forget() {},
     async channels() { const db = load(), me = deco(db.users.find(u => u.id === meId())); return db.channels.filter(c => c.min_rank <= (me?.rank || 0)).sort((a, b) => a.sort - b.sort); },
     async messages(channelId, limit = 80) { const db = load(); return db.messages.filter(m => m.channel_id === channelId).slice(-limit).map(m => full(db, m)); },

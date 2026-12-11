@@ -1,22 +1,28 @@
 // =====================================================================
-//  KASZINÓ CHAT — lebegő, elrejthető nyilvános chatdoboz.
-//  A meglévő üzenet-rendszert használja, a 'kaszino' csatornán.
+//  KASZINÓ CHAT — lebegő, elrejthető chatdoboz két füllel:
+//   · Közös: nyilvános chat a 'kaszino' csatornán
+//   · Privát: kétszemélyes üzenetek (022_direct_messages.sql)
 // =====================================================================
 import { api } from '../backend.js';
 import { esc, toast, sfx, reduce } from './core.js';
+import { nameHtml, badgeOf } from '../cosmetics.js';
+import { avatarHtml, dname, allUsers, profileOf } from './social.js';
 
 const CH = 'kaszino';
 const KEY = 'apex-cz-chat';
 const QUICK = ['🎰', '💰', '🔥', '🍀', '😭', '🚀', '👑', '💎'];
 
-const dname = p => p?.display_name || p?.username || 'Rendszer';
-const initials = n => String(n).split(/[\s._-]+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
 const hhmm = t => new Date(t).toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' });
-const avatar = p => p?.avatar_url
-  ? `<span class="cc-av" style="--uc:${esc(p.color || '#7c5cff')}"><img src="${esc(p.avatar_url)}" alt="" loading="lazy"></span>`
-  : `<span class="cc-av" style="--uc:${esc(p?.color || '#7c5cff')};background:${esc(p?.color || '#7c5cff')}">${esc(initials(dname(p)))}</span>`;
+const when = t => {
+  const d = new Date(t), now = new Date();
+  if (d.toDateString() === now.toDateString()) return hhmm(t);
+  const y = new Date(now); y.setDate(now.getDate() - 1);
+  return d.toDateString() === y.toDateString() ? 'tegnap' : d.toLocaleDateString('hu-HU', { month: 'short', day: 'numeric' });
+};
+const av = (p, extra = '') => p?.id ? `<button type="button" class="cc-avb${extra}" data-uid="${esc(p.id)}" aria-label="${esc(dname(p))} profilja">${avatarHtml(p, 'cc-av')}</button>` : `<span class="cc-avb${extra}">${avatarHtml(p, 'cc-av')}</span>`;
+const SEND_SVG = '<svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2.5-6.5z" fill="currentColor"/></svg>';
 
-export function mountChat(me) {
+export function mountChat(me, { getOnline } = {}) {
   const root = document.createElement('div');
   root.className = 'cc';
   root.innerHTML = `
@@ -26,13 +32,40 @@ export function mountChat(me) {
         <div class="cc-title"><span class="cc-ic" aria-hidden="true">🎰</span><div><b>Kaszinó chat</b><small><i class="cc-live"></i><span id="ccOnline">csatlakozás…</span></small></div></div>
         <button class="cc-x" type="button" aria-label="Chat elrejtése" title="Elrejtés (Esc)"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       </header>
-      <ol class="cc-list" id="ccList" aria-live="polite"><li class="cc-empty">Betöltés…</li></ol>
-      <div class="cc-typing" id="ccTyping" aria-live="polite"></div>
-      <div class="cc-quick">${QUICK.map(e => `<button type="button" data-e="${e}" aria-label="${e} beszúrása">${e}</button>`).join('')}</div>
-      <form class="cc-form" autocomplete="off">
-        <input id="ccInput" type="text" maxlength="500" placeholder="Írj valamit a kaszinónak…" aria-label="Üzenet">
-        <button class="cc-send" type="submit" aria-label="Küldés"><svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2.5-6.5z" fill="currentColor"/></svg></button>
-      </form>
+      <nav class="cc-tabs" role="tablist">
+        <button type="button" role="tab" data-tab="pub" aria-selected="true">🎰 Közös <b class="cc-tn" id="ccPubN" hidden></b></button>
+        <button type="button" role="tab" data-tab="dm" aria-selected="false">✉️ Privát <b class="cc-tn" id="ccDmN" hidden></b></button>
+        <i class="cc-tabind" aria-hidden="true"></i>
+      </nav>
+      <div class="cc-views">
+        <div class="cc-view pub" role="tabpanel">
+          <ol class="cc-list" id="ccList" aria-live="polite"><li class="cc-empty">Betöltés…</li></ol>
+          <div class="cc-typing" id="ccTyping" aria-live="polite"></div>
+          <div class="cc-quick">${QUICK.map(e => `<button type="button" data-e="${e}" aria-label="${e} beszúrása">${e}</button>`).join('')}</div>
+          <form class="cc-form" id="ccPubForm" autocomplete="off">
+            <input id="ccInput" type="text" maxlength="500" placeholder="Írj valamit a kaszinónak…" aria-label="Üzenet a közös chatbe">
+            <button class="cc-send" type="submit" aria-label="Küldés">${SEND_SVG}</button>
+          </form>
+        </div>
+        <div class="cc-view dm" role="tabpanel">
+          <div class="cc-threads">
+            <div class="cc-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M16 16l4 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+              <input id="ccFind" type="search" placeholder="Kinek írnál? Keress név szerint…" aria-label="Keresés a tagok között" autocomplete="off"></div>
+            <ul class="cc-tl" id="ccTl"><li class="cc-empty">Betöltés…</li></ul>
+          </div>
+          <div class="cc-conv" aria-hidden="true">
+            <div class="cc-chead">
+              <button class="cc-back" type="button" aria-label="Vissza a beszélgetésekhez"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+              <div class="cc-cwho" id="ccWho"></div>
+            </div>
+            <ol class="cc-list" id="ccDmList" aria-live="polite"></ol>
+            <form class="cc-form" id="ccDmForm" autocomplete="off">
+              <input id="ccDmInput" type="text" maxlength="1000" placeholder="Privát üzenet…" aria-label="Privát üzenet">
+              <button class="cc-send" type="submit" aria-label="Küldés">${SEND_SVG}</button>
+            </form>
+          </div>
+        </div>
+      </div>
     </section>
     <div class="cc-peek" id="ccPeek" aria-hidden="true"></div>
     <button class="cc-fab" id="ccFab" type="button" aria-label="Kaszinó chat megnyitása" aria-expanded="false" aria-controls="ccPanel">
@@ -43,15 +76,18 @@ export function mountChat(me) {
     </button>`;
   document.body.append(root);
 
-  const panel = root.querySelector('.cc-panel'), list = root.querySelector('#ccList'), fab = root.querySelector('#ccFab');
-  const badge = root.querySelector('#ccBadge'), input = root.querySelector('#ccInput'), form = root.querySelector('.cc-form');
-  const typingEl = root.querySelector('#ccTyping'), onlineEl = root.querySelector('#ccOnline'), peek = root.querySelector('#ccPeek');
-  const seen = new Set();
-  let open = false, unread = 0, lastUser = null, lastAt = 0, peekTimer = 0, typingSent = 0;
-  const typers = new Map();
-  let room = null;
+  const q = s => root.querySelector(s);
+  const panel = q('.cc-panel'), list = q('#ccList'), fab = q('#ccFab'), badge = q('#ccBadge');
+  const input = q('#ccInput'), typingEl = q('#ccTyping'), onlineEl = q('#ccOnline'), peek = q('#ccPeek');
+  const tl = q('#ccTl'), find = q('#ccFind'), conv = q('.cc-conv'), dmList = q('#ccDmList'), dmInput = q('#ccDmInput'), who = q('#ccWho');
+  // fókuszáláskor a böngésző ne görgesse oldalra a panelt
+  panel.addEventListener('scroll', () => { panel.scrollLeft = 0; panel.scrollTop = 0; });
+  q('.cc-views').addEventListener('scroll', e => { e.currentTarget.scrollLeft = 0; });
+  const seen = new Set(), dmSeen = new Set(), typers = new Map(), threads = new Map();
+  let open = false, tab = 'pub', peer = null, pubUnread = 0, lastUser = null, lastAt = 0, dmLastUser = null, dmLastAt = 0;
+  let peekTimer = 0, typingSent = 0, room = null;
 
-  // ---------------------------------------------------------------- nyitás / zárás
+  // ---------------------------------------------------------------- nyitás / zárás, fülek
   function setOpen(v, { focus = true } = {}) {
     open = v;
     root.classList.toggle('open', v);
@@ -60,94 +96,115 @@ export function mountChat(me) {
     fab.setAttribute('aria-label', v ? 'Kaszinó chat elrejtése' : 'Kaszinó chat megnyitása');
     localStorage.setItem(KEY, v ? '1' : '0');
     if (v) {
-      unread = 0; renderBadge(); hidePeek();
-      requestAnimationFrame(() => { list.scrollTop = list.scrollHeight; });
-      if (focus && matchMedia('(pointer:fine)').matches) setTimeout(() => input.focus(), 260);
-    } else input.blur();
+      hidePeek();
+      if (tab === 'pub') { pubUnread = 0; requestAnimationFrame(() => { list.scrollTop = list.scrollHeight; }); }
+      if (tab === 'dm' && peer) markRead(peer);
+      counts();
+      if (focus && matchMedia('(pointer:fine)').matches) setTimeout(() => (tab === 'pub' ? input : peer ? dmInput : find).focus({ preventScroll: true }), 260);
+    } else document.activeElement?.blur?.();
     sfx.tick?.(v ? 1.25 : .85);
   }
+  function setTab(t) {
+    tab = t;
+    root.classList.toggle('dm', t === 'dm');
+    root.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === t)));
+    if (t === 'pub') { pubUnread = 0; requestAnimationFrame(() => { list.scrollTop = list.scrollHeight; }); }
+    if (t === 'dm') { if (peer) markRead(peer); else renderThreads(); }
+    counts();
+    sfx.tick?.(1.1);
+  }
   fab.addEventListener('click', () => setOpen(!open));
-  root.querySelector('.cc-x').addEventListener('click', () => setOpen(false));
-  addEventListener('keydown', e => { if (e.key === 'Escape' && open && !document.querySelector('.modal')) setOpen(false); });
+  q('.cc-x').addEventListener('click', () => setOpen(false));
+  q('.cc-tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b && b.dataset.tab !== tab) setTab(b.dataset.tab); });
+  addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || !open || document.getElementById('modal') || document.querySelector('.modal')) return;
+    if (tab === 'dm' && peer) closeConv(); else setOpen(false);
+  });
 
-  function renderBadge() {
-    badge.hidden = !unread;
-    badge.textContent = unread > 99 ? '99+' : unread;
-    if (unread) { badge.classList.remove('bump'); void badge.offsetWidth; badge.classList.add('bump'); }
+  const dmUnread = () => [...threads.values()].reduce((s, t) => s + (t.unread || 0), 0);
+  function setNum(el, n) { el.hidden = !n; el.textContent = n > 99 ? '99+' : n; }
+  function counts() {
+    const d = dmUnread(), total = pubUnread + d;
+    setNum(q('#ccPubN'), pubUnread); setNum(q('#ccDmN'), d);
+    const was = badge.textContent;
+    setNum(badge, total);
+    if (total && String(total) !== was) { badge.classList.remove('bump'); void badge.offsetWidth; badge.classList.add('bump'); }
   }
   function hidePeek() { clearTimeout(peekTimer); peek.classList.remove('show'); }
-  function showPeek(m) {
-    peek.innerHTML = `${avatar(m.profile)}<div><b style="color:${esc(m.profile?.color || '#ffc93c')}">${esc(dname(m.profile))}</b><p>${esc(m.content)}</p></div>`;
+  function showPeek(p, text, dm) {
+    peek.innerHTML = `${avatarHtml(p, 'cc-av')}<div><b style="color:${esc(p?.color || '#ffc93c')}">${dm ? '✉️ ' : ''}${esc(dname(p))}</b><p>${esc(text)}</p></div>`;
+    peek.dataset.peer = dm ? p?.id || '' : '';
     peek.classList.remove('show'); void peek.offsetWidth; peek.classList.add('show');
     clearTimeout(peekTimer); peekTimer = setTimeout(hidePeek, 4200);
   }
-  peek.addEventListener('click', () => setOpen(true));
+  peek.addEventListener('click', () => { const id = peek.dataset.peer; setOpen(true); id ? openDm(id) : setTab('pub'); });
+  function nudge() { fab.classList.remove('wiggle'); void fab.offsetWidth; fab.classList.add('wiggle'); }
 
-  // ---------------------------------------------------------------- üzenetek
-  function row(m, animate) {
-    const mine = m.user_id === me.id, sys = !m.user_id;
-    const t = new Date(m.created_at).getTime();
-    const cont = !sys && m.user_id === lastUser && t - lastAt < 3 * 60e3;
-    lastUser = sys ? null : m.user_id; lastAt = t;
+  // ---------------------------------------------------------------- üzenet-sor (közös és privát is)
+  function msgRow(m, { mine, prof, cont, animate }) {
     const li = document.createElement('li');
-    li.className = `cc-msg${mine ? ' me' : ''}${sys ? ' sys' : ''}${cont ? ' cont' : ''}${animate && !reduce ? ' pop' : ''}`;
+    li.className = `cc-msg${mine ? ' me' : ''}${cont ? ' cont' : ''}${animate && !reduce ? ' pop' : ''}`;
     li.dataset.id = m.id;
-    if (sys) li.innerHTML = `<p>${esc(m.content)}</p>`;
-    else li.innerHTML = `${cont ? '<span class="cc-av ghost"></span>' : avatar(m.profile)}
-      <div class="cc-body">${cont ? '' : `<div class="cc-meta"><b style="color:${esc(m.profile?.color || '#c9bfff')}">${esc(dname(m.profile))}</b>${m.profile?.role_label ? `<em>${esc(m.profile.role_label)}</em>` : ''}<time>${hhmm(m.created_at)}</time></div>`}
+    li.innerHTML = `${cont ? '<span class="cc-avb ghost"></span>' : av(prof)}
+      <div class="cc-body">${cont ? '' : `<div class="cc-meta"><b${prof?.id ? ` data-uid="${esc(prof.id)}"` : ''}>${nameHtml(prof || {}, dname(prof))}</b>${badgeOf(prof || {})}${prof?.role_label && !mine ? `<em>${esc(prof.role_label)}</em>` : ''}<time>${hhmm(m.created_at)}</time></div>`}
       <p class="cc-bub">${esc(m.content)}</p></div>`;
     return li;
   }
-  function add(m, animate = true) {
+  function scrollIn(el, mine, animate) {
+    const near = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+    if (near || mine) el.scrollTo({ top: el.scrollHeight, behavior: animate && !reduce ? 'smooth' : 'auto' });
+  }
+
+  // ---------------------------------------------------------------- KÖZÖS
+  function addPub(m, animate = true) {
     if (seen.has(m.id)) return;
     seen.add(m.id);
     list.querySelector('.cc-empty')?.remove();
-    const near = list.scrollHeight - list.scrollTop - list.clientHeight < 90;
-    const li = row(m, animate);
+    let li;
+    if (!m.user_id) { li = document.createElement('li'); li.className = 'cc-msg sys' + (animate && !reduce ? ' pop' : ''); li.innerHTML = `<p>${esc(m.content)}</p>`; lastUser = null; }
+    else {
+      const t = new Date(m.created_at).getTime(), cont = m.user_id === lastUser && t - lastAt < 3 * 60e3;
+      lastUser = m.user_id; lastAt = t;
+      li = msgRow(m, { mine: m.user_id === me.id, prof: m.user_id === me.id ? me : m.profile, cont, animate });
+    }
     list.append(li);
     while (list.children.length > 120) list.firstElementChild.remove();
-    if (near || m.user_id === me.id) list.scrollTo({ top: list.scrollHeight, behavior: animate && !reduce ? 'smooth' : 'auto' });
+    scrollIn(list, m.user_id === me.id, animate);
     if (animate && m.user_id !== me.id) {
       clearTyper(m.user_id);
-      if (!open) { unread++; renderBadge(); fab.classList.remove('wiggle'); void fab.offsetWidth; fab.classList.add('wiggle'); showPeek(m); }
+      if (!(open && tab === 'pub')) { pubUnread++; counts(); if (!open) { nudge(); showPeek(m.profile, m.content, false); } }
       sfx.peg?.();
     }
   }
-
   (async () => {
     try {
       const rows = await api.messages(CH, 60);
       list.innerHTML = rows.length ? '' : '<li class="cc-empty"><span>🃏</span>Még csend van. Köszönj be elsőként!</li>';
-      rows.forEach(m => add(m, false));
+      rows.forEach(m => addPub(m, false));
       list.scrollTop = list.scrollHeight;
     } catch {
       list.innerHTML = '<li class="cc-empty"><span>⚠️</span>A kaszinó chat még nincs bekapcsolva.</li>';
     }
   })();
-
   api.live({
-    onMessage: m => { if (m.channel_id === CH) add(m); },
+    onMessage: m => { if (m.channel_id === CH) addPub(m); },
     onDelete: id => { const li = list.querySelector(`[data-id="${CSS.escape(String(id))}"]`); if (li) { li.classList.add('gone'); setTimeout(() => li.remove(), 320); } },
   });
 
-  // ---------------------------------------------------------------- küldés
-  form.addEventListener('submit', async e => {
+  const muteMsg = err => /row-level|security|policy/i.test(err?.message || '') ? '🤐 Most le vagy némítva, nem írhatsz.' : 'Nem sikerült elküldeni. Próbáld újra.';
+  q('#ccPubForm').addEventListener('submit', async e => {
     e.preventDefault();
     const text = input.value.trim();
-    if (!text) { input.focus(); return; }
-    input.value = '';
-    burst();
+    if (!text) { input.focus({ preventScroll: true }); return; }
+    input.value = ''; burst(e.target);
     try { await api.send(CH, text.slice(0, 500)); }
-    catch (err) {
-      input.value = text;
-      toast(/row-level|security|policy/i.test(err?.message || '') ? '🤐 Most le vagy némítva, nem írhatsz.' : 'Nem sikerült elküldeni. Próbáld újra.', 'err');
-    }
+    catch (err) { input.value = text; toast(muteMsg(err), 'err'); }
   });
-  root.querySelector('.cc-quick').addEventListener('click', e => {
+  q('.cc-quick').addEventListener('click', e => {
     const b = e.target.closest('[data-e]'); if (!b) return;
     const s = input.selectionStart ?? input.value.length;
     input.value = (input.value.slice(0, s) + b.dataset.e + input.value.slice(input.selectionEnd ?? s)).slice(0, 500);
-    input.focus(); input.setSelectionRange(s + b.dataset.e.length, s + b.dataset.e.length);
+    input.focus({ preventScroll: true }); input.setSelectionRange(s + b.dataset.e.length, s + b.dataset.e.length);
     b.classList.remove('hop'); void b.offsetWidth; b.classList.add('hop');
   });
   input.addEventListener('input', () => {
@@ -155,10 +212,119 @@ export function mountChat(me) {
     if (input.value && t - typingSent > 2500) { typingSent = t; room?.typing(CH); }
   });
 
-  // kis szikraeső a küldés gombból
-  function burst() {
+  // ---------------------------------------------------------------- PRIVÁT
+  const onlineOf = id => (getOnline?.() || []).find(p => p.id === id);
+  const statusHtml = id => { const o = onlineOf(id); return o ? `<span class="cc-st ${o.where === 'casino' ? 'cas' : 'on'}">${o.where === 'casino' ? `🎰 ${esc(o.game || 'Kaszinóban')}` : '● Online'}</span>` : '<span class="cc-st">Offline</span>'; };
+
+  async function loadThreads() {
+    try {
+      const rows = await api.dm.threads();
+      threads.clear(); rows.forEach(t => threads.set(t.peer, t));
+      counts(); if (tab === 'dm' && !peer) renderThreads();
+    } catch { tl.innerHTML = '<li class="cc-empty"><span>⚠️</span>A privát üzenetek még nincsenek bekapcsolva.</li>'; threads.clear(); }
+  }
+  async function renderThreads() {
+    const users = await allUsers(), f = find.value.trim().toLowerCase();
+    const match = u => !f || [dname(u), u.username, u.role_label].some(x => x?.toLowerCase().includes(f));
+    const ts = [...threads.values()].sort((a, b) => String(b.last_at).localeCompare(String(a.last_at)));
+    const withT = new Set(ts.map(t => t.peer));
+    const rowsT = (await Promise.all(ts.map(async t => ({ t, u: users.find(x => x.id === t.peer) || await profileOf(t.peer) })))).filter(x => x.u && match(x.u));
+    const rest = users.filter(u => u.id !== me.id && !withT.has(u.id) && match(u))
+      .sort((a, b) => !!onlineOf(b.id) - !!onlineOf(a.id) || dname(a).localeCompare(dname(b), 'hu'));
+    const item = (u, t, i) => `<li style="--d:${Math.min(i, 12) * 30}ms"><button type="button" class="cc-th${t?.unread ? ' new' : ''}" data-peer="${esc(u.id)}">
+        <span class="cc-avw">${avatarHtml(u, 'cc-av')}${onlineOf(u.id) ? `<i class="${onlineOf(u.id).where === 'casino' ? 'cas' : ''}"></i>` : ''}</span>
+        <span class="cc-tt"><b>${nameHtml(u, dname(u))}</b><small>${t ? `${t.last_from_me ? 'Te: ' : ''}${esc(t.last_content)}` : esc(onlineOf(u.id)?.where === 'casino' ? `🎰 ${onlineOf(u.id).game || 'Kaszinóban'}` : u.role_label || '')}</small></span>
+        ${t ? `<span class="cc-tm"><time>${when(t.last_at)}</time>${t.unread ? `<b>${t.unread}</b>` : ''}</span>` : '<span class="cc-tm"><em>Írj neki</em></span>'}
+      </button></li>`;
+    let i = 0;
+    tl.innerHTML = (rowsT.length ? `<li class="cc-sep">Beszélgetések</li>${rowsT.map(x => item(x.u, x.t, i++)).join('')}` : '')
+      + (rest.length ? `<li class="cc-sep">${f ? 'Találatok' : 'Új beszélgetés'}</li>${rest.map(u => item(u, null, i++)).join('')}` : '')
+      || `<li class="cc-empty"><span>🔍</span>${f ? 'Nincs ilyen nevű tag.' : 'Még nincs kinek írni.'}</li>`;
+  }
+  find.addEventListener('input', () => renderThreads());
+  tl.addEventListener('click', e => { const b = e.target.closest('[data-peer]'); if (b) openDm(b.dataset.peer); });
+
+  async function openConv(id) {
+    peer = id; dmSeen.clear(); dmLastUser = null;
+    const p = await profileOf(id); cacheProf = p;
+    who.innerHTML = `${av(p)}<div><b data-uid="${esc(id)}">${nameHtml(p || {}, dname(p))}</b>${statusHtml(id)}</div>`;
+    root.classList.add('conv'); conv.setAttribute('aria-hidden', 'false');
+    dmList.innerHTML = '<li class="cc-empty">Betöltés…</li>';
+    try {
+      const rows = await api.dm.history(id, 80);
+      if (peer !== id) return;
+      dmList.innerHTML = rows.length ? '' : `<li class="cc-empty"><span>👋</span>Itt kezdődik a privát beszélgetésetek ${esc(dname(p))} nevű taggal. Csak ti ketten látjátok.</li>`;
+      rows.forEach(m => addDmRow(m, false));
+      dmList.scrollTop = dmList.scrollHeight;
+      markRead(id);
+    } catch { dmList.innerHTML = '<li class="cc-empty"><span>⚠️</span>A privát üzenetek még nincsenek bekapcsolva.</li>'; }
+    if (open && matchMedia('(pointer:fine)').matches) setTimeout(() => dmInput.focus({ preventScroll: true }), 200);
+  }
+  function closeConv() {
+    peer = null; root.classList.remove('conv'); conv.setAttribute('aria-hidden', 'true');
+    renderThreads(); find.focus({ preventScroll: true });
+  }
+  q('.cc-back').addEventListener('click', closeConv);
+
+  function addDmRow(m, animate) {
+    if (dmSeen.has(m.id)) return;
+    dmSeen.add(m.id);
+    dmList.querySelector('.cc-empty')?.remove();
+    const mine = m.sender === me.id, t = new Date(m.created_at).getTime(), cont = m.sender === dmLastUser && t - dmLastAt < 3 * 60e3;
+    dmLastUser = m.sender; dmLastAt = t;
+    const prof = mine ? me : null;
+    const li = msgRow(m, { mine, prof: prof || cacheProf, cont, animate });
+    dmList.append(li);
+    scrollIn(dmList, mine, animate);
+  }
+  let cacheProf = null;
+  async function markRead(id) {
+    const t = threads.get(id);
+    if (t?.unread) { t.unread = 0; counts(); }
+    api.dm.read(id).catch(() => {});
+  }
+  async function onDm(m) {
+    const mine = m.sender === me.id, other = mine ? m.recipient : m.sender;
+    const t = threads.get(other) || { peer: other, unread: 0 };
+    Object.assign(t, { last_content: m.content, last_at: m.created_at, last_from_me: mine });
+    const viewing = open && tab === 'dm' && peer === other;
+    if (!mine && !viewing) t.unread = (t.unread || 0) + 1;
+    threads.set(other, t);
+    if (peer === other) { addDmRow(m, true); if (viewing && !mine) markRead(other); }
+    else if (tab === 'dm' && !peer) renderThreads();
+    counts();
+    if (!mine && !viewing) {
+      const p = await profileOf(other);
+      nudge(); if (!open || tab !== 'dm') showPeek(p, m.content, true);
+      sfx.win?.();
+    }
+  }
+  q('#ccDmForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const text = dmInput.value.trim();
+    if (!text || !peer) { dmInput.focus({ preventScroll: true }); return; }
+    dmInput.value = ''; burst(e.target);
+    try {
+      const m = await api.dm.send(peer, text.slice(0, 1000));
+      if (m) onDm(m);
+    } catch (err) { dmInput.value = text; toast(muteMsg(err), 'err'); }
+  });
+
+  async function openDm(id) {
+    if (!id || id === me.id) return;
+    cacheProf = await profileOf(id);
+    if (!open) setOpen(true, { focus: false });
+    if (tab !== 'dm') setTab('dm');
+    await openConv(id);
+  }
+
+  loadThreads();
+  api.dm.live(m => onDm(m));
+
+  // ---------------------------------------------------------------- szikraeső a küldés gombból
+  function burst(formEl) {
     if (reduce) return;
-    const btn = root.querySelector('.cc-send'), r = btn.getBoundingClientRect();
+    const btn = formEl.querySelector('.cc-send'), r = btn.getBoundingClientRect();
     btn.classList.remove('fire'); void btn.offsetWidth; btn.classList.add('fire');
     const cols = ['#ffc93c', '#ff4fa3', '#3ef0c8', '#7c5cff', '#fff'];
     for (let i = 0; i < 14; i++) {
@@ -171,7 +337,7 @@ export function mountChat(me) {
     }
   }
 
-  // ---------------------------------------------------------------- jelenlét és gépelés (a kaszinó szobából)
+  // ---------------------------------------------------------------- jelenlét és gépelés
   function renderTyping() {
     const names = [...typers.values()].map(t => t.display_name || t.username);
     typingEl.innerHTML = names.length ? `<span>${esc(names.slice(0, 2).join(', '))}${names.length > 2 ? ` +${names.length - 2}` : ''} ír</span><i></i><i></i><i></i>` : '';
@@ -183,8 +349,8 @@ export function mountChat(me) {
     attach(r) { room = r; },
     presence(listIn) {
       const uniq = [...new Map(listIn.filter(Boolean).map(p => [p.id, p])).values()];
-      const cas = uniq.filter(p => p.where === 'casino').length;
-      onlineEl.textContent = `${cas} a kaszinóban · ${uniq.length} online`;
+      onlineEl.textContent = `${uniq.filter(p => p.where === 'casino').length} a kaszinóban · ${uniq.length} online`;
+      if (peer) { const s = who.querySelector('.cc-st'); if (s) s.outerHTML = statusHtml(peer); }
     },
     typing(t) {
       if (t.id === me.id || t.channel !== CH) return;
@@ -192,6 +358,7 @@ export function mountChat(me) {
       typers.set(t.id, { ...t, timer: setTimeout(() => clearTyper(t.id), 3500) });
       renderTyping();
     },
+    openDm,
     restore() { if (localStorage.getItem(KEY) === '1') setOpen(true, { focus: false }); },
   };
 }

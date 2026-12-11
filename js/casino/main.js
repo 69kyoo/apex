@@ -7,6 +7,7 @@ import { mountXpPill, levelWatcher, openLadder, progress as lvProgress, tierOf a
 import { payModal, transfersCard, checkInbox, freespinSection, freespinModal, startCountdowns } from './extras.js';
 import { questSections, questWatcher, ACH } from './quests.js';
 import { mountChat } from './chat.js';
+import { mountSocial, openCosmShop, openTrollShop } from './social.js';
 
 const GAMES = {
   plinko:    { title: 'Vagyon-Plinko',   sub: 'Ejtsd le a golyót, és nézd, hova gurul a közös pénz.',              load: () => import('./games/plinko.js') },
@@ -41,8 +42,9 @@ const me = await api.me().catch(() => null);
 if (!me) { location.replace('index.html'); throw new Error('nincs belépve'); }
 const view = $('#view');
 // a chat online-listáján látszódjon, hogy épp kaszinózunk (és mit)
-const chat = mountChat(me);
-const room = api.room(me, { onPresence: l => chat.presence(l), onTyping: t => chat.typing(t) }, { where: 'casino', game: null });
+let online = [];
+const chat = mountChat(me, { getOnline: () => online });
+const room = api.room(me, { onPresence: l => { online = l.filter(Boolean); chat.presence(l); }, onTyping: t => chat.typing(t) }, { where: 'casino', game: null });
 chat.attach(room);
 let state = null, unmount = null;
 
@@ -195,6 +197,8 @@ $('#dailyBtn').addEventListener('click', dailyModal);
 // ---------------------------------------------------------------- utalás + ingyen pörgetés
 const openPay = to => payModal({ me, to, onDone: async () => { await refresh(); if (!unmount) renderLobby(); } });
 $('#payBtn').addEventListener('click', () => openPay());
+mountSocial({ me, openPay, openDm: id => chat.openDm(id), getOnline: () => online, onProfile: () => room.retrack() });
+document.querySelectorAll('[data-shop]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); b.dataset.shop === 'troll' ? openTrollShop() : openCosmShop(); }));
 function openSpin(kind) {
   if (!state?.freespins) return;
   freespinModal(kind, state.freespins, { onDone: async () => { await refresh(); if (!unmount) renderLobby(); } });
@@ -211,7 +215,7 @@ const ago = iso => { const s = (Date.now() - new Date(iso)) / 1000; return s < 6
 const GAME_COLOR = { plinko: '#ff4fa3', wheel: '#ffc93c', crash: '#3ef0c8', avia: '#4fc3ff', roulette: '#ff5b6e', blackjack: '#c77dff', mines: '#3ef0c8', stocks: '#b6f24a', chicken: '#ff8a3d', slot: '#ffc93c', heist: '#4fc3ff' };
 const GAME_TAG = { plinko: '<span class="tag hot">HOT</span>', mines: '<span class="tag new">ÚJ</span>', stocks: '<span class="tag new">ÚJ</span>', chicken: '<span class="tag new">ÚJ</span>', slot: '<span class="tag new">ÚJ</span>', heist: '<span class="tag new">ÚJ</span>' };
 const GAME_ON = { plinko: 'a Vagyon-Plinkón', wheel: 'a Káosz Keréken', crash: 'a Kassza Crashen', avia: 'a Jacht Pilótán', roulette: 'a Közös Ruletten', blackjack: 'a Blackjacken', mines: 'az Aknamezőn', stocks: 'a Seszták Tőzsdén', chicken: 'a sztrádán', slot: 'az Arany Hetesen', heist: 'a Kasszafúrón' };
-const winName = w => esc(w.display_name || w.username || 'Valaki');
+const winName = w => `<span class="ulink" data-uname="${esc(w.username || '')}">${esc(w.display_name || w.username || 'Valaki')}</span>`;
 // a kassza-kártya "Legutóbb nyert" sora
 let lastWinKey = '', lastWinTimer = 0;
 function paintLastWin(rows) {
@@ -282,7 +286,7 @@ async function renderLobby() {
         <p class="sub">Virtuális coinokkal játszol, valódi pénz nincs a dologban. Minden nap jár bónusz, minden nyeremény XP-t ad, a coinod mind a tizenegy játékban ugyanaz – és a végén közösen nézzük, kié lett a kassza.</p>
         <div class="cta">
           <a class="btn gold" href="#" data-jump2="jatekok">🎰 Beszállok a közösbe</a>
-          <a class="btn ghost" href="app.html?shop=1">✨ Kozmetika bolt →</a>
+          <a class="btn ghost" href="#" data-shop2>✨ Avatar bolt →</a>
         </div>
       </div>
       <aside class="vault" id="vault">
@@ -319,6 +323,7 @@ async function renderLobby() {
   transfersCard($('#trCard'), { me, onPay: () => openPay() });
   magnet(view);
   view.querySelector('[data-jump2]')?.addEventListener('click', e => { e.preventDefault(); $('#jatekok').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  view.querySelector('[data-shop2]')?.addEventListener('click', e => { e.preventDefault(); openCosmShop(); });
   view.querySelector('[data-daily]')?.addEventListener('click', dailyModal);
   loadDaily();
   if (qw.state) paintQuests(qw.state);
@@ -350,7 +355,7 @@ async function renderLobby() {
   try {
     const top = await call('casino_top');
     const rank = $('#rank'); if (!rank) return;
-    rank.innerHTML = top.length ? top.map(t => `<li class="${t.username === me.username ? 'me' : ''}"><span class="n"><i style="background:${esc(t.color || '#5bf0e0')}"></i>${esc(t.username)}</span><span class="v">${fmt(t.balance)}</span></li>`).join('') : '<li class="empty">Még senki nem játszott.</li>';
+    rank.innerHTML = top.length ? top.map(t => `<li class="${t.username === me.username ? 'me' : ''}"><span class="n ulink" data-uname="${esc(t.username)}"><i style="background:${esc(t.color || '#5bf0e0')}"></i>${esc(t.username)}</span><span class="v">${fmt(t.balance)}</span></li>`).join('') : '<li class="empty">Még senki nem játszott.</li>';
     const lt = await api.casino('level_top').catch(() => []);
     const wins = await loadLastWins();
     const achs = await api.casino('quest_recent_ach').catch(() => []);
