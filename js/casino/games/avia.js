@@ -26,7 +26,7 @@ export function mount(root) {
   const parts = [], pops = [];
 
   go.addEventListener('click', async () => {
-    if (run) return;
+    if (run && !run.over) return;
     go.disabled = true; bet.disable(true); speed.disable(true);
     const sp = speed.get();
     let res; try { res = await call('casino_avia', { p_bet: bet.get(), p_speed: sp }); }
@@ -45,7 +45,9 @@ export function mount(root) {
     if (r.land) { sfx.big(); banner(stage, true, `+${fmt(r.payout)}`, `Sikeres landolás · ${fmtX(r.mult)}`); }
     else { sfx.lose(); banner(stage, false, 'A tengerbe zuhant', `Elúszott ${fmt(run.bet * r.mult)} coin`); }
     const b = cvs.getBoundingClientRect(); pend.finish(r, { left: b.left + W * .3, top: b.top + H * .55, width: 10, height: 10 });
-    setTimeout(() => { run = null; go.disabled = false; bet.disable(false); speed.disable(false); }, 1600);
+    // a végállapot (gép a hajón / csobbanás) a következő felszállásig látszik
+    run.over = true;
+    setTimeout(() => { go.disabled = false; bet.disable(false); speed.disable(false); }, 900);
   }
 
   const stopLoop = loop((dt, now) => {
@@ -74,7 +76,7 @@ export function mount(root) {
         const k = Math.min(1, (t - (run.shipT - 1.2)) / 2.6);
         const deck = (seaY - 24) / H;
         if (run.res.land) { run.alt += ((deck - .03) - run.alt) * Math.min(1, dt * 2.2); pitch = .08 * (1 - k); run.spd = 1 - k * .85; }
-        else { const miss = k * k; run.alt = Math.min(.95, run.alt + dt * (.06 + miss * .5)); pitch = .2 + miss * .6; }
+        else { const miss = k * k; run.alt = Math.min(.95, run.alt + dt * (.06 + miss * .5)); pitch = .2 + miss * .6; run.spd = 1 - k * .85; }
         if (k >= 1 && run.phase !== 'end') {
           run.phase = 'end';
           if (!run.res.land) { sfx.boom(); for (let i = 0; i < 60; i++) parts.push(p(planeX, seaY, i % 2 ? '#bfe9ff' : '#5bc8e8')); }
@@ -119,7 +121,8 @@ export function mount(root) {
     if (run && run.t < 2.4) ship(planeX - run.t * 220 * run.spd + 20, '');
     if (!run) ship(W * .26 + 20, '');
     if (run && run.t > run.shipT - 4) {
-      const sx = run.res.land ? Math.max(planeX + 40, planeX + 40 + (run.shipT + 1.4 - run.t) * 220) : planeX + 300 + (run.shipT + 1.4 - run.t) * 160;
+      // landolásnál a hajó a gép alá ér; zuhanásnál előtte áll meg, elérhetetlen távolságban
+      const sx = run.res.land ? Math.max(planeX + 40, planeX + 40 + (run.shipT + 1.4 - run.t) * 220) : planeX + Math.min(W * .55, 320) + Math.max(0, run.shipT + 1.4 - run.t) * 60;
       ship(sx, 'Cél');
     }
     // tenger hullámokkal; a kurzor közelében fodrozódik
