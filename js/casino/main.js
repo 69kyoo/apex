@@ -7,6 +7,7 @@ import { mountXpPill, levelWatcher, openLadder, progress as lvProgress, tierOf a
 import { payModal, transfersCard, checkInbox, freespinSection, freespinModal, startCountdowns } from './extras.js';
 import { questSections, questWatcher, ACH } from './quests.js';
 import { mountChat } from './chat.js';
+import { mountBigWins, bigWinsSection } from './bigwins.js';
 import { mountSocial, openCosmShop, openTrollShop, openProfileEditor } from './social.js';
 
 const GAMES = {
@@ -197,6 +198,7 @@ $('#dailyBtn').addEventListener('click', dailyModal);
 // ---------------------------------------------------------------- utalás + ingyen pörgetés
 const openPay = to => payModal({ me, to, onDone: async () => { await refresh(); if (!unmount) renderLobby(); } });
 $('#payBtn').addEventListener('click', () => openPay());
+mountBigWins({ me });
 mountSocial({ me, openPay, openDm: id => chat.openDm(id), getOnline: () => online, onProfile: () => room.retrack() });
 document.querySelectorAll('[data-shop]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); b.dataset.shop === 'troll' ? openTrollShop() : b.dataset.shop === 'profile' ? openProfileEditor() : openCosmShop(); }));
 function openSpin(kind) {
@@ -305,6 +307,7 @@ async function renderLobby() {
     <section class="games" aria-label="Játékok">
       ${Object.entries(GAMES).map(([id, g]) => `<button class="chip" data-game="${id}" style="--gc:${GAME_COLOR[id]}">${GAME_TAG[id] || ''}<span class="art">${ART[id]}</span><span class="txt"><b>${g.title}</b><span>${g.sub}</span></span></button>`).join('')}
     </section>
+    <section class="bw" id="bwSec" aria-label="Kimagasló nyeremények élőben"></section>
     <h2 class="sec-h" id="napi">Napi toplista <small>A mai legjobb nyerésed és legnagyobb bukásod – a nap bajnokához mérve.</small></h2>
     <section class="dtop" id="dSec" aria-label="Napi toplista"><div class="dpanel"><p class="empty">Betöltés…</p></div></section>
     <h2 class="sec-h" id="kuldetesek">Küldetések <small>Teljesítsd, és vedd fel a jutalmat. Csak a legalább 10 coin tétű körök számítanak.</small></h2>
@@ -319,6 +322,7 @@ async function renderLobby() {
     <section id="achSec" aria-label="Achievementek"></section>
     <p class="foot">Paródia · Csak virtuális coin, valódi pénz nincs a dologban · 18+</p>`;
   freespinSection($('#fsSec'), state?.freespins, { onSpin: openSpin });
+  bigWinsSection($('#bwSec'));
   startCountdowns(async () => { await refresh(); if (!unmount) renderLobby(); });
   transfersCard($('#trCard'), { me, onPay: () => openPay() });
   magnet(view);

@@ -202,6 +202,31 @@ const FN = {
       return { username: u.username || '?', display_name: u.display_name, color: u.color, game: r.game, bet: r.bet, payout: r.payout, profit: r.payout - r.bet, created_at: r.created_at };
     });
   },
+  // élő kijelző: kimagasló nyeremények (023_big_wins.sql). Demóban a botok is nyernek néha nagyot.
+  casino_big_wins(d, w, uid, { p_period = 'live', p_limit = 12 }) {
+    const users = demoUsers(), hid = hiddenIds(), bots = users.filter(u => !hid.has(u.id));
+    d.botWins ??= [];
+    const games = [...LV_GAMES], mk = ago => {
+      const u = bots[Math.floor(Math.random() * bots.length)], bet = [100, 250, 500, 1000, 5000, 20000][Math.floor(Math.random() * 6)];
+      const mult = Math.random() < .15 ? 100 + Math.floor(Math.random() * 900) : 20 + Math.floor(Math.random() * 60);
+      return { uid: u?.id, game: games[Math.floor(Math.random() * games.length)], bet, payout: bet * mult, created_at: new Date(Date.now() - ago).toISOString() };
+    };
+    if (bots.length && !d.botWins.length) for (let i = 0; i < 9; i++) d.botWins.push(mk((i + 1) * 3.7e6 * Math.random() + i * 6e5));
+    const last = d.botWins.reduce((m, r) => Math.max(m, +new Date(r.created_at)), 0);
+    if (bots.length && Date.now() - last > 30e3 && Math.random() < .35) d.botWins.unshift(mk(0));
+    d.botWins.length = Math.min(d.botWins.length, 60);
+    const day0 = new Date(); day0.setHours(0, 0, 0, 0);
+    const since = { today: +day0, week: Date.now() - 7 * 864e5, live: Date.now() - 30 * 864e5 }[p_period] ?? -Infinity;
+    const rows = [...d.rounds, ...d.botWins].filter(r => LV_GAMES.has(r.game) && r.bet > 0 && r.payout > r.bet && !hid.has(r.uid)
+      && (r.payout - r.bet >= 10000 || (r.payout >= r.bet * 20 && r.payout - r.bet >= 1000)) && +new Date(r.created_at) >= since)
+      .map(r => {
+        const u = users.find(x => x.id === r.uid) || {}, profit = r.payout - r.bet, mult = Math.round(r.payout / r.bet * 100) / 100;
+        return { id: `${r.uid}-${r.created_at}`, username: u.username || '?', display_name: u.display_name, color: u.color, avatar_url: u.avatar_url || null, game: r.game, bet: r.bet, payout: r.payout, profit, mult, created_at: r.created_at,
+          tier: profit >= 1e6 || mult >= 1000 ? 3 : profit >= 1e5 || mult >= 100 ? 2 : 1 };
+      })
+      .sort((a, b) => p_period === 'live' ? b.created_at.localeCompare(a.created_at) : b.profit - a.profit);
+    return rows.slice(0, Math.min(Math.max(p_limit, 1), 30));
+  },
   casino_daily_top(d, w, uid) {
     let users = []; try { users = JSON.parse(localStorage.getItem('apex-demo-db-v2')).users || []; } catch {}
     const day0 = new Date(); day0.setHours(0, 0, 0, 0);
