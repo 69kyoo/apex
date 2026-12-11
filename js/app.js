@@ -10,6 +10,8 @@ import { nameHtml, badgeOf, frameCls, bannerCls, bubbleCls, openShop } from './c
 import { initEffects, transformOutgoing, EFFECTS } from './troll.js';
 import { levelChip, cardTierCls, cardTierStyle, cardLevelHtml, levelWatcher, openLadder } from './levels.js';
 import { mountDm } from './dm.js';
+import { parseImg, imgHtml, imgContent, previewText, sendImageFlow, wireImageInput } from './media.js';
+import { cropImage } from './cropper.js';
 
 let adminMod;
 async function openAdminPanel() {
@@ -479,7 +481,9 @@ function msgHtml(m, prev) {
   const cont = prev && prev.user_id === m.user_id && !prev.local && !m.local && new Date(m.created_at) - new Date(prev.created_at) < 5 * 60e3 && fmtDay(prev.created_at) === fmtDay(m.created_at);
   const mine = m.user_id === me.id;
   let body;
-  if (m.content.startsWith('/me ')) body = `<span class="me-act">${esc(dname(p))} ${format(m.content.slice(4))}</span>`;
+  const im = parseImg(m.content);
+  if (im) body = imgHtml(im.url) + (im.caption ? `<span class="mcap">${format(im.caption)}</span>` : '');
+  else if (m.content.startsWith('/me ')) body = `<span class="me-act">${esc(dname(p))} ${format(m.content.slice(4))}</span>`;
   else body = format(m.content);
   const reacts = groupReacts(m.reactions || []);
   const canDel = !m.local && (mine || me.rank >= 5);
@@ -635,6 +639,19 @@ function coffee() {
   cup.animate([{ transform: 'translate(-50%,-30%) scale(.4)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.1)', opacity: 1, offset: .3 }, { transform: 'translate(-50%,-120%) scale(.9)', opacity: 0 }], { duration: 1800, easing: 'ease-out' }).onfinish = () => cup.remove();
 }
 
+// ---- képküldés (024_chat_images.sql): gomb, beillesztés (Ctrl+V), behúzás a chatre
+function chatImage(file) {
+  if (dm?.isOpen()) return dm.sendImage(file);
+  if (isMuted()) { sysMsg(`🤐 Le vagy némítva eddig: **${new Date(me.muted_until).toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' })}**. Addig csak olvasni tudsz.`); return; }
+  const ch = state.channel;
+  sendImageFlow(file, async c => {
+    const im = parseImg(c), before = state.msgs.length;
+    await api.send(ch, imgContent(im.url, im.caption ? transformOutgoing(im.caption) : ''));
+    sleep(1500).then(() => { if (state.channel === ch && state.msgs.length === before) switchChannel(ch); });
+  }, { caption: input.value.startsWith('/') ? '' : input.value, maxCaption: 1500, title: `Kép küldése · #${$('#chanName').textContent}`, onDone: () => { if (!input.value.startsWith('/')) { input.value = ''; autosize(); } } });
+}
+wireImageInput({ button: $('#attBtn'), paste: [input], drop: $('#chat'), onFile: chatImage });
+
 $('#composer').addEventListener('submit', e => {
   e.preventDefault();
   const t = input.value.trim(); if (!t) return;
@@ -683,7 +700,7 @@ api.live({
     if (m.channel_id === state.channel) appendMsg(m);
     else if (state.channels.some(c => c.id === m.channel_id)) { state.unread[m.channel_id] = (state.unread[m.channel_id] || 0) + 1; renderChanList(); }
     if (m.user_id !== me.id) {
-      if (mentionsMe(m.content)) { chime([988, 1319]); toast(`💬 <b>${esc(m.profile ? dname(m.profile) : 'Valaki')}</b> megemlített a #${esc(m.channel_id)} csatornán.`, 4500); }
+      if (!parseImg(m.content) && mentionsMe(m.content)) { chime([988, 1319]); toast(`💬 <b>${esc(m.profile ? dname(m.profile) : 'Valaki')}</b> megemlített a #${esc(m.channel_id)} csatornán.`, 4500); }
       else if (m.channel_id === state.channel && document.hidden) chime([660], .06);
       if (m.content.startsWith('🎉')) confetti(90);
       clearTyping(m.user_id);
@@ -1004,19 +1021,6 @@ if (new URLSearchParams(location.search).has('shop')) { history.replaceState(nul
 const STATUS_PICKS = [['☕', 'Kávészünet'], ['🔧', 'Javítok valamit'], ['🍔', 'Ebédelek'], ['🎧', 'Fókuszban'], ['🚬', 'Cigiszünet'], ['😴', 'Fáradt vagyok'], ['🏠', 'Szabadnapos'], ['🔥', 'Tűzoltás']];
 const BANNERS = ['#2f855a', '#2b6cb0', '#6b46c1', '#be185d', '#c53030', '#b7791f', '#0f766e', '#1a202c', '#e3a15e', '#16c7d6'];
 
-// kép → 256×256, középre vágva, webp (ha a böngésző nem tud, jpeg)
-async function squareImage(file, size = 256) {
-  const bmp = await createImageBitmap(file).catch(() => null);
-  if (!bmp) throw new Error('Ezt a képet nem sikerült beolvasni. Próbálj JPG-t vagy PNG-t.');
-  const c = Object.assign(document.createElement('canvas'), { width: size, height: size });
-  const s = Math.min(bmp.width, bmp.height);
-  c.getContext('2d').drawImage(bmp, (bmp.width - s) / 2, (bmp.height - s) / 2, s, s, 0, 0, size, size);
-  const blob = t => new Promise(r => c.toBlob(r, t, .86));
-  let b = await blob('image/webp');
-  if (!b || b.type !== 'image/webp') b = await blob('image/jpeg');
-  return b;
-}
-
 function openProfileEditor() {
   umenu.hidden = true; hideCard();
   const draft = {
@@ -1032,8 +1036,9 @@ function openProfileEditor() {
           <div id="peAv"></div>
           <div class="pe-av-btns">
             <label class="pe-btn">📷 Kép feltöltése<input type="file" id="peFile" accept="image/*" hidden></label>
+            <button type="button" class="pe-btn ghost" id="peRecrop" hidden>✂️ Újravágás</button>
             <button type="button" class="pe-btn ghost" id="peNoAv">Kép eltávolítása</button>
-            <small>Négyzetesre vágjuk, 256×256 px.</small>
+            <small>Kiválasztás után körbevághatod.</small>
             <button type="button" class="pe-btn ghost" id="peShop">✨ Animált név, keret, háttér…</button>
           </div>
         </div>
@@ -1075,16 +1080,19 @@ function openProfileEditor() {
   });
   $('#peShop').onclick = () => openCosmShop();
   $('#peStX').onclick = () => { draft.status_emoji = draft.status_text = ''; f.status_emoji.value = f.status_text.value = ''; paint(); };
-  $('#peFile').onchange = async e => {
-    const file = e.target.files[0]; if (!file) return;
-    if (file.size > 15e6) return toast('Ez a kép túl nagy (max. 15 MB).', 3000, 'err');
+  let lastFile = null;
+  const cropFrom = async file => {
     try {
-      newAvatar = await squareImage(file);
+      const b = await cropImage(file, { theme: 'apex' }); if (!b) return;
+      lastFile = file; newAvatar = b; $('#peRecrop').hidden = false;
       if (previewUrl?.startsWith('blob:')) URL.revokeObjectURL(previewUrl);
       previewUrl = URL.createObjectURL(newAvatar); paint();
+      $('#peAv').animate([{ transform: 'scale(.6) rotate(-20deg)', opacity: 0 }, { transform: 'scale(1.08)', opacity: 1, offset: .7 }, { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.2,.9,.3,1.3)' });
     } catch (err) { toast(huError(err), 3500, 'err'); }
   };
-  $('#peNoAv').onclick = () => { newAvatar = null; previewUrl = null; draft.avatar_url = null; $('#peFile').value = ''; paint(); };
+  $('#peFile').onchange = e => { const file = e.target.files[0]; e.target.value = ''; if (file) cropFrom(file); };
+  $('#peRecrop').onclick = () => lastFile && cropFrom(lastFile);
+  $('#peNoAv').onclick = () => { newAvatar = null; previewUrl = null; lastFile = null; $('#peRecrop').hidden = true; draft.avatar_url = null; $('#peFile').value = ''; paint(); };
   f.addEventListener('submit', async e => {
     e.preventDefault();
     const btn = f.querySelector('.pe-save'), msg = $('#peMsg');

@@ -1281,3 +1281,13 @@ main{max-width:1280px}
   .bwa-amt{font-size:20px}.bwa-av{width:38px;height:38px}
 }
 @media (prefers-reduced-motion:reduce){.bw::before,.bwh-shine,.bwa-glow::after,.bw-live i,.bwa-dot,.bw-tier.t3{animation:none}.bw-row,.bw-row.new,.bw-hero,.bwa,.bwa.t3{animation:none}}
+
+/* ---------------------------------------------------------------- képek a kaszinó chatben (024) */
+.cc-att{flex:none;display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:14px;cursor:pointer;font-size:18px;
+  background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);transition:transform .25s var(--pop),background .2s}
+.cc-att:hover{transform:translateY(-2px) rotate(-8deg);background:rgba(255,255,255,.12)}
+.cc-bub.img{padding:5px;display:grid;gap:4px}
+.cc-bub.img .mimg{max-width:230px;border-radius:12px;background:rgba(255,255,255,.06)}
+.cc-bub.img .mcap{padding:0 7px 3px;margin:0}
+.cc-panel.mi-drop::after{color:#ffc93c;background:rgba(124,92,255,.28);border-radius:20px}
+@media (max-width:560px){.cc-att{width:40px;height:40px}.cc-bub.img .mimg{max-width:200px}}

@@ -537,3 +537,12 @@ body.night .ts-buy{color:var(--copper)}
 .dmp-form input:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(58,157,93,.15)}
 .dmp-form .send{flex:none}
 @media (prefers-reduced-motion:reduce){.dmp,.dmp-conv{transition:none}.dmp-tl>li,.dmp-m.dmnew{animation:none}}
+/* képek a privát üzenetekben (024) */
+.dmp-img{display:inline-grid;gap:4px;justify-items:start}
+.dmp-m.me .dmp-img{justify-items:end}
+.dmp-img .mimg{max-width:220px}
+.dmp-img p{margin:0}
+.dmp-form .att-btn{width:28px;height:32px;font-size:15px}
+.composer .att-btn{height:30px;color:var(--muted)}
+.bubble .mimg{margin:3px 0 2px}
+.bubble .mcap{margin-top:3px}

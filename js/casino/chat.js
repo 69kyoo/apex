@@ -7,6 +7,7 @@ import { api } from '../backend.js';
 import { esc, toast, sfx, reduce } from './core.js';
 import { nameHtml, badgeOf } from '../cosmetics.js';
 import { avatarHtml, dname, allUsers, profileOf } from './social.js';
+import { parseImg, imgHtml, previewText, sendImageFlow, wireImageInput } from '../media.js';
 
 const CH = 'kaszino';
 const KEY = 'apex-cz-chat';
@@ -43,6 +44,7 @@ export function mountChat(me, { getOnline } = {}) {
           <div class="cc-typing" id="ccTyping" aria-live="polite"></div>
           <div class="cc-quick">${QUICK.map(e => `<button type="button" data-e="${e}" aria-label="${e} beszúrása">${e}</button>`).join('')}</div>
           <form class="cc-form" id="ccPubForm" autocomplete="off">
+            <button type="button" class="cc-att" id="ccAtt" title="Kép küldése (vagy Ctrl+V, vagy húzd ide)" aria-label="Kép küldése">📷</button>
             <input id="ccInput" type="text" maxlength="500" placeholder="Írj valamit a kaszinónak…" aria-label="Üzenet a közös chatbe">
             <button class="cc-send" type="submit" aria-label="Küldés">${SEND_SVG}</button>
           </form>
@@ -60,6 +62,7 @@ export function mountChat(me, { getOnline } = {}) {
             </div>
             <ol class="cc-list" id="ccDmList" aria-live="polite"></ol>
             <form class="cc-form" id="ccDmForm" autocomplete="off">
+              <button type="button" class="cc-att" id="ccDmAtt" title="Kép küldése" aria-label="Kép küldése">📷</button>
               <input id="ccDmInput" type="text" maxlength="1000" placeholder="Privát üzenet…" aria-label="Privát üzenet">
               <button class="cc-send" type="submit" aria-label="Küldés">${SEND_SVG}</button>
             </form>
@@ -132,7 +135,7 @@ export function mountChat(me, { getOnline } = {}) {
   }
   function hidePeek() { clearTimeout(peekTimer); peek.classList.remove('show'); }
   function showPeek(p, text, dm) {
-    peek.innerHTML = `${avatarHtml(p, 'cc-av')}<div><b style="color:${esc(p?.color || '#ffc93c')}">${dm ? '✉️ ' : ''}${esc(dname(p))}</b><p>${esc(text)}</p></div>`;
+    peek.innerHTML = `${avatarHtml(p, 'cc-av')}<div><b style="color:${esc(p?.color || '#ffc93c')}">${dm ? '✉️ ' : ''}${esc(dname(p))}</b><p>${esc(previewText(text))}</p></div>`;
     peek.dataset.peer = dm ? p?.id || '' : '';
     peek.classList.remove('show'); void peek.offsetWidth; peek.classList.add('show');
     clearTimeout(peekTimer); peekTimer = setTimeout(hidePeek, 4200);
@@ -147,7 +150,7 @@ export function mountChat(me, { getOnline } = {}) {
     li.dataset.id = m.id;
     li.innerHTML = `${cont ? '<span class="cc-avb ghost"></span>' : av(prof)}
       <div class="cc-body">${cont ? '' : `<div class="cc-meta"><b${prof?.id ? ` data-uid="${esc(prof.id)}"` : ''}>${nameHtml(prof || {}, dname(prof))}</b>${badgeOf(prof || {})}${prof?.role_label && !mine ? `<em>${esc(prof.role_label)}</em>` : ''}<time>${hhmm(m.created_at)}</time></div>`}
-      <p class="cc-bub">${esc(m.content)}</p></div>`;
+      ${(im => im ? `<div class="cc-bub img">${imgHtml(im.url)}${im.caption ? `<span class="mcap">${esc(im.caption)}</span>` : ''}</div>` : `<p class="cc-bub">${esc(m.content)}</p>`)(parseImg(m.content))}</div>`;
     return li;
   }
   function scrollIn(el, mine, animate) {
@@ -233,7 +236,7 @@ export function mountChat(me, { getOnline } = {}) {
       .sort((a, b) => !!onlineOf(b.id) - !!onlineOf(a.id) || dname(a).localeCompare(dname(b), 'hu'));
     const item = (u, t, i) => `<li style="--d:${Math.min(i, 12) * 30}ms"><button type="button" class="cc-th${t?.unread ? ' new' : ''}" data-peer="${esc(u.id)}">
         <span class="cc-avw">${avatarHtml(u, 'cc-av')}${onlineOf(u.id) ? `<i class="${onlineOf(u.id).where === 'casino' ? 'cas' : ''}"></i>` : ''}</span>
-        <span class="cc-tt"><b>${nameHtml(u, dname(u))}</b><small>${t ? `${t.last_from_me ? 'Te: ' : ''}${esc(t.last_content)}` : esc(onlineOf(u.id)?.where === 'casino' ? `🎰 ${onlineOf(u.id).game || 'Kaszinóban'}` : u.role_label || '')}</small></span>
+        <span class="cc-tt"><b>${nameHtml(u, dname(u))}</b><small>${t ? `${t.last_from_me ? 'Te: ' : ''}${esc(previewText(t.last_content))}` : esc(onlineOf(u.id)?.where === 'casino' ? `🎰 ${onlineOf(u.id).game || 'Kaszinóban'}` : u.role_label || '')}</small></span>
         ${t ? `<span class="cc-tm"><time>${when(t.last_at)}</time>${t.unread ? `<b>${t.unread}</b>` : ''}</span>` : '<span class="cc-tm"><em>Írj neki</em></span>'}
       </button></li>`;
     let i = 0;
@@ -309,6 +312,21 @@ export function mountChat(me, { getOnline } = {}) {
       if (m) onDm(m);
     } catch (err) { dmInput.value = text; toast(muteMsg(err), 'err'); }
   });
+
+  // ---------------------------------------------------------------- képküldés (024_chat_images.sql)
+  function sendImg(file) {
+    if (tab === 'dm') {
+      if (!peer) { toast('Előbb válaszd ki, kinek küldöd a képet.', ''); return; }
+      const to = peer;
+      sendImageFlow(file, async c => { const m = await api.dm.send(to, c); if (m) onDm(m); },
+        { theme: 'casino', caption: dmInput.value, maxCaption: 800, title: `Kép neki: ${dname(cacheProf)}`, onDone: () => { dmInput.value = ''; } });
+    } else {
+      sendImageFlow(file, c => api.send(CH, c), { theme: 'casino', caption: input.value, maxCaption: 400, title: 'Kép a közös chatbe', onDone: () => { input.value = ''; } });
+    }
+  }
+  wireImageInput({ button: q('#ccAtt'), paste: [input], onFile: f => { setTab('pub'); sendImg(f); } });
+  wireImageInput({ button: q('#ccDmAtt'), paste: [dmInput], onFile: sendImg });
+  wireImageInput({ drop: panel, onFile: sendImg });
 
   async function openDm(id) {
     if (!id || id === me.id) return;

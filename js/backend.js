@@ -38,6 +38,8 @@ const HU_ERRORS = [
   [/exceeded the maximum allowed size|payload too large/i, 'A kép túl nagy.'],
   [/invalid email|unable to validate email/i, 'Ez a felhasználónév nem használható. Csak betű, szám, pont, kötőjel és aláhúzás lehet benne.'],
 ];
+// a chat képek csak ebből a tárolóból jelenhetnek meg (024_chat_images.sql)
+export const CHAT_IMG_PREFIX = SUPABASE_URL ? `${SUPABASE_URL.replace(/\/$/, '')}/storage/v1/object/public/chat-images/` : 'data:image/';
 export function huError(err) {
   const msg = (err && (err.message || err.error_description || String(err))) || 'Ismeretlen hiba';
   for (const [re, hu] of HU_ERRORS) if (re.test(msg)) return hu;
@@ -160,6 +162,15 @@ async function makeSupabase() {
       const old = ((await st.list(uid)).data || []).map(f => `${uid}/${f.name}`);
       ok(await st.upload(path, blob, { contentType: blob.type, cacheControl: '31536000', upsert: false }));
       if (old.length) await st.remove(old).catch(() => {});
+      return st.getPublicUrl(path).data.publicUrl;
+    },
+    // Chat kép: chat-images/<saját id>/<időbélyeg>-<véletlen>.<kit> (supabase/migrations/024_chat_images.sql)
+    async uploadChatImage(blob) {
+      const s = ok(await sb.auth.getSession()).session, uid = s.user.id;
+      const ext = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif' }[blob.type] || 'webp';
+      const path = `${uid}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+      const st = sb.storage.from('chat-images');
+      ok(await st.upload(path, blob, { contentType: blob.type, cacheControl: '31536000', upsert: false }));
       return st.getPublicUrl(path).data.publicUrl;
     },
     async removeAvatar() {
@@ -399,6 +410,7 @@ function makeDemo() {
     async updateMe(fields) { const db = load(); Object.assign(db.users.find(u => u.id === meId()), fields); save(db); },
     async uploadAvatar(blob) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(blob); }); },
     async removeAvatar() {},
+    async uploadChatImage(blob) { await new Promise(r => setTimeout(r, 400)); return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(blob); }); },
     async profile(id) { return deco(load().users.find(u => u.id === id)); },
     async users() { return load().users.map(deco); },
     troll: {

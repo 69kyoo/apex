@@ -1,0 +1,156 @@
+/* =====================================================================
+   KÉPEK A CHATEKBEN + PROFILKÉP KÖRBEVÁGÓ (közös: Apex + kaszinó)
+   ===================================================================== */
+
+/* ---------------------------------------------------------------- kép a buborékban */
+.mimg{position:relative;display:block;padding:0;margin:2px 0;border:0;border-radius:12px;overflow:hidden;cursor:zoom-in;background:rgba(127,127,127,.18);
+  max-width:min(280px,100%);min-width:90px;min-height:70px;line-height:0;isolation:isolate}
+.mimg img{display:block;max-width:100%;max-height:300px;width:auto;height:auto;object-fit:cover;opacity:0;transform:scale(1.04);transition:opacity .35s,transform .5s cubic-bezier(.2,.8,.2,1),filter .3s}
+.mimg.ok img{opacity:1;transform:none}
+.mimg::before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.25) 50%,transparent 70%);background-size:220% 100%;animation:mishim 1.2s linear infinite}
+.mimg.ok::before{display:none}
+.mimg.bad{cursor:default;min-height:44px;line-height:1.2}
+.mimg.bad img{display:none}
+.mimg.bad::after{content:'🖼️ A kép már nem elérhető';display:block;padding:12px 14px;font-size:12px;opacity:.7}
+.mimg.bad::before{display:none}
+.mimg:hover img{filter:brightness(1.06);transform:scale(1.02)}
+.mimg:focus-visible{outline:2px solid #16c7d6;outline-offset:2px}
+@keyframes mishim{to{background-position:-120% 0}}
+.mcap{display:block;margin-top:4px}
+
+/* behúzás jelzése */
+.mi-drop{position:relative}
+.mi-drop::after{content:'📷 Engedd el a képet a küldéshez';position:absolute;inset:6px;z-index:20;display:grid;place-items:center;border-radius:14px;
+  border:2px dashed currentColor;background:rgba(22,199,214,.14);backdrop-filter:blur(3px);font:700 14px system-ui,sans-serif;color:#16c7d6;animation:midrop .25s ease-out;pointer-events:none}
+.casino .mi-drop::after,.mi-drop.casino::after{color:#ffc93c;background:rgba(124,92,255,.22)}
+@keyframes midrop{from{opacity:0;transform:scale(.97)}}
+
+/* csatolás gomb */
+.att-btn{flex:none;display:grid;place-items:center;width:30px;height:30px;border:0;border-radius:7px;background:none;cursor:pointer;font-size:16px;line-height:1;transition:transform .2s cubic-bezier(.2,.9,.3,1.4),background .2s;opacity:.8}
+.att-btn:hover{transform:scale(1.15) rotate(-8deg);opacity:1;background:rgba(127,127,127,.14)}
+
+/* ---------------------------------------------------------------- küldés előtti ablak */
+.mi-send{position:fixed;inset:0;z-index:300;display:grid;place-items:center;padding:16px;background:rgba(8,10,14,.55);backdrop-filter:blur(0);opacity:0;transition:opacity .28s,backdrop-filter .28s}
+.mi-send.in{opacity:1;backdrop-filter:blur(8px)}
+.mi-send.out{opacity:0}
+.mi-card{--a:#3a9d5d;--a2:#16c7d6;width:min(460px,100%);max-height:calc(100dvh - 32px);display:flex;flex-direction:column;border-radius:20px;overflow:hidden;background:#fff;color:#1d2327;
+  box-shadow:0 30px 80px -20px rgba(0,0,0,.55),0 0 0 1px rgba(0,0,0,.06);transform:translateY(24px) scale(.95);transition:transform .38s cubic-bezier(.2,.9,.3,1.25)}
+.mi-send.in .mi-card{transform:none}
+.mi-send.sent .mi-card{transform:translateY(-40px) scale(.92);opacity:0;transition:transform .35s ease-in,opacity .35s}
+body.night .mi-send.apex .mi-card{background:#13241c;color:#e3efe7;box-shadow:0 30px 80px -20px rgba(0,0,0,.8),0 0 0 1px rgba(255,255,255,.08)}
+.mi-send.casino .mi-card{--a:#7c5cff;--a2:#ff4fa3;background:linear-gradient(160deg,#241a55,#140f33);color:#f4f1ff;box-shadow:0 30px 80px -20px rgba(0,0,0,.85),inset 0 0 0 1px rgba(255,255,255,.12)}
+.mi-card header{display:flex;align-items:center;justify-content:space-between;padding:12px 12px 10px 16px}
+.mi-card header b{font:700 15px system-ui,sans-serif}
+.mi-x{width:30px;height:30px;border:0;border-radius:50%;background:rgba(127,127,127,.14);color:inherit;font-size:20px;line-height:1;cursor:pointer;transition:transform .2s,background .2s}
+.mi-x:hover{transform:rotate(90deg);background:rgba(127,127,127,.25)}
+.mi-stage{position:relative;flex:1;min-height:200px;max-height:56dvh;display:grid;place-items:center;margin:0 12px;border-radius:14px;overflow:hidden;
+  background:repeating-conic-gradient(rgba(127,127,127,.12) 0 25%,transparent 0 50%) 0 0/18px 18px}
+.mi-stage img{max-width:100%;max-height:56dvh;display:block;object-fit:contain}
+.mi-stage img.mi-in{animation:mipop .5s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes mipop{from{opacity:0;transform:scale(.9);filter:blur(6px)}}
+.mi-spin{position:absolute;width:38px;height:38px;border-radius:50%;border:3px solid rgba(127,127,127,.25);border-top-color:var(--a);animation:mispin .8s linear infinite;opacity:0;transition:opacity .2s}
+.mi-stage.loading .mi-spin{opacity:1}
+@keyframes mispin{to{transform:rotate(360deg)}}
+.mi-info{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 16px 0;font:500 12px system-ui,sans-serif;opacity:.85}
+.mi-meta.err{color:#e04a3a;font-weight:600;opacity:1}
+.mi-send.casino .mi-meta.err{color:#ff7a9c}
+.mi-swap{cursor:pointer;padding:4px 9px;border-radius:8px;background:rgba(127,127,127,.12);white-space:nowrap}
+.mi-swap:hover{background:rgba(127,127,127,.22)}
+.mi-form{display:flex;gap:8px;padding:12px}
+.mi-cap{flex:1;min-width:0;padding:11px 13px;border:1px solid rgba(127,127,127,.3);border-radius:12px;background:transparent;color:inherit;font:500 14px system-ui,sans-serif;outline:0;transition:border-color .2s,box-shadow .2s}
+.mi-cap:focus{border-color:var(--a);box-shadow:0 0 0 4px color-mix(in srgb,var(--a) 20%,transparent)}
+.mi-send.casino .mi-cap{background:rgba(8,5,26,.55);border-color:rgba(255,255,255,.14)}
+.mi-go{position:relative;overflow:hidden;flex:none;padding:0 20px;border:0;border-radius:12px;color:#fff;font:700 14px system-ui,sans-serif;cursor:pointer;
+  background:linear-gradient(135deg,var(--a),var(--a2));box-shadow:0 8px 20px -8px var(--a);transition:transform .2s cubic-bezier(.2,.9,.3,1.4),filter .2s,opacity .2s}
+.mi-go:hover:not(:disabled){transform:translateY(-2px);filter:brightness(1.08)}
+.mi-go:disabled{opacity:.55;cursor:default}
+.mi-send.busy .mi-go{opacity:1}
+.mi-go span{position:relative;z-index:1}
+.mi-prog{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(255,255,255,.28);transition:width .2s}
+
+/* ---------------------------------------------------------------- teljes képernyős nézegető */
+.mi-lb{position:fixed;inset:0;z-index:320;display:grid;place-items:center;touch-action:none;user-select:none;background:rgba(5,7,10,calc(.92 * var(--fade,1)));
+  backdrop-filter:blur(10px);opacity:0;transition:opacity .25s}
+.mi-lb.in{opacity:1}
+.mi-lb.out{opacity:0;transition:opacity .28s}
+.mi-lb img{max-width:min(94vw,1600px);max-height:86vh;border-radius:6px;box-shadow:0 30px 90px -20px rgba(0,0,0,.9);cursor:zoom-in;will-change:transform}
+.mi-lb.zoomed img{cursor:grab}
+.mi-lb-bar{position:absolute;top:12px;right:12px;display:flex;align-items:center;gap:6px;padding:5px;border-radius:14px;background:rgba(20,22,28,.7);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);z-index:2;
+  animation:milbbar .35s .1s both cubic-bezier(.2,.9,.3,1.2)}
+@keyframes milbbar{from{opacity:0;transform:translateY(-10px)}}
+.mi-lb-z{min-width:46px;text-align:center;color:#cfd6dc;font:600 12px system-ui,sans-serif}
+.mi-lb-b{display:grid;place-items:center;width:34px;height:34px;border:0;border-radius:10px;background:rgba(255,255,255,.08);color:#fff;font:600 18px system-ui,sans-serif;text-decoration:none;cursor:pointer;transition:background .2s,transform .2s}
+.mi-lb-b:hover{background:rgba(255,255,255,.18);transform:translateY(-1px)}
+.mi-lb-x{background:rgba(224,74,58,.35)}
+.mi-lb-hint{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);margin:0;padding:6px 12px;border-radius:20px;background:rgba(20,22,28,.6);color:#aab4bc;font:500 12px system-ui,sans-serif;white-space:nowrap;
+  animation:milbhint 4s .6s both}
+@keyframes milbhint{0%{opacity:0}15%,75%{opacity:1}100%{opacity:0}}
+
+/* ---------------------------------------------------------------- PROFILKÉP KÖRBEVÁGÓ */
+.cr-ov{position:fixed;inset:0;z-index:310;display:grid;place-items:center;padding:14px;background:rgba(6,8,12,.6);backdrop-filter:blur(0);opacity:0;transition:opacity .3s,backdrop-filter .3s}
+.cr-ov.in{opacity:1;backdrop-filter:blur(10px)}
+.cr-ov.out{opacity:0}
+.cr-card{--a:#3a9d5d;--a2:#16c7d6;--bg:#fff;--ink:#1d2327;--mut:#5f6b72;--ln:rgba(0,0,0,.1);
+  width:min(820px,100%);max-height:calc(100dvh - 28px);display:flex;flex-direction:column;overflow:hidden;border-radius:24px;background:var(--bg);color:var(--ink);
+  box-shadow:0 40px 100px -24px rgba(0,0,0,.6),0 0 0 1px var(--ln);transform:translateY(30px) scale(.94) rotateX(8deg);transform-origin:50% 100%;transition:transform .5s cubic-bezier(.2,.9,.25,1.2)}
+.cr-ov.in .cr-card{transform:none}
+.cr-ov.done .cr-card{transform:scale(.6);opacity:0;filter:blur(4px);transition:transform .5s cubic-bezier(.6,-.2,.7,1),opacity .45s,filter .45s}
+body.night .cr-ov.apex .cr-card{--bg:#11221a;--ink:#e3efe7;--mut:#8fa59a;--ln:rgba(255,255,255,.08)}
+.cr-ov.casino .cr-card{--a:#7c5cff;--a2:#ff4fa3;--bg:linear-gradient(160deg,#241a55,#140f33);--ink:#f4f1ff;--mut:#a59fcf;--ln:rgba(255,255,255,.12)}
+.cr-head{display:grid;gap:3px;padding:18px 20px 12px}
+.cr-head b{font:800 19px system-ui,sans-serif;background:linear-gradient(90deg,var(--ink),var(--a2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.cr-head small{color:var(--mut);font:500 12.5px system-ui,sans-serif}
+.cr-main{display:grid;grid-template-columns:1fr 250px;gap:16px;padding:0 20px;min-height:0;overflow:auto}
+.cr-stage{position:relative;aspect-ratio:1;width:100%;max-height:min(520px,60dvh);margin:0 auto;border-radius:20px;overflow:hidden;cursor:grab;touch-action:none;outline:0;
+  background:repeating-conic-gradient(rgba(127,127,127,.16) 0 25%,rgba(127,127,127,.05) 0 50%) 0 0/22px 22px;box-shadow:inset 0 0 0 1px var(--ln)}
+.cr-stage.drag{cursor:grabbing}
+.cr-stage:focus-visible{box-shadow:inset 0 0 0 2px var(--a2)}
+.cr-cv{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:block}
+.cr-stage.spin .cr-cv{animation:crspin .45s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes crspin{from{transform:translate(-50%,-50%) rotate(-90deg) scale(.9)}}
+.cr-stage.flipfx .cr-cv{animation:crflip .45s ease}
+@keyframes crflip{50%{transform:translate(-50%,-50%) scaleX(0)}}
+.cr-tip{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);padding:6px 12px;border-radius:20px;background:rgba(10,12,18,.65);color:#fff;font:600 12px system-ui,sans-serif;white-space:nowrap;
+  pointer-events:none;transition:opacity .4s,transform .4s;animation:crtip 2.2s ease-in-out infinite}
+.cr-tip.gone{opacity:0;transform:translate(-50%,10px)}
+@keyframes crtip{50%{transform:translate(-50%,-4px)}}
+.cr-side{display:flex;flex-direction:column;gap:14px}
+.cr-prevs{display:grid;grid-template-columns:auto auto;gap:10px 14px;align-items:end;justify-content:center;padding:14px;border-radius:18px;background:rgba(127,127,127,.08);box-shadow:inset 0 0 0 1px var(--ln)}
+.cr-pv{display:grid;justify-items:center;gap:5px}
+.cr-pv:first-child{grid-column:1/-1}
+.cr-pv canvas{border-radius:50%;box-shadow:0 0 0 3px var(--a),0 10px 24px -10px rgba(0,0,0,.5);animation:crpv .6s cubic-bezier(.2,.9,.3,1.3) both}
+.cr-p1{width:84px;height:84px}.cr-p2{width:44px;height:44px;animation-delay:.08s!important}.cr-p3{width:28px;height:28px;animation-delay:.14s!important;box-shadow:0 0 0 2px var(--a)!important}
+@keyframes crpv{from{opacity:0;transform:scale(.6)}}
+.cr-pv small{color:var(--mut);font:600 11px system-ui,sans-serif}
+.cr-zoom{display:grid;grid-template-columns:22px 1fr 46px;align-items:center;gap:8px;font:600 13px system-ui,sans-serif}
+.cr-zoom b{text-align:right;font-variant-numeric:tabular-nums;color:var(--mut);font-size:12px}
+.cr-zoom input{-webkit-appearance:none;appearance:none;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--a),var(--a2));outline:0;cursor:pointer}
+.cr-zoom input::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px var(--a2),0 4px 10px rgba(0,0,0,.35);transition:transform .15s}
+.cr-zoom input::-moz-range-thumb{width:18px;height:18px;border:0;border-radius:50%;background:#fff;box-shadow:0 0 0 3px var(--a2),0 4px 10px rgba(0,0,0,.35)}
+.cr-zoom input:active::-webkit-slider-thumb{transform:scale(1.2)}
+.cr-tools{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cr-tools button{padding:9px 8px;border:0;border-radius:12px;background:rgba(127,127,127,.12);color:var(--ink);font:600 12.5px system-ui,sans-serif;cursor:pointer;transition:transform .2s cubic-bezier(.2,.9,.3,1.4),background .2s}
+.cr-tools button:hover{transform:translateY(-2px);background:rgba(127,127,127,.22)}
+.cr-tools button:active{transform:scale(.95)}
+.cr-foot{display:flex;justify-content:flex-end;gap:10px;padding:16px 20px 18px}
+.cr-btn{padding:12px 20px;border:0;border-radius:14px;font:700 14px system-ui,sans-serif;cursor:pointer;transition:transform .2s cubic-bezier(.2,.9,.3,1.4),filter .2s}
+.cr-btn.ghost{background:rgba(127,127,127,.12);color:var(--ink)}
+.cr-btn.go{color:#fff;background:linear-gradient(135deg,var(--a),var(--a2));box-shadow:0 10px 24px -10px var(--a2);position:relative;overflow:hidden}
+.cr-btn.go::after{content:'';position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.35) 50%,transparent 65%);transform:translateX(-100%);animation:crshine 2.8s 1s ease-in-out infinite}
+@keyframes crshine{50%,100%{transform:translateX(100%)}}
+.cr-btn:hover{transform:translateY(-2px);filter:brightness(1.06)}
+@media (max-width:700px){
+  .cr-ov{padding:0;place-items:end stretch}
+  .cr-card{width:100%;max-height:100dvh;border-radius:24px 24px 0 0}
+  .cr-main{grid-template-columns:1fr;gap:12px;padding:0 14px}
+  .cr-head{padding:16px 16px 10px}.cr-head b{font-size:17px}
+  .cr-stage{max-height:none;width:min(100%,62dvh)}
+  .cr-prevs{grid-template-columns:auto auto auto;align-items:center;padding:10px}
+  .cr-pv:first-child{grid-column:auto}
+  .cr-p1{width:64px;height:64px}
+  .cr-tools{grid-template-columns:repeat(4,1fr)}.cr-tools button{padding:9px 4px;font-size:12px}
+  .cr-foot{padding:12px 14px calc(14px + env(safe-area-inset-bottom))}.cr-btn{flex:1}
+  .mi-send{padding:0;place-items:end stretch}.mi-card{width:100%;border-radius:22px 22px 0 0;max-height:100dvh}
+  .mi-form{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+}
+@media (prefers-reduced-motion:reduce){.mimg::before,.mi-spin,.cr-tip,.cr-btn.go::after,.mi-lb-hint{animation:none}.cr-card,.mi-card{transition:none}}

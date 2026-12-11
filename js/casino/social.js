@@ -7,6 +7,7 @@ import { $, esc, toast, sfx, setBalance } from './core.js';
 import { nameHtml, badgeOf, frameCls, bannerCls, openShop } from '../cosmetics.js';
 import { cardTierCls, cardTierStyle, cardLevelHtml } from '../levels.js';
 import { EFFECTS } from '../troll.js';
+import { cropImage } from '../cropper.js';
 
 export const dname = p => p?.display_name || p?.username || 'Törölt felhasználó';
 const initials = n => (String(n || '').match(/[\p{L}\p{N}]+/gu) || ['?']).map(w => Array.from(w)[0]).slice(0, 2).join('').toUpperCase();
@@ -225,19 +226,6 @@ const STATUS_PICKS = [['🎰', 'Kaszinózom'], ['🍀', 'Szerencsés napom van']
 const BANNERS = ['#7c5cff', '#ff4fa3', '#ffc93c', '#3ef0c8', '#4fc3ff', '#ff8a3d', '#2f855a', '#be185d', '#c53030', '#1a202c'];
 const COLORS = ['#7c5cff', '#ff4fa3', '#e0a100', '#16b894', '#2b8fd6', '#e8692a', '#2f855a', '#c53030', '#6b46c1', '#475569'];
 
-// kép → 256×256, középre vágva, webp (ha a böngésző nem tud, jpeg)
-async function squareImage(file, size = 256) {
-  const bmp = await createImageBitmap(file).catch(() => null);
-  if (!bmp) throw new Error('Ezt a képet nem sikerült beolvasni. Próbálj JPG-t vagy PNG-t.');
-  const c = Object.assign(document.createElement('canvas'), { width: size, height: size });
-  const s = Math.min(bmp.width, bmp.height);
-  c.getContext('2d').drawImage(bmp, (bmp.width - s) / 2, (bmp.height - s) / 2, s, s, 0, 0, size, size);
-  const blob = t => new Promise(r => c.toBlob(r, t, .86));
-  let b = await blob('image/webp');
-  if (!b || b.type !== 'image/webp') b = await blob('image/jpeg');
-  return b;
-}
-
 export function openProfileEditor() {
   hideCard(); closeMeMenu();
   const me = ctx.me;
@@ -257,8 +245,9 @@ export function openProfileEditor() {
             <label class="pe-avbox" title="Új kép feltöltése"><span id="peAv"></span><i>📷</i><input type="file" id="peFile" accept="image/*" hidden></label>
             <div class="pe-av-btns">
               <label class="pe-btn">📷 Kép feltöltése<input type="file" id="peFile2" accept="image/*" hidden></label>
+              <button type="button" class="pe-btn ghost" id="peRecrop" hidden>✂️ Újravágás</button>
               <button type="button" class="pe-btn ghost" id="peNoAv">🗑️ Kép eltávolítása</button>
-              <small>Négyzetesre vágjuk (256×256 px), max. 15 MB.</small>
+              <small>Kiválasztás után körbevághatod. Max. 25 MB.</small>
             </div>
           </div>
         </section>
@@ -315,17 +304,20 @@ export function openProfileEditor() {
     const col = e.target.closest('[data-col]'); if (col) { draft.color = col.dataset.col; f.color.value = col.dataset.col; dirty = true; paint(); bump(); }
   });
   $('#peStX').onclick = () => { draft.status_emoji = draft.status_text = ''; f.status_emoji.value = f.status_text.value = ''; dirty = true; paint(); };
-  const onFile = async e => {
-    const file = e.target.files[0]; e.target.value = ''; if (!file) return;
-    if (file.size > 15e6) return toast('Ez a kép túl nagy (max. 15 MB).', 'err');
+  let lastFile = null;
+  const cropFrom = async file => {
     try {
-      newAvatar = await squareImage(file);
+      const b = await cropImage(file, { theme: 'casino' }); if (!b) return;
+      lastFile = file; newAvatar = b; $('#peRecrop').hidden = false;
       if (previewUrl?.startsWith('blob:')) URL.revokeObjectURL(previewUrl);
       previewUrl = URL.createObjectURL(newAvatar); dirty = true; paint(); bump();
+      $('#peAv').animate([{ transform: 'scale(.6) rotate(-20deg)', opacity: 0 }, { transform: 'scale(1.08)', opacity: 1, offset: .7 }, { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.2,.9,.3,1.3)' });
     } catch (err) { toast(esc(huError(err)), 'err'); }
   };
+  const onFile = e => { const file = e.target.files[0]; e.target.value = ''; if (file) cropFrom(file); };
+  $('#peRecrop').onclick = () => lastFile && cropFrom(lastFile);
   $('#peFile').onchange = onFile; $('#peFile2').onchange = onFile;
-  $('#peNoAv').onclick = () => { newAvatar = null; previewUrl = null; draft.avatar_url = null; dirty = true; paint(); bump(); };
+  $('#peNoAv').onclick = () => { newAvatar = null; previewUrl = null; lastFile = null; $('#peRecrop').hidden = true; draft.avatar_url = null; dirty = true; paint(); bump(); };
   $('#peCancel').onclick = () => closeSheet();
   $('#peShop').onclick = () => {
     if (dirty && !confirm('A profilodon el nem mentett változtatások vannak. Átmész mentés nélkül az Avatar boltba?')) return;

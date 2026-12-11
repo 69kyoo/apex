@@ -11,6 +11,8 @@ const when = t => {
   return d.toDateString() === y.toDateString() ? 'tegnap' : d.toLocaleDateString('hu-HU', { month: 'short', day: 'numeric' });
 };
 
+import { parseImg, imgHtml, previewText, sendImageFlow, wireImageInput } from './media.js';
+
 // ctx: { api, me, host, button, avatarHtml, nameHtml, dname, showCard, getOnline, toast, chime }
 export function mountDm(ctx) {
   const { api, me, host, button, avatarHtml, nameHtml, dname, showCard, getOnline, toast, chime } = ctx;
@@ -26,6 +28,7 @@ export function mountDm(ctx) {
       <div class="dmp-chead"><button class="dmp-back" type="button" aria-label="Vissza">‹</button><div class="dmp-who"></div></div>
       <ol class="dmp-msgs"></ol>
       <form class="dmp-form" autocomplete="off">
+        <button type="button" class="att-btn" title="Kép küldése" aria-label="Kép küldése">🖼️</button>
         <input type="text" maxlength="1000" placeholder="Privát üzenet…" aria-label="Privát üzenet">
         <button class="send" type="submit" aria-label="Küldés"><svg viewBox="0 0 24 24"><path d="M3 11.5 21 3l-6.5 18-3-7.5z" fill="currentColor"/></svg></button>
       </form>
@@ -74,7 +77,7 @@ export function mountDm(ctx) {
     let i = 0;
     const item = (u, t) => `<li style="--d:${Math.min(i++, 12) * 25}ms"><button type="button" class="dmp-th${t?.unread ? ' new' : ''}" data-peer="${esc(u.id)}">
       <span class="dmp-av">${avatarHtml({ ...u, id: null }, 'av-m')}${online(u.id) ? `<i class="${online(u.id).where === 'casino' ? 'cas' : ''}"></i>` : ''}</span>
-      <span class="dmp-tt"><b>${nameHtml(u, dname(u))}</b><small>${t ? `${t.last_from_me ? 'Te: ' : ''}${esc(t.last_content)}` : esc(online(u.id) ? st(u.id).replace(/<[^>]+>/g, '') : u.role_label || '')}</small></span>
+      <span class="dmp-tt"><b>${nameHtml(u, dname(u))}</b><small>${t ? `${t.last_from_me ? 'Te: ' : ''}${esc(previewText(t.last_content))}` : esc(online(u.id) ? st(u.id).replace(/<[^>]+>/g, '') : u.role_label || '')}</small></span>
       <span class="dmp-tm">${t ? `<time>${when(t.last_at)}</time>${t.unread ? `<b>${t.unread}</b>` : ''}` : '<em>Írj neki</em>'}</span></button></li>`;
     tl.innerHTML = (rowsT.length ? `<li class="dmp-sep">Beszélgetések</li>${rowsT.map(x => item(x.u, x.t)).join('')}` : '')
       + (rest.length ? `<li class="dmp-sep">${f ? 'Találatok' : 'Új beszélgetés'}</li>${rest.map(u => item(u, null)).join('')}` : '')
@@ -91,7 +94,7 @@ export function mountDm(ctx) {
     lastFrom = m.sender; lastAt = t;
     const li = document.createElement('li');
     li.className = `dmp-m${mine ? ' me' : ''}${cont ? ' cont' : ''}${animate ? ' dmnew' : ''}`;
-    li.innerHTML = `${cont ? '' : `<small>${mine ? 'Te' : esc(dname(profs.get(peer)))} · ${hhmm(m.created_at)}</small>`}<p>${esc(m.content)}</p>`;
+    li.innerHTML = `${cont ? '' : `<small>${mine ? 'Te' : esc(dname(profs.get(peer)))} · ${hhmm(m.created_at)}</small>`}${(im => im ? `<div class="dmp-img">${imgHtml(im.url)}${im.caption ? `<p>${esc(im.caption)}</p>` : ''}</div>` : `<p>${esc(m.content)}</p>`)(parseImg(m.content))}`;
     const near = msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 120;
     msgs.append(li);
     if (near || mine) msgs.scrollTo({ top: msgs.scrollHeight, behavior: animate ? 'smooth' : 'auto' });
@@ -130,7 +133,8 @@ export function mountDm(ctx) {
     if (!mine && !viewing) {
       const p = await prof(other);
       button.classList.remove('ring'); void button.offsetWidth; button.classList.add('ring');
-      toast(`✉️ <b>${esc(dname(p))}</b>: ${esc(m.content.length > 80 ? m.content.slice(0, 80) + '…' : m.content)}`, 4000);
+      const pv = previewText(m.content);
+      toast(`✉️ <b>${esc(dname(p))}</b>: ${esc(pv.length > 80 ? pv.slice(0, 80) + '…' : pv)}`, 4000);
       chime?.([784, 1046]);
     }
   }
@@ -142,10 +146,20 @@ export function mountDm(ctx) {
     catch (err) { input.value = text; toast(/row-level|security|policy/i.test(err?.message || '') ? '🤐 Most le vagy némítva, nem írhatsz.' : 'Nem sikerült elküldeni.', 3000, 'err'); }
   });
 
+  function sendImage(file) {
+    if (!peer) { toast('Előbb válaszd ki, kinek küldöd a képet.', 2600); return; }
+    const to = peer, p = profs.get(to);
+    sendImageFlow(file, async c => { const m = await api.dm.send(to, c); if (m) onDm(m); },
+      { caption: input.value, maxCaption: 800, title: `Kép neki: ${dname(p)}`, onDone: () => { input.value = ''; } });
+  }
+  wireImageInput({ button: q('.dmp-form .att-btn'), paste: [input], onFile: sendImage });
+
   loadThreads();
   api.dm.live(onDm);
 
   return {
+    isOpen: () => open,
+    sendImage,
     async open(id) { if (!id || id === me.id) return; setOpen(true); await openConv(id); },
     refreshStatus() { if (peer) { const s = who.querySelector('small'); if (s) s.innerHTML = st(peer); } },
   };
