@@ -315,10 +315,12 @@ function makeDemo() {
     { id: 'minoseg', name: 'minőség', description: 'Hibák, eltérések, visszajelzések', min_rank: 0 },
     { id: 'muszakatadas', name: 'műszakátadás', description: 'Átadás-átvétel, MVR bejegyzések', min_rank: 0 },
     { id: 'vezetoi', name: 'vezetői', description: 'Csak csoportvezetőtől felfelé', min_rank: 4 },
+    { id: 'kaszino', name: 'kaszinó', description: 'A kaszinó nyilvános chatje', min_rank: 0 },
   ];
   const load = () => {
     let db; try { db = JSON.parse(localStorage.getItem(KEY)) || seed(); } catch { db = seed(); }
     db.channels ||= CHANNELS.map((c, i) => ({ ...c, sort: (i + 1) * 10 }));
+    if (!db.channels.some(c => c.id === 'kaszino')) db.channels.push({ ...CHANNELS.at(-1), sort: 9999 });
     db.events ||= []; db.log ||= [];
     return db;
   };

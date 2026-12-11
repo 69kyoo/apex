@@ -520,7 +520,7 @@ function appendMsg(m) {
 function sysMsg(content) { appendMsg({ id: 'l' + Date.now() + Math.random(), local: true, user_id: null, content, created_at: new Date().toISOString(), reactions: [] }); }
 
 async function loadChannels() {
-  state.channels = await api.channels();
+  state.channels = (await api.channels()).filter(c => c.id !== 'kaszino'); // a kaszinó chat csak a kaszinó oldalon él
   if (!state.channels.find(c => c.id === state.channel)) state.channel = state.channels[0]?.id;
   renderChanList();
 }

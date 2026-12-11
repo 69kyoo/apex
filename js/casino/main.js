@@ -6,6 +6,7 @@ import { $, call, setBalance, balance, onBalance, toast, sfx, coinBurst, fmt, fm
 import { mountXpPill, levelWatcher, openLadder, progress as lvProgress, tierOf as lvTier, reward as lvReward } from '../levels.js';
 import { payModal, transfersCard, checkInbox, freespinSection, freespinModal, startCountdowns } from './extras.js';
 import { questSections, questWatcher, ACH } from './quests.js';
+import { mountChat } from './chat.js';
 
 const GAMES = {
   plinko:    { title: 'Vagyon-Plinko',   sub: 'Ejtsd le a golyót, és nézd, hova gurul a közös pénz.',              load: () => import('./games/plinko.js') },
@@ -40,7 +41,9 @@ const me = await api.me().catch(() => null);
 if (!me) { location.replace('index.html'); throw new Error('nincs belépve'); }
 const view = $('#view');
 // a chat online-listáján látszódjon, hogy épp kaszinózunk (és mit)
-const room = api.room(me, {}, { where: 'casino', game: null });
+const chat = mountChat(me);
+const room = api.room(me, { onPresence: l => chat.presence(l), onTyping: t => chat.typing(t) }, { where: 'casino', game: null });
+chat.attach(room);
 let state = null, unmount = null;
 
 // ---------------------------------------------------------------- háttér: lebegő kártyajelek, coinok, konfetti — a kurzorra reagálnak
@@ -391,6 +394,7 @@ await lv.check();
 if (unmount) qw.check();
 if (!hadLv && lv.state && !unmount) renderLobby();
 checkInbox();
+chat.restore();
 const payTo = new URLSearchParams(location.search).get('pay');
 if (payTo) { history.replaceState(null, '', location.pathname + location.hash); openPay(payTo); }
 else if (state?.daily_ready) { await sleep(500); dailyModal(); }
