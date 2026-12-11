@@ -113,6 +113,9 @@ body.wide .chat{margin:0 8px}
 .online-list li{display:flex;align-items:center;gap:7px;padding:3px 0;font-size:12px}
 .online-list li span{color:var(--muted);font-size:11px;margin-left:auto}
 .dot{width:7px;height:7px;border-radius:50%;background:#34c759;flex:none}
+.online-list .ol-sep{margin-top:4px;padding:5px 0 2px;border-top:1px dashed var(--line);font-size:10.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#b8860b}
+.online-list li.cas .dot{background:#f5b301;box-shadow:0 0 0 2px rgba(245,179,1,.25)}
+.online-list li.cas span{color:#b8860b;white-space:nowrap}
 
 .msgs{flex:1;overflow-y:auto;overflow-x:hidden;padding:8px 6px 4px;scroll-behavior:smooth}
 .day{display:flex;align-items:center;gap:8px;margin:10px 4px 6px;color:var(--muted);font-size:11px}

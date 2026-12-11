@@ -708,9 +708,12 @@ const room = api.room(me, {
   onPresence(list) {
     state.online = list.filter(Boolean);
     const uniq = [...new Map(state.online.map(p => [p.id, p])).values()];
-    $('#onlineTxt').textContent = `${uniq.length} online`;
+    const here = uniq.filter(p => p.where !== 'casino'), cas = uniq.filter(p => p.where === 'casino');
+    $('#onlineTxt').textContent = `${uniq.length} online${cas.length ? ` · 🎰 ${cas.length}` : ''}`;
     $('#stack').innerHTML = uniq.slice(0, 4).map(p => avatarHtml(p, 'st-av').replace(/ data-uid="[^"]*"/, '')).join('');
-    $('#onlineList').innerHTML = uniq.map(p => `<li data-uid="${esc(p.id)}"><i class="dot"></i>${avatarHtml(p, 'av-s').replace(/ data-uid="[^"]*"/, '')}${nameHtml(p, dname(p))}${p.id === me.id ? ' (te)' : ''}<span>${esc(p.role_label || '')}</span></li>`).join('');
+    const row = (p, c) => `<li data-uid="${esc(p.id)}"${c ? ' class="cas"' : ''}><i class="dot"></i>${avatarHtml(p, 'av-s').replace(/ data-uid="[^"]*"/, '')}${nameHtml(p, dname(p))}${p.id === me.id ? ' (te)' : ''}<span>${esc(c ? (p.game || 'Lobbiban') : (p.role_label || ''))}</span></li>`;
+    // a kaszinózók külön csoportban, arany ponttal
+    $('#onlineList').innerHTML = here.map(p => row(p, false)).join('') + (cas.length ? `<li class="ol-sep">🎰 Kaszinózik</li>${cas.map(p => row(p, true)).join('')}` : '');
   },
   onTyping(t) {
     if (t.id === me.id) return;

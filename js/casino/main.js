@@ -39,6 +39,8 @@ const ART = {
 const me = await api.me().catch(() => null);
 if (!me) { location.replace('index.html'); throw new Error('nincs belépve'); }
 const view = $('#view');
+// a chat online-listáján látszódjon, hogy épp kaszinózunk (és mit)
+const room = api.room(me, {}, { where: 'casino', game: null });
 let state = null, unmount = null;
 
 // ---------------------------------------------------------------- háttér: lebegő kártyajelek, coinok, konfetti — a kurzorra reagálnak
@@ -369,6 +371,7 @@ async function renderLobby() {
 async function route() {
   unmount?.(); unmount = null;
   const id = location.hash.slice(1), g = GAMES[id];
+  room.retrack({ game: g?.title || null });
   scrollTo({ top: 0 });
   if (!g) { await refresh(); renderLobby(); document.title = 'Közös Kaszi · Sesztákkal'; return; }
   document.title = `${g.title} · Közös Kaszi`;

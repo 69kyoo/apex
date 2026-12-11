@@ -50,7 +50,9 @@ const LOGIN_DOMAIN = 'apex.richardatkari.hu';
 export const loginId = username => `${username.trim().toLowerCase()}@${LOGIN_DOMAIN}`;
 
 // Az online listába ennyi kerül ki magunkról
-const presenceOf = me => ({ id: me.id, username: me.username, display_name: me.display_name || null, avatar_url: me.avatar_url || null, role_label: me.role_label, color: me.color, at: Date.now() });
+const presenceOf = (me, extra = {}) => ({ id: me.id, username: me.username, display_name: me.display_name || null, avatar_url: me.avatar_url || null, role_label: me.role_label, color: me.color, where: 'app', game: null, ...extra, at: Date.now() });
+// Egy ember több lapon is fent lehet (chat + kaszinó): egy sorba vonjuk össze; ha bármelyik lapja a kaszinó, kaszinózik
+const mergePresence = list => { const c = list.find(x => x?.where === 'casino'); return { ...(list.find(x => x?.where !== 'casino') || list[0]), where: c ? 'casino' : 'app', game: c?.game || null }; };
 
 // Demó mód árlistája (élesben az adatbázis troll_prices táblája számít)
 const DEMO_TROLL_PRICES = Object.fromEntries(Object.entries({
@@ -209,20 +211,21 @@ async function makeSupabase() {
         })
         .subscribe();
     },
-    room(me, { onPresence, onTyping, onSignal }) {
+    room(me, { onPresence, onTyping, onSignal } = {}, where = {}) {
+      let extra = { ...where };
       const ch = sb.channel('apex-room', { config: { presence: { key: me.id } } });
       ch.on('presence', { event: 'sync' }, () => {
         const state = ch.presenceState();
-        onPresence?.(Object.values(state).map(list => list[0]));
+        onPresence?.(Object.values(state).filter(l => l.length).map(mergePresence));
       })
         .on('broadcast', { event: 'typing' }, ({ payload }) => onTyping?.(payload))
         .on('broadcast', { event: 'signal' }, ({ payload }) => onSignal?.(payload))
         .subscribe(async status => {
-          if (status === 'SUBSCRIBED') await ch.track(presenceOf(me));
+          if (status === 'SUBSCRIBED') await ch.track(presenceOf(me, extra));
         });
       return {
         typing: channel => ch.send({ type: 'broadcast', event: 'typing', payload: { id: me.id, username: me.username, display_name: me.display_name, channel } }),
-        retrack: () => ch.track(presenceOf(me)),
+        retrack: (e) => { if (e) extra = { ...extra, ...e }; return ch.track(presenceOf(me, extra)); },
         signal: payload => ch.send({ type: 'broadcast', event: 'signal', payload: { ...payload, from: me.username } }),
       };
     },
@@ -468,24 +471,27 @@ function makeDemo() {
       listeners.add(fn);
       return { unsubscribe: () => listeners.delete(fn) };
     },
-    room(me, { onPresence, onTyping, onSignal }) {
+    room(me, { onPresence, onTyping, onSignal } = {}, where = {}) {
+      let extra = { ...where };
       const peers = new Map();
       const bots = load().users.filter(u => !u.pw).slice(0, 3).map(deco);
       const sync = () => {
         const t = Date.now();
         for (const [k, v] of peers) if (t - v.at > 7000) peers.delete(k);
-        onPresence?.([me, ...bots, ...[...peers.values()].filter(p => p.id !== me.id)]);
+        const by = new Map([[me.id, [presenceOf(me, extra)]]]);
+        for (const p of [...bots, ...peers.values()]) by.set(p.id, [...(by.get(p.id) || []), p]);
+        onPresence?.([...by.values()].map(mergePresence));
       };
-      const beat = () => emit({ type: 'presence', p: presenceOf(me) });
+      const beat = () => emit({ type: 'presence', p: presenceOf(me, extra) });
       listeners.add(ev => {
-        if (ev.type === 'presence') { peers.set(ev.p.id, ev.p); sync(); }
+        if (ev.type === 'presence') { peers.set(`${ev.p.id}:${ev.p.where}`, ev.p); sync(); }
         if (ev.type === 'typing') onTyping?.(ev.payload);
         if (ev.type === 'signal') onSignal?.(ev.payload);
       });
       beat(); sync(); setInterval(() => { beat(); sync(); }, 3000);
       return {
         typing: channel => emit({ type: 'typing', payload: { id: me.id, username: me.username, display_name: me.display_name, channel } }),
-        retrack: beat,
+        retrack: (e) => { if (e) extra = { ...extra, ...e }; beat(); sync(); },
         signal: payload => emit({ type: 'signal', payload: { ...payload, from: me.username } }),
       };
     },
