@@ -9,6 +9,7 @@ import { SECRETS, found, unlock, toast, chime, confetti, keyWatcher, consoleHell
 import { nameHtml, badgeOf, frameCls, bannerCls, bubbleCls, openShop } from './cosmetics.js';
 import { initEffects, transformOutgoing, EFFECTS } from './troll.js';
 import { levelChip, cardTierCls, cardTierStyle, cardLevelHtml, levelWatcher, openLadder } from './levels.js';
+import { mountDm } from './dm.js';
 
 let adminMod;
 async function openAdminPanel() {
@@ -698,6 +699,7 @@ api.live({
   },
 });
 
+let dm = null; // privát üzenetek panel (lent jön létre)
 const typers = new Map();
 function renderTyping() {
   const names = [...typers.values()].filter(t => t.channel === state.channel).map(t => t.display_name || t.username);
@@ -707,6 +709,7 @@ function clearTyping(id) { const t = typers.get(id); if (t) { clearTimeout(t.tim
 const room = api.room(me, {
   onPresence(list) {
     state.online = list.filter(Boolean);
+    dm?.refreshStatus?.();
     const uniq = [...new Map(state.online.map(p => [p.id, p])).values()];
     const here = uniq.filter(p => p.where !== 'casino'), cas = uniq.filter(p => p.where === 'casino');
     $('#onlineTxt').textContent = `${uniq.length} online${cas.length ? ` · 🎰 ${cas.length}` : ''}`;
@@ -841,7 +844,7 @@ function cardHtml(p, { preview = false } = {}) {
       ${since ? `<div class="pc-sec"><h5>Apex tag</h5><p>${since} óta</p></div>` : ''}
       ${preview ? '' : `<div class="pc-act">${self
         ? '<button data-pc="edit">✏️ Profil szerkesztése</button><button data-pc="shop" title="Kozmetika bolt">✨</button>'
-        : `<button data-pc="mention">@ Megemlítés</button><button data-pc="buzz">📳 Megbökés</button><button data-pc="pay" title="Coin küldése">🪙</button><button data-pc="troll" title="Trollkodás coinért">😈</button>`}</div>`}
+        : `<button data-pc="dm" title="Privát üzenet">💬 Üzenet</button><button data-pc="mention" title="Megemlítés">@</button><button data-pc="buzz" title="Megbökés">📳</button><button data-pc="pay" title="Coin küldése">🪙</button><button data-pc="troll" title="Trollkodás coinért">😈</button>`}</div>`}
     </div>`;
 }
 async function showCard(id, anchor) {
@@ -867,10 +870,14 @@ pcard.addEventListener('click', async e => {
   if (a === 'shop') openCosmShop();
   if (a === 'mention') { input.value = (input.value && !input.value.endsWith(' ') ? input.value + ' ' : input.value) + '@' + p.username + ' '; input.focus(); autosize(); }
   if (a === 'buzz') send('/buzz @' + p.username);
+  if (a === 'dm') dm.open(p.id);
   if (a === 'troll') openTrollShop(p.id);
   if (a === 'pay') location.href = 'casino.html?pay=' + encodeURIComponent(p.id);
 });
 $('#onlineList').addEventListener('click', e => { const li = e.target.closest('[data-uid]'); if (li) { e.stopPropagation(); showCard(li.dataset.uid, li); } });
+
+// ---- privát üzenetek (022_direct_messages.sql) ----
+dm = mountDm({ api, me, host: $('#chat'), button: $('#dmBtn'), avatarHtml, nameHtml, dname, showCard, getOnline: () => state.online, toast, chime });
 
 // =====================================================================
 //  TROLL BOLT: coinért trollkodás (adminnak ingyen)

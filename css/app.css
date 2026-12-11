@@ -473,3 +473,67 @@ body.night .ts-buy{color:var(--copper)}
 .mb-txt small{color:var(--muted);font-size:11.5px}
 .mb-st{font-size:12px;margin-top:2px}
 .mb-bio{font-size:11.5px;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:2px}
+
+/* ---------------------------------------------------------------- PRIVÁT ÜZENETEK (022) */
+.dm-btn{position:relative;font-size:13px}
+.dm-btn b{position:absolute;top:-3px;right:-4px;min-width:15px;height:15px;padding:0 4px;border-radius:8px;display:grid;place-items:center;background:#e04a3a;color:#fff;font:700 9.5px/1 "IBM Plex Sans";box-shadow:0 0 0 2px var(--chat-bg)}
+.dm-btn b[hidden]{display:none}
+.dm-btn.has{color:var(--ink)}
+.dm-btn[aria-pressed="true"]{background:rgba(58,157,93,.16);color:var(--green)}
+.dm-btn.ring{animation:dmring .7s var(--ease)}
+@keyframes dmring{20%{transform:rotate(-18deg) scale(1.2)}40%{transform:rotate(14deg) scale(1.2)}60%{transform:rotate(-8deg)}80%{transform:rotate(4deg)}}
+.dmp{position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;background:var(--chat-bg);transform:translateX(102%);visibility:hidden;
+  transition:transform .4s cubic-bezier(.2,.9,.3,1.1),visibility 0s .4s;box-shadow:-10px 0 30px -12px rgba(0,0,0,.25)}
+.dmp.open{transform:none;visibility:visible;transition:transform .4s cubic-bezier(.2,.9,.3,1.1),visibility 0s}
+.dmp-head{display:flex;align-items:center;justify-content:space-between;padding:7px 8px 6px 12px;border-bottom:1px solid var(--line);background:linear-gradient(90deg,rgba(58,157,93,.12),transparent)}
+.dmp-head b{font:700 13.5px "Chakra Petch",sans-serif;color:var(--ink)}
+.dmp-x{width:26px;height:26px;border:0;border-radius:5px;background:none;color:var(--muted);font-size:20px;line-height:1;cursor:pointer}
+.dmp-x:hover{background:rgba(58,157,93,.12);color:var(--ink)}
+.dmp-list{flex:1;min-height:0;display:flex;flex-direction:column}
+.dmp-find{margin:8px;padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--ink);font:inherit;font-size:12.5px;outline:0}
+.dmp-find:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(58,157,93,.15)}
+.dmp-tl{flex:1;overflow-y:auto;list-style:none;margin:0;padding:0 6px 8px}
+.dmp-tl>li{animation:dmin .35s var(--ease) both;animation-delay:var(--d,0ms)}
+@keyframes dmin{from{opacity:0;transform:translateX(14px)}}
+.dmp-sep{padding:8px 6px 3px;font-size:10px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);animation:none!important}
+.dmp-empty{padding:20px 12px;text-align:center;color:var(--muted);font-size:12.5px;list-style:none}
+.dmp-th{width:100%;display:flex;align-items:center;gap:9px;padding:6px;border:0;border-radius:7px;background:none;color:var(--ink);cursor:pointer;text-align:left;transition:background .15s,transform .2s var(--ease)}
+.dmp-th:hover{background:rgba(58,157,93,.09);transform:translateX(2px)}
+.dmp-th.new{background:rgba(224,74,58,.08);box-shadow:inset 3px 0 0 #e04a3a}
+.dmp-av{position:relative;flex:none}
+.dmp-av .av-m{width:34px;height:34px;font-size:12.5px}
+.dmp-av>i{position:absolute;right:-1px;bottom:-1px;width:10px;height:10px;border-radius:50%;background:#34c759;box-shadow:0 0 0 2px var(--chat-bg)}
+.dmp-av>i.cas{background:#f5b301}
+.dmp-tt{flex:1;min-width:0;display:grid}
+.dmp-tt b{font-size:12.8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dmp-tt small{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dmp-th.new .dmp-tt small{color:var(--ink);font-weight:600}
+.dmp-tm{display:grid;justify-items:end;gap:3px;flex:none;font-size:10.5px;color:var(--muted)}
+.dmp-tm b{min-width:17px;height:17px;padding:0 5px;border-radius:9px;display:grid;place-items:center;background:#e04a3a;color:#fff;font-size:10px}
+.dmp-tm em{font-style:normal;color:var(--green);font-weight:600;opacity:0;transition:opacity .15s}
+.dmp-th:hover .dmp-tm em{opacity:1}
+.dmp-conv{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--chat-bg);transform:translateX(102%);visibility:hidden;transition:transform .38s cubic-bezier(.2,.9,.3,1.1),visibility 0s .38s}
+.dmp.conv .dmp-conv{transform:none;visibility:visible;transition:transform .38s cubic-bezier(.2,.9,.3,1.1),visibility 0s}
+.dmp-chead{display:flex;align-items:center;gap:6px;padding:6px 8px;border-bottom:1px solid var(--line)}
+.dmp-back{width:26px;height:26px;border:0;border-radius:5px;background:none;color:var(--muted);font-size:22px;line-height:1;cursor:pointer}
+.dmp-back:hover{background:rgba(58,157,93,.12);color:var(--ink)}
+.dmp-wb{display:flex;align-items:center;gap:8px;min-width:0;border:0;background:none;color:var(--ink);cursor:pointer;padding:2px 4px;border-radius:6px;text-align:left}
+.dmp-wb:hover{background:rgba(58,157,93,.08)}
+.dmp-wb .av-s{width:26px;height:26px;font-size:10px}
+.dmp-wb span{display:grid;min-width:0}
+.dmp-wb b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dmp-wb small{font-size:10.5px;color:var(--muted)}
+.dmp-msgs{flex:1;overflow-y:auto;list-style:none;margin:0;padding:8px 10px;display:flex;flex-direction:column;gap:2px}
+.dmp-m{max-width:84%;align-self:flex-start;margin-top:6px}
+.dmp-m.cont{margin-top:1px}
+.dmp-m.me{align-self:flex-end;text-align:right}
+.dmp-m small{display:block;font-size:10.5px;color:var(--muted);margin:0 4px 2px}
+.dmp-m p{display:inline-block;margin:0;padding:6px 10px;border-radius:12px 12px 12px 4px;background:var(--panel);border:1px solid var(--line);font-size:12.8px;line-height:1.38;text-align:left;overflow-wrap:anywhere;white-space:pre-wrap}
+.dmp-m.me p{border-radius:12px 12px 4px 12px;background:var(--green);border-color:transparent;color:#fff}
+.dmp-m.dmnew{animation:dmpop .35s cubic-bezier(.2,.9,.3,1.3)}
+@keyframes dmpop{from{opacity:0;transform:translateY(8px) scale(.92)}}
+.dmp-form{display:flex;gap:6px;padding:7px 8px;border-top:1px solid var(--line)}
+.dmp-form input{flex:1;min-width:0;padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--ink);font:inherit;font-size:12.8px;outline:0}
+.dmp-form input:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(58,157,93,.15)}
+.dmp-form .send{flex:none}
+@media (prefers-reduced-motion:reduce){.dmp,.dmp-conv{transition:none}.dmp-tl>li,.dmp-m.dmnew{animation:none}}
