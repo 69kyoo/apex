@@ -49,7 +49,7 @@ function closeSheet() { const m = document.getElementById('modal'); if (m) { m.c
 addEventListener('keydown', e => { if (e.key === 'Escape' && document.getElementById('modal')) closeSheet(); });
 function sheet(html) {
   const m = shell();
-  m.querySelector('.modal-box').classList.remove('wide', 'shop-wide');
+  m.querySelector('.modal-box').classList.remove('wide', 'shop-wide', 'pe-wide');
   $('#modalBody').innerHTML = html;
   return m;
 }
@@ -80,7 +80,7 @@ export function cardHtml(p, { preview = false } = {}) {
       ${cardLevelHtml(p, self && !preview)}
       ${since ? `<div class="pc-sec"><h5>Apex tag</h5><p>${since} óta</p></div>` : ''}
       ${preview ? '' : `<div class="pc-act">${self
-        ? '<button data-pc="shop">✨ Avatar bolt</button><a href="app.html" data-pc="edit" title="Profil szerkesztése az Apexben">✏️</a>'
+        ? '<button data-pc="edit" class="pri">✏️ Profilom</button><button data-pc="shop">✨ Avatar bolt</button>'
         : '<button data-pc="dm" class="pri">💬 Üzenet</button><button data-pc="pay" title="Coin küldése">🪙</button><button data-pc="troll" title="Trollkodás coinért">😈</button>'}</div>`}
     </div>`;
 }
@@ -101,10 +101,10 @@ export async function showCard(id, anchor) {
 }
 pcard.addEventListener('click', e => {
   const a = e.target.closest('[data-pc]')?.dataset.pc; if (!a) return;
-  if (a === 'edit') return;
   const id = pcard.dataset.uid;
   hideCard();
   if (a === 'shop') openCosmShop();
+  if (a === 'edit') openProfileEditor();
   if (a === 'dm') ctx.openDm(id);
   if (a === 'pay') ctx.openPay(id);
   if (a === 'troll') openTrollShop(id);
@@ -218,4 +218,182 @@ export async function openTrollShop(targetId = null) {
   };
 }
 
-export function mountSocial(c) { ctx = c; allUsers(); }
+// =====================================================================
+//  SAJÁT PROFIL SZERKESZTÉSE (ugyanazok a mezők, mint az Apexben)
+// =====================================================================
+const STATUS_PICKS = [['🎰', 'Kaszinózom'], ['🍀', 'Szerencsés napom van'], ['☕', 'Kávészünet'], ['🔧', 'Javítok valamit'], ['🍔', 'Ebédelek'], ['🎧', 'Fókuszban'], ['😴', 'Fáradt vagyok'], ['🏠', 'Szabadnapos'], ['🔥', 'Tűzoltás']];
+const BANNERS = ['#7c5cff', '#ff4fa3', '#ffc93c', '#3ef0c8', '#4fc3ff', '#ff8a3d', '#2f855a', '#be185d', '#c53030', '#1a202c'];
+const COLORS = ['#7c5cff', '#ff4fa3', '#e0a100', '#16b894', '#2b8fd6', '#e8692a', '#2f855a', '#c53030', '#6b46c1', '#475569'];
+
+// kép → 256×256, középre vágva, webp (ha a böngésző nem tud, jpeg)
+async function squareImage(file, size = 256) {
+  const bmp = await createImageBitmap(file).catch(() => null);
+  if (!bmp) throw new Error('Ezt a képet nem sikerült beolvasni. Próbálj JPG-t vagy PNG-t.');
+  const c = Object.assign(document.createElement('canvas'), { width: size, height: size });
+  const s = Math.min(bmp.width, bmp.height);
+  c.getContext('2d').drawImage(bmp, (bmp.width - s) / 2, (bmp.height - s) / 2, s, s, 0, 0, size, size);
+  const blob = t => new Promise(r => c.toBlob(r, t, .86));
+  let b = await blob('image/webp');
+  if (!b || b.type !== 'image/webp') b = await blob('image/jpeg');
+  return b;
+}
+
+export function openProfileEditor() {
+  hideCard(); closeMeMenu();
+  const me = ctx.me;
+  const draft = {
+    display_name: me.display_name || '', bio: me.bio || '', status_emoji: me.status_emoji || '', status_text: me.status_text || '',
+    color: me.color || '#7c5cff', banner_color: me.banner_color || '', avatar_url: me.avatar_url || null,
+  };
+  let newAvatar = null, previewUrl = null, dirty = false;
+  const view = () => ({ ...me, ...draft, display_name: draft.display_name.trim() || null, avatar_url: previewUrl || draft.avatar_url });
+  const m = sheet(`<h2>✏️ Profilom</h2><p class="lead">Ezt látják rólad a többiek a kaszinóban és az Apex chatben is. Belépni továbbra is a <b>@${esc(me.username)}</b> névvel tudsz.</p>
+    <div class="pe">
+      <div class="pe-prev"><small>Így látnak a többiek</small><div class="pcard static" id="pePrev"></div></div>
+      <form class="pe-form" id="peForm" autocomplete="off">
+        <section class="pe-sec">
+          <h4>Profilkép</h4>
+          <div class="pe-av-row">
+            <label class="pe-avbox" title="Új kép feltöltése"><span id="peAv"></span><i>📷</i><input type="file" id="peFile" accept="image/*" hidden></label>
+            <div class="pe-av-btns">
+              <label class="pe-btn">📷 Kép feltöltése<input type="file" id="peFile2" accept="image/*" hidden></label>
+              <button type="button" class="pe-btn ghost" id="peNoAv">🗑️ Kép eltávolítása</button>
+              <small>Négyzetesre vágjuk (256×256 px), max. 15 MB.</small>
+            </div>
+          </div>
+        </section>
+        <section class="pe-sec">
+          <label class="pe-f"><span class="pe-l">Megjelenített név <small><span id="peDnN">0</span>/32</small></span>
+            <input name="display_name" maxlength="32" placeholder="${esc(me.username)}" value="${esc(draft.display_name)}"></label>
+        </section>
+        <section class="pe-sec">
+          <div class="pe-f"><span class="pe-l">Státusz <small>a neved mellett látszik</small></span>
+            <div class="pe-status"><input name="status_emoji" maxlength="8" placeholder="💬" value="${esc(draft.status_emoji)}" class="pe-emo" aria-label="Státusz emoji"><input name="status_text" maxlength="60" placeholder="Mit csinálsz most?" value="${esc(draft.status_text)}" aria-label="Státusz szöveg"><button type="button" class="pe-x" id="peStX" title="Státusz törlése">✕</button></div>
+            <div class="pe-picks">${STATUS_PICKS.map(([e, t]) => `<button type="button" data-st="${e}|${esc(t)}" title="${esc(t)}">${e}<span>${esc(t)}</span></button>`).join('')}</div>
+          </div>
+        </section>
+        <section class="pe-sec">
+          <label class="pe-f"><span class="pe-l">Bemutatkozás <small><span id="peBioN">0</span>/160</small></span>
+            <textarea name="bio" maxlength="160" rows="3" placeholder="Pár szó magadról: melyik soron vagy, mi a kedvenc játékod…">${esc(draft.bio)}</textarea></label>
+        </section>
+        <section class="pe-sec">
+          <div class="pe-f"><span class="pe-l">Saját szín <small>a neved és a profilképed színe</small></span>
+            <div class="pe-sw" id="peCol">${COLORS.map(c => `<button type="button" data-col="${c}" style="background:${c}" aria-label="Szín ${c}"></button>`).join('')}<label class="pe-pick" title="Egyedi szín">🎨<input type="color" name="color" value="${esc(draft.color)}"></label></div>
+          </div>
+          <div class="pe-f"><span class="pe-l">Kártya háttérszíne</span>
+            <div class="pe-sw">${BANNERS.map(c => `<button type="button" data-bn="${c}" style="background:${c}" aria-label="Háttér ${c}"></button>`).join('')}<button type="button" data-bn="" class="auto" title="Ugyanaz, mint a saját szín">A</button></div>
+          </div>
+        </section>
+        <section class="pe-sec pe-cosm">
+          <div><b>✨ Animált név, keret, háttér, jelvény</b><small>Ezeket az Avatar boltban veheted meg és veheted fel.</small></div>
+          <button type="button" class="pe-btn" id="peShop">Avatar bolt →</button>
+        </section>
+        <div class="pe-foot"><span id="peMsg"></span><button type="button" class="pe-btn ghost" id="peCancel">Mégse</button><button type="submit" class="pe-save">💾 Mentés</button></div>
+      </form>
+    </div>`);
+  m.querySelector('.modal-box').classList.add('pe-wide');
+  const f = $('#peForm'), prev = $('#pePrev');
+  const paint = () => {
+    const v = view();
+    $('#peAv').innerHTML = avatarHtml(v, 'pe-av');
+    prev.innerHTML = cardHtml(v, { preview: true });
+    prev.className = 'pcard static' + cardTierCls(v); prev.style.cssText = cardTierStyle(v);
+    $('#peDnN').textContent = draft.display_name.length;
+    $('#peBioN').textContent = draft.bio.length;
+    $('#peNoAv').hidden = !(previewUrl || draft.avatar_url);
+    f.querySelectorAll('[data-bn]').forEach(b => b.classList.toggle('on', b.dataset.bn === draft.banner_color));
+    f.querySelectorAll('[data-col]').forEach(b => b.classList.toggle('on', b.dataset.col.toLowerCase() === draft.color.toLowerCase()));
+    f.querySelectorAll('[data-st]').forEach(b => b.classList.toggle('on', b.dataset.st === `${draft.status_emoji}|${draft.status_text}`));
+  };
+  const bump = () => { prev.classList.remove('bump'); void prev.offsetWidth; prev.classList.add('bump'); };
+  paint();
+  f.addEventListener('input', e => { if (e.target.name && e.target.name in draft) { draft[e.target.name] = e.target.value; dirty = true; paint(); } });
+  f.addEventListener('click', e => {
+    const st = e.target.closest('[data-st]');
+    if (st) { [draft.status_emoji, draft.status_text] = st.dataset.st.split('|'); f.status_emoji.value = draft.status_emoji; f.status_text.value = draft.status_text; dirty = true; paint(); bump(); }
+    const bn = e.target.closest('[data-bn]'); if (bn) { draft.banner_color = bn.dataset.bn; dirty = true; paint(); bump(); }
+    const col = e.target.closest('[data-col]'); if (col) { draft.color = col.dataset.col; f.color.value = col.dataset.col; dirty = true; paint(); bump(); }
+  });
+  $('#peStX').onclick = () => { draft.status_emoji = draft.status_text = ''; f.status_emoji.value = f.status_text.value = ''; dirty = true; paint(); };
+  const onFile = async e => {
+    const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+    if (file.size > 15e6) return toast('Ez a kép túl nagy (max. 15 MB).', 'err');
+    try {
+      newAvatar = await squareImage(file);
+      if (previewUrl?.startsWith('blob:')) URL.revokeObjectURL(previewUrl);
+      previewUrl = URL.createObjectURL(newAvatar); dirty = true; paint(); bump();
+    } catch (err) { toast(esc(huError(err)), 'err'); }
+  };
+  $('#peFile').onchange = onFile; $('#peFile2').onchange = onFile;
+  $('#peNoAv').onclick = () => { newAvatar = null; previewUrl = null; draft.avatar_url = null; dirty = true; paint(); bump(); };
+  $('#peCancel').onclick = () => closeSheet();
+  $('#peShop').onclick = () => {
+    if (dirty && !confirm('A profilodon el nem mentett változtatások vannak. Átmész mentés nélkül az Avatar boltba?')) return;
+    openCosmShop();
+  };
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = f.querySelector('.pe-save'), msg = $('#peMsg');
+    btn.disabled = true; msg.textContent = 'Mentés…';
+    try {
+      const fields = {
+        display_name: draft.display_name.trim() || null, bio: draft.bio.trim() || null,
+        status_emoji: draft.status_emoji.trim() || null, status_text: draft.status_text.trim() || null,
+        color: draft.color, banner_color: draft.banner_color || null, avatar_url: draft.avatar_url,
+      };
+      if (newAvatar) { msg.textContent = 'Kép feltöltése…'; fields.avatar_url = await api.uploadAvatar(newAvatar); }
+      else if (!draft.avatar_url && me.avatar_url) await api.removeAvatar();
+      await api.updateMe(fields);
+      Object.assign(me, fields);
+      api.forget(me.id); cache.delete(me.id); usersP = null;
+      paintMe(); ctx.onProfile?.();
+      closeSheet();
+      toast('Profil elmentve. ✨', 'win'); sfx.win?.();
+    } catch (err) { msg.textContent = huError(err); btn.disabled = false; }
+  });
+}
+
+// ---------------------------------------------------------------- fejléc: saját profil gomb + menü (telefonon ez a fő menü)
+let meBtn = null;
+const meMenu = Object.assign(document.createElement('div'), { className: 'me-menu', hidden: true });
+meMenu.setAttribute('role', 'menu');
+document.body.append(meMenu);
+function closeMeMenu() { if (!meMenu.hidden) { meMenu.hidden = true; meBtn?.setAttribute('aria-expanded', 'false'); } }
+function paintMe() {
+  if (!meBtn) return;
+  const me = ctx.me;
+  meBtn.innerHTML = `${avatarHtml(me, 'av-s')}<span class="me-n">${nameHtml(me, dname(me))}</span><i aria-hidden="true">▾</i>`;
+}
+function openMeMenu() {
+  const me = ctx.me;
+  meMenu.innerHTML = `<div class="mm-head">${avatarHtml(me, 'av-m')}<span><b>${nameHtml(me, dname(me))}</b><small>@${esc(me.username)}</small>${me.status_text || me.status_emoji ? `<em>${esc(me.status_emoji || '💬')} ${esc(me.status_text || '')}</em>` : ''}</span></div>
+    <button role="menuitem" data-mm="edit"><i>✏️</i>Profilom szerkesztése</button>
+    <button role="menuitem" data-mm="card"><i>🪪</i>Profilkártyám</button>
+    ${document.querySelector('.top-right>.lv-pill:not([hidden])') ? `<button role="menuitem" data-mm="lv"><i>🏅</i>Szintek és rangok<span class="mm-lv">${esc(document.querySelector('.lv-pill-n b')?.textContent || '')}</span></button>` : ''}
+    <button role="menuitem" data-mm="cosm"><i>✨</i>Avatar bolt</button>
+    <button role="menuitem" data-mm="troll"><i>😈</i>Troll bolt</button>
+    <a role="menuitem" href="app.html"><i>←</i>Vissza az Apexbe</a>`;
+  meMenu.hidden = false; meBtn.setAttribute('aria-expanded', 'true');
+  const r = meBtn.getBoundingClientRect();
+  meMenu.style.top = (r.bottom + 8) + 'px';
+  meMenu.style.right = Math.max(8, innerWidth - r.right) + 'px';
+  meMenu.classList.remove('in'); void meMenu.offsetWidth; meMenu.classList.add('in');
+}
+meMenu.addEventListener('click', e => {
+  const a = e.target.closest('[data-mm]')?.dataset.mm; if (!a) return;
+  closeMeMenu();
+  if (a === 'edit') openProfileEditor();
+  if (a === 'card') showCard(ctx.me.id, meBtn);
+  if (a === 'lv') document.querySelector('.top-right>.lv-pill')?.click();
+  if (a === 'cosm') openCosmShop();
+  if (a === 'troll') openTrollShop();
+});
+document.addEventListener('click', e => { if (!e.target.closest('.me-menu,#meBtn')) closeMeMenu(); });
+addEventListener('keydown', e => { if (e.key === 'Escape') closeMeMenu(); });
+addEventListener('resize', closeMeMenu);
+
+export function mountSocial(c) {
+  ctx = c; allUsers();
+  meBtn = document.getElementById('meBtn');
+  if (meBtn) { paintMe(); meBtn.addEventListener('click', e => { e.stopPropagation(); meMenu.hidden ? openMeMenu() : closeMeMenu(); }); }
+}

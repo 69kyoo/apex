@@ -7,7 +7,7 @@ import { mountXpPill, levelWatcher, openLadder, progress as lvProgress, tierOf a
 import { payModal, transfersCard, checkInbox, freespinSection, freespinModal, startCountdowns } from './extras.js';
 import { questSections, questWatcher, ACH } from './quests.js';
 import { mountChat } from './chat.js';
-import { mountSocial, openCosmShop, openTrollShop } from './social.js';
+import { mountSocial, openCosmShop, openTrollShop, openProfileEditor } from './social.js';
 
 const GAMES = {
   plinko:    { title: 'Vagyon-Plinko',   sub: 'Ejtsd le a golyót, és nézd, hova gurul a közös pénz.',              load: () => import('./games/plinko.js') },
@@ -198,7 +198,7 @@ $('#dailyBtn').addEventListener('click', dailyModal);
 const openPay = to => payModal({ me, to, onDone: async () => { await refresh(); if (!unmount) renderLobby(); } });
 $('#payBtn').addEventListener('click', () => openPay());
 mountSocial({ me, openPay, openDm: id => chat.openDm(id), getOnline: () => online, onProfile: () => room.retrack() });
-document.querySelectorAll('[data-shop]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); b.dataset.shop === 'troll' ? openTrollShop() : openCosmShop(); }));
+document.querySelectorAll('[data-shop]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); b.dataset.shop === 'troll' ? openTrollShop() : b.dataset.shop === 'profile' ? openProfileEditor() : openCosmShop(); }));
 function openSpin(kind) {
   if (!state?.freespins) return;
   freespinModal(kind, state.freespins, { onDone: async () => { await refresh(); if (!unmount) renderLobby(); } });
