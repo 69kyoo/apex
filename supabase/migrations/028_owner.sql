@@ -1,5 +1,5 @@
 -- =====================================================================
---  025 — Tulajdonosi fiók: Richard → „R”
+--  028 — Tulajdonosi fiók: Richard → „R”
 --   · új oszlop: profiles.is_owner (csak az adatbázisból állítható)
 --   · a felhasználónév-szabály egyetlen kivétele: „R” (1 betű)
 --   · Richard fiókja: név „R”, adminisztrátor, tulajdonos
