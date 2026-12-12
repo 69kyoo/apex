@@ -11,6 +11,7 @@ import { mountBigWins, bigWinsSection } from './bigwins.js';
 import { mountSocial, openCosmShop, openTrollShop, openProfileEditor, openMini, avatarHtml } from './social.js';
 import * as S from './settings.js';
 import { mountThemes } from './themes.js';
+import { mountVault3D } from './vault3d.js';
 import { openThemeGallery, themeTeaserHtml } from './themegallery.js';
 import { mountClaudeMonitor } from './claudemonitor.js';
 import { mountNotifications, heartbeat, errorReporter } from '../notify.js';
@@ -268,7 +269,7 @@ async function loadDaily() {
 }
 const words = (txt, from = 0) => txt.split(' ').map((w, i) => `<span class="w" style="--i:${from + i}">${w}</span>`).join(' ');
 
-let stopClaude = null;
+let stopClaude = null, stopVault3d = null;
 async function renderLobby() {
   const streak = state?.streak || 0, ready = state?.daily_ready;
   const ls = lv.state, pr = ls ? lvProgress(ls.xp) : null, tier = pr ? lvTier(pr.level) : null;
@@ -295,6 +296,16 @@ async function renderLobby() {
         <div class="vlast" id="vlast"><span class="vl-k">🏆 Legutóbb nyert a közösből</span><div class="vl-v">Betöltés…</div></div>
       </aside>
     </section>
+    <section class="pv3d" id="pv3d" aria-label="Seszták-páncélterem (3D)">
+      <canvas aria-hidden="true"></canvas>
+      <div class="pv-txt">
+        <span class="pv-tag">3D · Szigorúan titkos</span>
+        <h2>Seszták-páncélterem</h2>
+        <p class="pv-closed">Itt tartja Seszták bácsi a „megtakarításait”. Állítólag zárva van.</p>
+        <p class="pv-opened">Hoppá. Nyitva felejtette. Senkinek egy szót se.</p>
+        <button type="button" class="pv-btn" data-pv-open><span class="pv-closed">🔓 Nyisd ki</span><span class="pv-opened">🔒 Csukd be gyorsan</span></button>
+      </div>
+    </section>
     <section class="fs" id="fsSec" aria-label="Ingyen pörgetések"></section>
     ${themeTeaserHtml()}
     <h2 class="sec-h" id="jatekok">Játékok <small>Tizenegy játék, egy közös kassza.</small></h2>
@@ -317,6 +328,7 @@ async function renderLobby() {
     ${S.get('claude') ? '<h2 class="sec-h" id="claude">Claude használat <small>Élő adat a hivatalos Anthropic Admin API-ból – ha nem elérhető, azt is megmondjuk.</small></h2><section class="cm-wrap" id="cmSec" aria-label="Claude használat-monitor"></section>' : ''}
     <p class="foot">Paródia · Csak virtuális coin, valódi pénz nincs a dologban · 18+</p>`;
   stopClaude?.(); stopClaude = mountClaudeMonitor($('#cmSec'));
+  stopVault3d?.(); stopVault3d = mountVault3D($('#pv3d'));
   view.querySelector('[data-open-themes]')?.addEventListener('click', () => openThemeGallery());
   view.querySelector('[data-cmp2]')?.addEventListener('click', () => openCompare({ api, me, toast, skin: 'casino' }));
   freespinSection($('#fsSec'), state?.freespins, { onSpin: openSpin });
@@ -379,7 +391,7 @@ async function renderLobby() {
 
 // ---------------------------------------------------------------- útválasztás
 async function route() {
-  unmount?.(); unmount = null; stopClaude?.(); stopClaude = null;
+  unmount?.(); unmount = null; stopClaude?.(); stopClaude = null; stopVault3d?.(); stopVault3d = null;
   const id = location.hash.slice(1), g = GAMES[id];
   room.retrack({ game: g?.title || null });
   scrollTo({ top: 0 });

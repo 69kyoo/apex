@@ -1296,3 +1296,31 @@ main{max-width:1280px}
    2, 3, 4 és 6 oszlopban is lyuk nélkül tölti ki a rácsot ---------- */
 .games{grid-auto-flow:row dense}
 .games>.chip:first-child{grid-column:span 2}
+
+/* ---------- Seszták-páncélterem (3D, js/casino/vault3d.js) ---------- */
+.pv3d{position:relative;height:clamp(340px,38vw,470px);margin:0 0 34px;border-radius:24px;overflow:hidden;isolation:isolate;
+  background:radial-gradient(ellipse 60% 80% at 68% 55%,color-mix(in srgb,var(--t-acc,#ff4fa3) 22%,transparent),transparent 70%),
+    radial-gradient(ellipse 50% 70% at 85% 30%,color-mix(in srgb,var(--t-acc2,#5bf0e0) 16%,transparent),transparent 70%),
+    linear-gradient(160deg,#1d1446,#0d0a22);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.08),0 30px 70px -30px rgba(0,0,0,.8)}
+.pv3d canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:pointer;opacity:0;transition:opacity 1s .1s}
+.pv3d.pv-ready canvas{opacity:1}
+.pv3d.pv-off{display:none}
+.pv-txt{position:relative;z-index:1;max-width:400px;padding:clamp(22px,3.4vw,40px);pointer-events:none}
+.pv-txt>*{pointer-events:auto}
+.pv-tag{display:inline-block;padding:4px 10px;border-radius:999px;background:rgba(255,201,60,.14);color:#ffc93c;font:800 11.5px var(--display);letter-spacing:.04em}
+.pv-txt h2{margin:12px 0 8px;font:900 clamp(28px,3.4vw,44px)/1 var(--display);letter-spacing:-.025em;
+  background:linear-gradient(90deg,#fff1c2,#ffc93c 45%,#ff9f2e);-webkit-background-clip:text;background-clip:text;color:transparent}
+.pv-txt p{color:var(--muted,#b9b2d8);font-size:15px;line-height:1.45;max-width:34ch;margin:0 0 16px}
+.pv-btn{border:0;cursor:pointer;padding:11px 18px;border-radius:14px;font:800 15px var(--display);color:#2a1405;
+  background:linear-gradient(135deg,#ffe27a,#ffb02e);box-shadow:0 10px 28px -8px rgba(255,176,46,.7);transition:transform .25s var(--pop,cubic-bezier(.34,1.56,.64,1))}
+.pv-btn:hover{transform:translateY(-2px) rotate(-1.5deg)}
+.pv-btn:active{transform:scale(.95)}
+.pv3d .pv-opened{display:none}
+.pv3d.pv-open .pv-opened{display:inline}
+.pv3d.pv-open p.pv-opened{display:block}
+.pv3d.pv-open .pv-closed{display:none}
+@media (max-width:900px){
+  .pv3d{height:auto;min-height:560px;display:flex;flex-direction:column;justify-content:flex-end}
+  .pv-txt{max-width:none;background:linear-gradient(0deg,rgba(13,10,34,.92) 40%,transparent)}
+}
