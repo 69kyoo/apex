@@ -34,6 +34,8 @@ export function channelReceipts({ api, me, nameOf, onChange, onRead }) {
   const reads = new Map();        // csatorna → Map(user → {last_read_id, read_at})
   const mine = new Map();         // csatorna → saját vízjel
   const pending = new Map();
+  let off = false;   // ha az adatbázis még nincs beállítva (025), nem próbálkozunk újra
+  const missing = err => /chat_read|does not exist|could not find|404/i.test(err?.message || '');
   if (!api.rpc) return { load: async () => {}, seen: () => [], mark: () => {}, html: () => '', summary: () => '' };
 
   async function load(channel) {
@@ -41,7 +43,7 @@ export function channelReceipts({ api, me, nameOf, onChange, onRead }) {
       const rows = await api.rpc('chat_reads', { p_channel: channel });
       reads.set(channel, new Map(rows.map(r => [r.user_id, r])));
       onChange?.(channel);
-    } catch { reads.set(channel, new Map()); }
+    } catch (err) { reads.set(channel, new Map()); if (missing(err)) off = true; }
   }
   api.realtime('channel_reads', ({ row }) => {
     if (!row) return;
@@ -54,11 +56,11 @@ export function channelReceipts({ api, me, nameOf, onChange, onRead }) {
   // olvasottnak jelölés (összevonva, legfeljebb másodpercenként egyszer)
   function mark(channel, lastId) {
     lastId = Number(lastId);
-    if (!channel || !Number.isFinite(lastId) || lastId <= (mine.get(channel) || 0)) return;
+    if (off || !channel || !Number.isFinite(lastId) || lastId <= (mine.get(channel) || 0)) return;
     mine.set(channel, lastId);
     clearTimeout(pending.get(channel));
     pending.set(channel, setTimeout(() => {
-      api.rpc('chat_read', { p_channel: channel, p_last_id: lastId }).then(() => onRead?.(channel)).catch(() => mine.set(channel, 0));
+      api.rpc('chat_read', { p_channel: channel, p_last_id: lastId }).then(() => onRead?.(channel)).catch(err => { if (missing(err)) off = true; else mine.set(channel, 0); });
     }, 600));
   }
   // kik látták az üzenetet (saját magad nélkül)
