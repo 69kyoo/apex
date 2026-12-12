@@ -8,6 +8,9 @@ import { nameHtml, badgeOf, frameCls, bannerCls, openShop } from '../cosmetics.j
 import { cardTierCls, cardTierStyle, cardLevelHtml } from '../levels.js';
 import { EFFECTS } from '../troll.js';
 import { cropImage } from '../cropper.js';
+import { miiInner, openMiiStudio } from '../mii.js';
+import { profileStats, openCompare } from '../stats.js';
+import { openSettings } from './settings.js';
 
 export const dname = p => p?.display_name || p?.username || 'Törölt felhasználó';
 const initials = n => (String(n || '').match(/[\p{L}\p{N}]+/gu) || ['?']).map(w => Array.from(w)[0]).slice(0, 2).join('').toUpperCase();
@@ -16,6 +19,8 @@ const coin = n => Math.floor(Number(n) || 0).toLocaleString('hu-HU');
 // avatar a saját keretével (kozmetika)
 export function avatarHtml(p, cls = 'av') {
   const n = dname(p), fx = frameCls(p), uc = `--uc:${esc(p?.color || '#7c5cff')}`;
+  const mi = miiInner(p);   // Mini-én figura, ha profilképként be van kapcsolva (026)
+  if (mi) return `<span class="${cls} has-mii${fx}" style="${uc}" title="${esc(n)}">${mi}</span>`;
   if (p?.avatar_url) return `<span class="${cls} has-img${fx}" style="${uc}" title="${esc(n)}"><img src="${esc(p.avatar_url)}" alt="" loading="lazy" decoding="async"></span>`;
   return `<span class="${cls}${fx}" style="background:${esc(p?.color || '#7c5cff')};${uc}" title="${esc(n)}">${esc(initials(n))}</span>`;
 }
@@ -79,9 +84,10 @@ export function cardHtml(p, { preview = false } = {}) {
       ${p.status_emoji || p.status_text ? `<div class="pc-status">${esc(p.status_emoji || '💬')} ${esc(p.status_text || '')}</div>` : ''}
       ${p.bio ? `<div class="pc-sec"><h5>Bemutatkozás</h5><p>${esc(p.bio).replace(/\n/g, '<br>')}</p></div>` : ''}
       ${cardLevelHtml(p, self && !preview)}
+      ${preview ? '' : `<div class="pc-stats" data-pst="${esc(p.id)}"></div>`}
       ${since ? `<div class="pc-sec"><h5>Apex tag</h5><p>${since} óta</p></div>` : ''}
       ${preview ? '' : `<div class="pc-act">${self
-        ? '<button data-pc="edit" class="pri">✏️ Profilom</button><button data-pc="shop">✨ Avatar bolt</button>'
+        ? '<button data-pc="edit" class="pri">✏️ Profilom</button><button data-pc="mini" title="Mini-én stúdió">🧑‍🎨</button><button data-pc="shop" title="Avatar bolt">✨</button>'
         : '<button data-pc="dm" class="pri">💬 Üzenet</button><button data-pc="pay" title="Coin küldése">🪙</button><button data-pc="troll" title="Trollkodás coinért">😈</button>'}</div>`}
     </div>`;
 }
@@ -92,6 +98,8 @@ export async function showCard(id, anchor) {
   pcard.innerHTML = cardHtml(p);
   pcard.className = 'pcard' + cardTierCls(p); pcard.style.cssText = cardTierStyle(p);
   pcard.dataset.uid = id;
+  // valódi statisztika: aktivitás, legnagyobb nyerés, egyenleg (025: profile_extra)
+  pcard.querySelector('[data-pst]')?.append(profileStats(api, id, { onCompare: id === ctx.me.id ? null : uid => { hideCard(); openCompare({ api, me: ctx.me, target: uid, toast, skin: 'casino' }); } }));
   pcard.hidden = false;
   pcard.classList.remove('in'); void pcard.offsetWidth; pcard.classList.add('in');
   const r = anchor.getBoundingClientRect(), w = pcard.offsetWidth, h = pcard.offsetHeight;
@@ -105,6 +113,7 @@ pcard.addEventListener('click', e => {
   const id = pcard.dataset.uid;
   hideCard();
   if (a === 'shop') openCosmShop();
+  if (a === 'mini') openMini();
   if (a === 'edit') openProfileEditor();
   if (a === 'dm') ctx.openDm(id);
   if (a === 'pay') ctx.openPay(id);
@@ -362,8 +371,13 @@ function openMeMenu() {
     <button role="menuitem" data-mm="edit"><i>✏️</i>Profilom szerkesztése</button>
     <button role="menuitem" data-mm="card"><i>🪪</i>Profilkártyám</button>
     ${document.querySelector('.top-right>.lv-pill:not([hidden])') ? `<button role="menuitem" data-mm="lv"><i>🏅</i>Szintek és rangok<span class="mm-lv">${esc(document.querySelector('.lv-pill-n b')?.textContent || '')}</span></button>` : ''}
+    <button role="menuitem" data-mm="mini"><i>🧑‍🎨</i>Mini-én stúdió</button>
+    <button role="menuitem" data-mm="cmp"><i>⚔️</i>Összehasonlítás</button>
     <button role="menuitem" data-mm="cosm"><i>✨</i>Avatar bolt</button>
     <button role="menuitem" data-mm="troll"><i>😈</i>Troll bolt</button>
+    <button role="menuitem" data-mm="themes"><i>🎨</i>Téma-galéria</button>
+    <button role="menuitem" data-mm="settings"><i>⚙</i>Beállítások</button>
+    ${me.rank >= 9 ? '<a role="menuitem" href="vault.html"><i>🛡️</i>Admin Vault</a>' : ''}
     <a role="menuitem" href="app.html"><i>←</i>Vissza az Apexbe</a>`;
   meMenu.hidden = false; meBtn.setAttribute('aria-expanded', 'true');
   const r = meBtn.getBoundingClientRect();
@@ -379,10 +393,24 @@ meMenu.addEventListener('click', e => {
   if (a === 'lv') document.querySelector('.top-right>.lv-pill')?.click();
   if (a === 'cosm') openCosmShop();
   if (a === 'troll') openTrollShop();
+  if (a === 'mini') openMini();
+  if (a === 'cmp') openCompare({ api, me: ctx.me, toast, skin: 'casino' });
+  if (a === 'settings') openSettings();
+  if (a === 'themes') import('./themegallery.js').then(m => m.openThemeGallery());
 });
 document.addEventListener('click', e => { if (!e.target.closest('.me-menu,#meBtn')) closeMeMenu(); });
 addEventListener('keydown', e => { if (e.key === 'Escape') closeMeMenu(); });
 addEventListener('resize', closeMeMenu);
+
+// =====================================================================
+//  MINI-ÉN STÚDIÓ (026)
+// =====================================================================
+export function openMini() {
+  hideCard(); closeMeMenu();
+  openMiiStudio({ api, me: ctx.me, toast: (h, k) => toast(h, k || ''), theme: 'casino',
+    onBalance: b => setBalance(b),
+    onSaved: m => { ctx.me.mii = m; api.forget(ctx.me.id); cache.delete(ctx.me.id); usersP = null; paintMe(); ctx.onProfile?.(); } });
+}
 
 export function mountSocial(c) {
   ctx = c; allUsers();

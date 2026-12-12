@@ -128,6 +128,26 @@ async function makeSupabase() {
     },
     // Kaszinó: minden sorsolás az adatbázisban (supabase/migrations/005_casino.sql)
     async casino(fn, args = {}) { return ok(await sb.rpc(fn, args)); },
+    // Általános adatbázis-függvény hívás (025–027 migrációk: értesítések, statisztika, Mini-én, Vault)
+    async rpc(fn, args = {}) { return ok(await sb.rpc(fn, args)); },
+    // Valós idejű táblafigyelés (RLS szerint csak azt kapod meg, amit láthatsz)
+    realtime(table, cb, { event = '*', filter } = {}) {
+      const ch = sb.channel(`apex-rt-${table}-${Math.random().toString(36).slice(2)}`)
+        .on('postgres_changes', { event, schema: 'public', table, ...(filter ? { filter } : {}) }, p => cb({ type: p.eventType, row: p.new, old: p.old }))
+        .subscribe();
+      return { unsubscribe: () => sb.removeChannel(ch) };
+    },
+    // Supabase Edge Function hívása a bejelentkezett felhasználó tokenjével
+    async edge(name, { method = 'GET', body } = {}) {
+      const s = ok(await sb.auth.getSession()).session;
+      const res = await fetch(`${SUPABASE_URL.replace(/\/$/, '')}/functions/v1/${name}`, {
+        method, headers: { Authorization: `Bearer ${s?.access_token || ''}`, apikey: SUPABASE_KEY, ...(body ? { 'content-type': 'application/json' } : {}) },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { const e = new Error(data.error || data.message || `HTTP ${res.status}`); e.status = res.status; e.data = data; throw e; }
+      return data;
+    },
     async signUp({ password, username, role }) {
       if (!(await this.signupsOpen())) throw new Error(SIGNUPS_CLOSED_MSG);
       const free = ok(await sb.rpc('is_available', { p_username: username }));
@@ -198,9 +218,11 @@ async function makeSupabase() {
       history: async (peer, limit = 80) => ok(await sb.rpc('dm_history', { p_peer: peer, p_limit: limit })),
       send: async (peer, content) => ok(await sb.from('direct_messages').insert({ recipient: peer, content }).select().single()),
       read: async peer => ok(await sb.rpc('dm_read', { p_peer: peer })),
-      live(onMessage) {
+      // onRead: a „Látta” jelzéshez (025: read_at frissül, amikor a címzett megnyitja a beszélgetést)
+      live(onMessage, onRead) {
         return sb.channel('apex-dm-' + Math.random().toString(36).slice(2))
           .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'direct_messages' }, ({ new: m }) => onMessage?.(m))
+          .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'direct_messages' }, ({ new: m }) => { if (m?.read_at) onRead?.(m); })
           .subscribe();
       },
     },
@@ -305,6 +327,9 @@ function makeDemo() {
   const listeners = new Set();
   bus && (bus.onmessage = e => listeners.forEach(fn => fn(e.data)));
   const emit = ev => { bus?.postMessage(ev); listeners.forEach(fn => fn(ev)); };
+  // 025–027 demó megfelelői (értesítések, olvasottság, statisztika, Mini-én, Vault)
+  const extP = import('./demo-ext.js');
+  const ext = async () => (await extP).bind({ load: () => load(), save: d => save(d), emit, meId: () => meId(), deco: u => deco(u), roles: DEFAULT_ROLES });
 
   const now = Date.now(), min = 60e3;
   const seed = () => ({
@@ -381,7 +406,7 @@ function makeDemo() {
     setTimeout(() => emit({ type: 'typing', payload: { id, username: id.slice(2), channel: channelId } }), 900);
     setTimeout(() => {
       const db = load(); const m = { id: ++db.seq, channel_id: channelId, user_id: id, content: text, created_at: new Date().toISOString() };
-      db.messages.push(m); save(db); emit({ type: 'insert', m: full(db, m) });
+      db.messages.push(m); save(db); emit({ type: 'insert', m: full(db, m) }); ext().then(x => x.onMessage(m));
     }, 2600 + Math.random() * 2500);
   }
 
@@ -390,7 +415,19 @@ function makeDemo() {
     async roles() { return DEFAULT_ROLES; },
     async session() { return meId() ? { user: { id: meId() } } : null; },
     async signupsOpen() { return true; },
-    async casino(fn, args = {}) { return (await import('./casino/demo.js')).call(fn, args, meId() || 'me'); },
+    async casino(fn, args = {}) {
+      const x = await ext(); x.guard(fn, args);   // Vault: játék szünetel / téthatár / kitiltás (élesben az adatbázis)
+      const r = await (await import('./casino/demo.js')).call(fn, args, meId() || 'me');
+      x.afterCasino(fn, args, r);
+      return r;
+    },
+    async rpc(fn, args = {}) { return (await ext()).rpc(fn, args); },
+    realtime(table, cb) {
+      const fn = ev => { if (ev.type === 'rt' && ev.table === table && (!ev.to || ev.to === meId())) cb({ type: ev.op, row: ev.row, old: ev.old }); };
+      listeners.add(fn);
+      return { unsubscribe: () => listeners.delete(fn) };
+    },
+    async edge(name) { return (await ext()).edge(name); },
     async signUp({ password, username, role }) {
       const db = load();
       if (db.users.some(u => u.username.toLowerCase() === username.toLowerCase())) throw new Error('Ez a felhasználónév már foglalt.');
@@ -473,7 +510,7 @@ function makeDemo() {
     },
     dm: (() => {
       const pair = (m, me, peer) => (m.sender === me && m.recipient === peer) || (m.sender === peer && m.recipient === me);
-      const put = (db, m) => { db.dms ||= []; db.dms.push(m); save(db); emit({ type: 'dm', m }); return m; };
+      const put = (db, m) => { db.dms ||= []; db.dms.push(m); save(db); emit({ type: 'dm', m }); ext().then(x => x.onDm(m)); return m; };
       return {
         async threads() {
           const db = load(), me = meId(), by = new Map();
@@ -499,9 +536,18 @@ function makeDemo() {
           }, 2200 + Math.random() * 2500);
           return m;
         },
-        async read(peer) { const db = load(), me = meId(); let n = 0; for (const m of db.dms || []) if (m.recipient === me && m.sender === peer && !m.read_at) { m.read_at = new Date().toISOString(); n++; } save(db); return n; },
-        live(onMessage) {
-          const fn = ev => { if (ev.type === 'dm' && (ev.m.sender === meId() || ev.m.recipient === meId())) onMessage?.(ev.m); };
+        async read(peer) {
+          const db = load(), me = meId(), changed = [];
+          for (const m of db.dms || []) if (m.recipient === me && m.sender === peer && !m.read_at) { m.read_at = new Date().toISOString(); changed.push(m); }
+          save(db); changed.forEach(m => emit({ type: 'dm_read', m }));
+          (await ext()).readLink('dm:' + peer);
+          return changed.length;
+        },
+        live(onMessage, onRead) {
+          const fn = ev => {
+            if (ev.type === 'dm' && (ev.m.sender === meId() || ev.m.recipient === meId())) onMessage?.(ev.m);
+            if (ev.type === 'dm_read' && ev.m.sender === meId()) onRead?.(ev.m);
+          };
           listeners.add(fn);
           return { unsubscribe: () => listeners.delete(fn) };
         },
@@ -514,7 +560,7 @@ function makeDemo() {
       const db = load(), u = db.users.find(x => x.id === meId());
       if (u?.muted_until && new Date(u.muted_until) > new Date()) throw new Error('row-level security');
       const m = { id: ++db.seq, channel_id: channelId, user_id: meId(), content, created_at: new Date().toISOString() };
-      db.messages.push(m); save(db); emit({ type: 'insert', m: full(db, m) });
+      db.messages.push(m); save(db); emit({ type: 'insert', m: full(db, m) }); ext().then(x => x.onMessage(m));
       if (!content.startsWith('/')) botReply(channelId);
     },
     async remove(id) { const db = load(); db.messages = db.messages.filter(m => m.id !== id); save(db); emit({ type: 'delete', id }); },

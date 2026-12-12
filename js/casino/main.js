@@ -8,7 +8,14 @@ import { payModal, transfersCard, checkInbox, freespinSection, freespinModal, st
 import { questSections, questWatcher, ACH } from './quests.js';
 import { mountChat } from './chat.js';
 import { mountBigWins, bigWinsSection } from './bigwins.js';
-import { mountSocial, openCosmShop, openTrollShop, openProfileEditor } from './social.js';
+import { mountSocial, openCosmShop, openTrollShop, openProfileEditor, openMini, avatarHtml } from './social.js';
+import * as S from './settings.js';
+import { mountThemes } from './themes.js';
+import { openThemeGallery, themeTeaserHtml } from './themegallery.js';
+import { mountClaudeMonitor } from './claudemonitor.js';
+import { mountNotifications, heartbeat, errorReporter } from '../notify.js';
+import { openCompare } from '../stats.js';
+import { getFxLevel, burst } from '../ui/fx.js';
 
 const GAMES = {
   plinko:    { title: 'Vagyon-Plinko',   sub: 'Ejtsd le a golyót, és nézd, hova gurul a közös pénz.',              load: () => import('./games/plinko.js') },
@@ -49,69 +56,54 @@ const room = api.room(me, { onPresence: l => { online = l.filter(Boolean); chat.
 chat.attach(room);
 let state = null, unmount = null;
 
-// ---------------------------------------------------------------- háttér: lebegő kártyajelek, coinok, konfetti — a kurzorra reagálnak
+// ---------------------------------------------------------------- központi értesítések, aktivitás, hibanapló (025, 027)
+const notes = mountNotifications({
+  api, me, skin: 'casino', host: $('.top-right'), before: $('#tgOpen'),
+  isViewing: link => chat.isViewing(link),
+  navigate: async link => {
+    const [k, v] = (link || '').split(':');
+    if (k === 'dm') { chat.openDm(v); return true; }
+    if (k === 'ch' && v === 'kaszino') { chat.openPub(); return true; }
+    if (k === 'casino') { if (location.hash) location.hash = ''; else { await refresh(); renderLobby(); } return true; }
+    if (k === 'avatar') { openMini(); return true; }
+    return false;
+  },
+});
+chat.onRead(link => notes?.readLink(link));
+heartbeat(api, 'casino');
+errorReporter(api, 'casino');
+S.onOpenThemes(() => openThemeGallery());
+$('#tgOpen').addEventListener('click', () => { sfx.tick(); openThemeGallery(); });
+$('#csOpen').addEventListener('click', () => { sfx.tick(); S.openSettings(); });
+document.querySelector('[data-cmp]')?.addEventListener('click', e => { e.preventDefault(); openCompare({ api, me, toast, skin: 'casino' }); });
+document.querySelector('[data-mini]')?.addEventListener('click', e => { e.preventDefault(); openMini(); });
+// a lobbi Claude-monitora a beállítás szerint ki-be kapcsol
+S.on((n, o) => { if (n.claude !== o.claude && !unmount) renderLobby(); });
+
+// ---------------------------------------------------------------- háttér: a választott téma élő jelenete (themes.js)
+mountThemes($('#bg'));
+S.sync();   // beállítások a szerverről (más eszközön állított téma, hang, effektek…)
 (() => {
-  const cvs = $('#bg'), g = cvs.getContext('2d');
-  let W, H, items = [], mx = innerWidth / 2, my = innerHeight / 2, tx = 0, ty = 0;
-  const COLS = ['#ff4fa3', '#ffc93c', '#3ef0c8', '#7c5cff', '#4fc3ff', '#ff8a3d'];
-  const GLYPHS = ['♠', '♥', '♦', '♣', '7', '★'];
-  function build() {
-    W = cvs.width = innerWidth * devicePixelRatio; H = cvs.height = innerHeight * devicePixelRatio;
-    cvs.style.width = innerWidth + 'px'; cvs.style.height = innerHeight + 'px';
-    const n = Math.round(innerWidth * innerHeight / 26000);
-    items = Array.from({ length: n }, (_, i) => {
-      const kind = i % 7 === 0 ? 'glyph' : i % 3 === 0 ? 'dash' : 'dot';
-      return { kind, x: Math.random() * W, y: Math.random() * H, z: .3 + Math.random() * 1.2, r: (kind === 'glyph' ? 26 + Math.random() * 34 : 2 + Math.random() * 3.5) * devicePixelRatio,
-        c: COLS[i % COLS.length], gl: GLYPHS[i % GLYPHS.length], a: Math.random() * 6.28, va: (Math.random() - .5) * .01, vy: -(.08 + Math.random() * .25) * devicePixelRatio, ph: Math.random() * 6.28 };
-    });
-  }
-  function draw(t) {
-    tx += (mx - innerWidth / 2 - tx) * .05; ty += (my - innerHeight / 2 - ty) * .05;
-    g.clearRect(0, 0, W, H);
-    const px = mx * devicePixelRatio, py = my * devicePixelRatio;
-    for (const it of items) {
-      it.y += it.vy * it.z; it.a += it.va;
-      if (it.y < -80) { it.y = H + 60; it.x = Math.random() * W; }
-      // kurzor közelében elúsznak
-      const ox = -tx * it.z * .06 * devicePixelRatio, oy = -ty * it.z * .06 * devicePixelRatio;
-      let x = it.x + ox, y = it.y + oy;
-      const dx = x - px, dy = y - py, d = Math.hypot(dx, dy), R = 140 * devicePixelRatio;
-      if (d < R && d > 0) { const k = (1 - d / R) * 34 * devicePixelRatio; x += dx / d * k; y += dy / d * k; }
-      const tw = .55 + .45 * Math.sin(t / 900 + it.ph);
-      g.save(); g.translate(x, y); g.rotate(it.a);
-      if (it.kind === 'glyph') {
-        g.globalAlpha = .09 + .06 * tw; g.fillStyle = it.c; g.font = `900 ${it.r}px Outfit, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillText(it.gl, 0, 0);
-      } else if (it.kind === 'dash') {
-        g.globalAlpha = .45 * tw; g.fillStyle = it.c; g.fillRect(-it.r * 2, -it.r / 2.4, it.r * 4, it.r / 1.2);
-      } else {
-        g.globalAlpha = .5 * tw; g.fillStyle = it.c; g.beginPath(); g.arc(0, 0, it.r, 0, 7); g.fill();
-      }
-      g.restore();
-    }
-    requestAnimationFrame(draw);
-  }
+  const COLS = () => (getComputedStyle(document.body).getPropertyValue('--fx-colors') || '#ff4fa3,#ffc93c,#3ef0c8,#7c5cff').split(',').map(x => x.trim());
   const glow = $('#cglow');
   addEventListener('pointermove', e => {
-    mx = e.clientX; my = e.clientY;
-    document.body.style.setProperty('--mx', mx + 'px'); document.body.style.setProperty('--my', my + 'px');
-    if (e.pointerType === 'mouse') { document.body.classList.add('has-cursor'); glow.style.setProperty('--cx', mx + 'px'); glow.style.setProperty('--cy', my + 'px'); }
+    document.body.style.setProperty('--mx', e.clientX + 'px'); document.body.style.setProperty('--my', e.clientY + 'px');
+    if (e.pointerType === 'mouse') { document.body.classList.add('has-cursor'); glow.style.setProperty('--cx', e.clientX + 'px'); glow.style.setProperty('--cy', e.clientY + 'px'); }
     const hot = e.target.closest?.('button,a,.chip,.fs-card');
     glow.style.setProperty('--cs', hot ? 2.2 : 1);
   });
   addEventListener('pointerleave', () => document.body.classList.remove('has-cursor'));
-  // kattintásra kis színes szikra-robbanás
+  // kattintásra kis színes szikra-robbanás (a téma színeiben; effektszint 0-nál nincs)
   addEventListener('pointerdown', e => {
-    if (reduce) return;
-    for (let i = 0; i < 12; i++) {
+    if (reduce || getFxLevel() === 0 || e.target.closest('.hold')) return;
+    const cols = COLS(), n = getFxLevel() === 1 ? 6 : 12;
+    for (let i = 0; i < n; i++) {
       const s = document.createElement('i'); s.className = 'click-burst';
       const a = Math.random() * 6.28, d = 30 + Math.random() * 50;
-      s.style.cssText = `background:${COLS[i % COLS.length]};--x0:${e.clientX}px;--y0:${e.clientY}px;--x1:${e.clientX + Math.cos(a) * d}px;--y1:${e.clientY + Math.sin(a) * d}px`;
+      s.style.cssText = `background:${cols[i % cols.length]};--x0:${e.clientX}px;--y0:${e.clientY}px;--x1:${e.clientX + Math.cos(a) * d}px;--y1:${e.clientY + Math.sin(a) * d}px`;
       document.body.append(s); setTimeout(() => s.remove(), 750);
     }
   });
-  let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(build, 150); });
-  build(); if (!reduce) requestAnimationFrame(draw); else draw(0);
 })();
 
 // mágneses gombok: a kurzor felé húzódnak
@@ -276,6 +268,7 @@ async function loadDaily() {
 }
 const words = (txt, from = 0) => txt.split(' ').map((w, i) => `<span class="w" style="--i:${from + i}">${w}</span>`).join(' ');
 
+let stopClaude = null;
 async function renderLobby() {
   const streak = state?.streak || 0, ready = state?.daily_ready;
   const ls = lv.state, pr = ls ? lvProgress(ls.xp) : null, tier = pr ? lvTier(pr.level) : null;
@@ -303,12 +296,13 @@ async function renderLobby() {
       </aside>
     </section>
     <section class="fs" id="fsSec" aria-label="Ingyen pörgetések"></section>
+    ${themeTeaserHtml()}
     <h2 class="sec-h" id="jatekok">Játékok <small>Tizenegy játék, egy közös kassza.</small></h2>
     <section class="games" aria-label="Játékok">
       ${Object.entries(GAMES).map(([id, g]) => `<button class="chip" data-game="${id}" style="--gc:${GAME_COLOR[id]}">${GAME_TAG[id] || ''}<span class="art">${ART[id]}</span><span class="txt"><b>${g.title}</b><span>${g.sub}</span></span></button>`).join('')}
     </section>
     <section class="bw" id="bwSec" aria-label="Kimagasló nyeremények élőben"></section>
-    <h2 class="sec-h" id="napi">Napi toplista <small>A mai legjobb nyerésed és legnagyobb bukásod – a nap bajnokához mérve.</small></h2>
+    <h2 class="sec-h" id="napi">Napi toplista <small>A mai legjobb nyerésed és legnagyobb bukásod – a nap bajnokához mérve.</small><button type="button" class="cmp-cta" data-cmp2>⚔️ Hasonlíts össze bárkivel</button></h2>
     <section class="dtop" id="dSec" aria-label="Napi toplista"><div class="dpanel"><p class="empty">Betöltés…</p></div></section>
     <h2 class="sec-h" id="kuldetesek">Küldetések <small>Teljesítsd, és vedd fel a jutalmat. Csak a legalább 10 coin tétű körök számítanak.</small></h2>
     <section class="quests" id="qSec" aria-label="Küldetések"><div class="qpanel"><p class="empty">Betöltés…</p></div></section>
@@ -320,7 +314,11 @@ async function renderLobby() {
     </section>
     <h2 class="sec-h" id="achik">Achievementek <small>Egyszer szerezhetők meg, örökre a tieid.</small></h2>
     <section id="achSec" aria-label="Achievementek"></section>
+    ${S.get('claude') ? '<h2 class="sec-h" id="claude">Claude használat <small>Élő adat a hivatalos Anthropic Admin API-ból – ha nem elérhető, azt is megmondjuk.</small></h2><section class="cm-wrap" id="cmSec" aria-label="Claude használat-monitor"></section>' : ''}
     <p class="foot">Paródia · Csak virtuális coin, valódi pénz nincs a dologban · 18+</p>`;
+  stopClaude?.(); stopClaude = mountClaudeMonitor($('#cmSec'));
+  view.querySelector('[data-open-themes]')?.addEventListener('click', () => openThemeGallery());
+  view.querySelector('[data-cmp2]')?.addEventListener('click', () => openCompare({ api, me, toast, skin: 'casino' }));
   freespinSection($('#fsSec'), state?.freespins, { onSpin: openSpin });
   bigWinsSection($('#bwSec'));
   startCountdowns(async () => { await refresh(); if (!unmount) renderLobby(); });
@@ -359,7 +357,7 @@ async function renderLobby() {
   try {
     const top = await call('casino_top');
     const rank = $('#rank'); if (!rank) return;
-    rank.innerHTML = top.length ? top.map(t => `<li class="${t.username === me.username ? 'me' : ''}"><span class="n ulink" data-uname="${esc(t.username)}"><i style="background:${esc(t.color || '#5bf0e0')}"></i>${esc(t.username)}</span><span class="v">${fmt(t.balance)}</span></li>`).join('') : '<li class="empty">Még senki nem játszott.</li>';
+    rank.innerHTML = top.length ? top.map(t => `<li class="${t.username === me.username ? 'me' : ''}"><span class="n ulink" data-uname="${esc(t.username)}">${t.mii?.use || t.avatar_url ? avatarHtml(t, 'rk-av') : `<i style="background:${esc(t.color || '#5bf0e0')}"></i>`}${esc(t.display_name || t.username)}</span><span class="v">${fmt(t.balance)}</span></li>`).join('') : '<li class="empty">Még senki nem játszott.</li>';
     const lt = await api.casino('level_top').catch(() => []);
     const wins = await loadLastWins();
     const achs = await api.casino('quest_recent_ach').catch(() => []);
@@ -381,7 +379,7 @@ async function renderLobby() {
 
 // ---------------------------------------------------------------- útválasztás
 async function route() {
-  unmount?.(); unmount = null;
+  unmount?.(); unmount = null; stopClaude?.(); stopClaude = null;
   const id = location.hash.slice(1), g = GAMES[id];
   room.retrack({ game: g?.title || null });
   scrollTo({ top: 0 });
@@ -404,7 +402,15 @@ if (unmount) qw.check();
 if (!hadLv && lv.state && !unmount) renderLobby();
 checkInbox();
 chat.restore();
-const payTo = new URLSearchParams(location.search).get('pay');
-if (payTo) { history.replaceState(null, '', location.pathname + location.hash); openPay(payTo); }
+const qs = new URLSearchParams(location.search);
+const payTo = qs.get('pay');
+if ([...qs.keys()].length) history.replaceState(null, '', location.pathname + location.hash);
+if (qs.has('chat')) chat.openPub();
+if (qs.get('dm')) chat.openDm(qs.get('dm'));
+if (qs.has('mini')) openMini();
+if (qs.has('compare')) openCompare({ api, me, toast, target: qs.get('compare') || null, skin: 'casino' });
+if (qs.has('themes')) openThemeGallery();
+if (S.get('chatAuto') && !qs.has('chat') && !qs.get('dm')) chat.openPub({ focus: false });
+if (payTo) openPay(payTo);
 else if (state?.daily_ready) { await sleep(500); dailyModal(); }
 if (api.mode === 'demo') toast('Demó mód: a coinok csak ebben a böngészőben tárolódnak.', '', 4200);

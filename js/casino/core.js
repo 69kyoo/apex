@@ -12,7 +12,14 @@ export const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const ease = { out: t => 1 - Math.pow(1 - t, 3), inOut: t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2, outQuint: t => 1 - Math.pow(1 - t, 5) };
 
 // ---------------------------------------------------------------- hívás
+// Nagy tét előtt (beállítható határ) nyomva tartásos megerősítést kérünk (settings.js).
+const BET_FNS = new Set(['casino_plinko', 'casino_roulette', 'casino_wheel', 'casino_avia', 'casino_slot', 'casino_heist', 'casino_bj_start', 'casino_mines_start', 'casino_chicken_start', 'casino_crash_start', 'casino_stocks_start']);
+const betOf = a => a?.p_bet ?? (Array.isArray(a?.p_bets) ? a.p_bets.reduce((s, b) => s + (Number(b.amount) || 0), 0) : 0);
 export async function call(fn, args) {
+  if (BET_FNS.has(fn)) {
+    const S = await import('./settings.js'), bet = betOf(args);
+    if (S.needsHold(bet) && !(await S.confirmBet(bet))) { const e = new Error('Megszakítva'); e.cancelled = true; throw e; }
+  }
   try { return await api.casino(fn, args); }
   catch (err) { toast(huError(err), 'err'); sfx.err(); throw err; }
 }
@@ -53,6 +60,9 @@ export function toast(html, kind = '', ms = 3200) {
 let ac = null;
 const ctx = () => (ac ??= new (window.AudioContext || window.webkitAudioContext)());
 function tone(freq, dur = .08, type = 'triangle', vol = .05, when = 0, slide = 0) {
+  const master = window.__czVolume ?? 1;   // beállítások: hang ki / hangerő
+  if (!master) return;
+  vol *= master;
   try {
     const a = ctx(), o = a.createOscillator(), g = a.createGain(), t = a.currentTime + when;
     o.type = type; o.frequency.setValueAtTime(freq, t);

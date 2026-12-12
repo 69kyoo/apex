@@ -8,6 +8,8 @@ import { esc, toast, sfx, reduce } from './core.js';
 import { nameHtml, badgeOf } from '../cosmetics.js';
 import { avatarHtml, dname, allUsers, profileOf } from './social.js';
 import { parseImg, imgHtml, previewText, sendImageFlow, wireImageInput } from '../media.js';
+import { channelReceipts, dmTick, dmSummary, watchBottom, reallyVisible, atBottom } from '../receipts.js';
+const hasCenter = () => !!document.getElementById('ncBell');   // a központi értesítések kezelik a felugró ablakot és a hangot
 
 const CH = 'kaszino';
 const KEY = 'apex-cz-chat';
@@ -89,6 +91,29 @@ export function mountChat(me, { getOnline } = {}) {
   const seen = new Set(), dmSeen = new Set(), typers = new Map(), threads = new Map();
   let open = false, tab = 'pub', peer = null, pubUnread = 0, lastUser = null, lastAt = 0, dmLastUser = null, dmLastAt = 0;
   let peekTimer = 0, typingSent = 0, room = null;
+  // ---------------------------------------------------------------- olvasási visszajelzés (025)
+  const names = new Map([[me.id, dname(me)]]);
+  allUsers().then(l => l.forEach(u => names.set(u.id, dname(u))));
+  const readCbs = new Set();
+  const rc = channelReceipts({ api, me, nameOf: id => names.get(id) || 'Valaki', onChange: ch => { if (ch === CH) paintPubReceipts(); }, onRead: ch => readCbs.forEach(f => f('ch:' + ch)) });
+  rc.load(CH);
+  const lastPubId = () => Math.max(0, ...[...list.querySelectorAll('.cc-msg[data-id]')].map(li => Number(li.dataset.id)).filter(Number.isFinite));
+  function tryReadPub() { if (open && tab === 'pub' && reallyVisible(list) && atBottom(list)) { const id = lastPubId(); if (id) rc.mark(CH, id); } }
+  function paintPubReceipts() {
+    const mine = [...list.querySelectorAll('.cc-msg.me[data-id]')];
+    list.querySelectorAll('.rc-line').forEach(x => x.remove());
+    mine.forEach((li, i) => { const slot = li.querySelector('.cc-rc'); if (slot) slot.innerHTML = i === mine.length - 1 ? '' : rc.html(CH, Number(li.dataset.id)); });
+    const last = mine.at(-1);
+    if (last) last.querySelector('.cc-body')?.insertAdjacentHTML('beforeend', `<div class="rc-line">${rc.summary(CH, Number(last.dataset.id))}</div>`);
+  }
+  const dmMsgs = new Map();
+  function paintDmReceipts() {
+    dmList.querySelectorAll('.rc-line').forEach(x => x.remove());
+    const mine = [...dmList.querySelectorAll('.cc-msg.me[data-id]')];
+    mine.forEach((li, i) => { const slot = li.querySelector('.cc-rc'), m = dmMsgs.get(Number(li.dataset.id)); if (slot && m) slot.innerHTML = i === mine.length - 1 ? '' : dmTick(m); });
+    const last = mine.at(-1), m = last && dmMsgs.get(Number(last.dataset.id));
+    if (m) last.querySelector('.cc-body')?.insertAdjacentHTML('beforeend', `<div class="rc-line">${dmSummary(m)}</div>`);
+  }
 
   // ---------------------------------------------------------------- nyitás / zárás, fülek
   function setOpen(v, { focus = true } = {}) {
@@ -100,8 +125,8 @@ export function mountChat(me, { getOnline } = {}) {
     localStorage.setItem(KEY, v ? '1' : '0');
     if (v) {
       hidePeek();
-      if (tab === 'pub') { pubUnread = 0; requestAnimationFrame(() => { list.scrollTop = list.scrollHeight; }); }
-      if (tab === 'dm' && peer) markRead(peer);
+      if (tab === 'pub') { pubUnread = 0; requestAnimationFrame(() => { list.scrollTop = list.scrollHeight; setTimeout(tryReadPub, 350); }); }
+      if (tab === 'dm' && peer) setTimeout(() => markRead(peer), 350);
       counts();
       if (focus && matchMedia('(pointer:fine)').matches) setTimeout(() => (tab === 'pub' ? input : peer ? dmInput : find).focus({ preventScroll: true }), 260);
     } else document.activeElement?.blur?.();
@@ -111,8 +136,8 @@ export function mountChat(me, { getOnline } = {}) {
     tab = t;
     root.classList.toggle('dm', t === 'dm');
     root.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === t)));
-    if (t === 'pub') { pubUnread = 0; requestAnimationFrame(() => { list.scrollTop = list.scrollHeight; }); }
-    if (t === 'dm') { if (peer) markRead(peer); else renderThreads(); }
+    if (t === 'pub') { pubUnread = 0; requestAnimationFrame(() => { list.scrollTop = list.scrollHeight; setTimeout(tryReadPub, 350); }); }
+    if (t === 'dm') { if (peer) setTimeout(() => markRead(peer), 350); else renderThreads(); }
     counts();
     sfx.tick?.(1.1);
   }
@@ -150,7 +175,7 @@ export function mountChat(me, { getOnline } = {}) {
     li.dataset.id = m.id;
     li.innerHTML = `${cont ? '<span class="cc-avb ghost"></span>' : av(prof)}
       <div class="cc-body">${cont ? '' : `<div class="cc-meta"><b${prof?.id ? ` data-uid="${esc(prof.id)}"` : ''}>${nameHtml(prof || {}, dname(prof))}</b>${badgeOf(prof || {})}${prof?.role_label && !mine ? `<em>${esc(prof.role_label)}</em>` : ''}<time>${hhmm(m.created_at)}</time></div>`}
-      ${(im => im ? `<div class="cc-bub img">${imgHtml(im.url)}${im.caption ? `<span class="mcap">${esc(im.caption)}</span>` : ''}</div>` : `<p class="cc-bub">${esc(m.content)}</p>`)(parseImg(m.content))}</div>`;
+      ${(im => im ? `<div class="cc-bub img">${imgHtml(im.url)}${im.caption ? `<span class="mcap">${esc(im.caption)}</span>` : ''}</div>` : `<p class="cc-bub">${esc(m.content)}</p>`)(parseImg(m.content))}${mine ? '<span class="cc-rc"></span>' : ''}</div>`;
     return li;
   }
   function scrollIn(el, mine, animate) {
@@ -173,10 +198,12 @@ export function mountChat(me, { getOnline } = {}) {
     list.append(li);
     while (list.children.length > 120) list.firstElementChild.remove();
     scrollIn(list, m.user_id === me.id, animate);
+    if (m.user_id === me.id || animate) paintPubReceipts();
     if (animate && m.user_id !== me.id) {
       clearTyper(m.user_id);
-      if (!(open && tab === 'pub')) { pubUnread++; counts(); if (!open) { nudge(); showPeek(m.profile, m.content, false); } }
-      sfx.peg?.();
+      if (!(open && tab === 'pub')) { pubUnread++; counts(); if (!open) { nudge(); if (!hasCenter()) showPeek(m.profile, m.content, false); } }
+      else setTimeout(tryReadPub, 400);
+      if (!hasCenter()) sfx.peg?.();
     }
   }
   (async () => {
@@ -185,6 +212,7 @@ export function mountChat(me, { getOnline } = {}) {
       list.innerHTML = rows.length ? '' : '<li class="cc-empty"><span>🃏</span>Még csend van. Köszönj be elsőként!</li>';
       rows.forEach(m => addPub(m, false));
       list.scrollTop = list.scrollHeight;
+      paintPubReceipts();
     } catch {
       list.innerHTML = '<li class="cc-empty"><span>⚠️</span>A kaszinó chat még nincs bekapcsolva.</li>';
     }
@@ -259,6 +287,7 @@ export function mountChat(me, { getOnline } = {}) {
       dmList.innerHTML = rows.length ? '' : `<li class="cc-empty"><span>👋</span>Itt kezdődik a privát beszélgetésetek ${esc(dname(p))} nevű taggal. Csak ti ketten látjátok.</li>`;
       rows.forEach(m => addDmRow(m, false));
       dmList.scrollTop = dmList.scrollHeight;
+      paintDmReceipts();
       markRead(id);
     } catch { dmList.innerHTML = '<li class="cc-empty"><span>⚠️</span>A privát üzenetek még nincsenek bekapcsolva.</li>'; }
     if (open && matchMedia('(pointer:fine)').matches) setTimeout(() => dmInput.focus({ preventScroll: true }), 200);
@@ -277,15 +306,25 @@ export function mountChat(me, { getOnline } = {}) {
     dmLastUser = m.sender; dmLastAt = t;
     const prof = mine ? me : null;
     const li = msgRow(m, { mine, prof: prof || cacheProf, cont, animate });
+    dmMsgs.set(m.id, m);
     dmList.append(li);
     scrollIn(dmList, mine, animate);
+    if (mine) paintDmReceipts();
   }
   let cacheProf = null;
+  // csak akkor „Látta”, ha a beszélgetés tényleg a szeme előtt van (nem elég, hogy online)
   async function markRead(id) {
+    if (!(open && tab === 'dm' && peer === id && reallyVisible(dmList))) { pendingRead = id; return; }
+    pendingRead = null;
     const t = threads.get(id);
     if (t?.unread) { t.unread = 0; counts(); }
-    api.dm.read(id).catch(() => {});
+    api.dm.read(id).then(() => readCbs.forEach(f => f('dm:' + id))).catch(() => {});
   }
+  let pendingRead = null;
+  const retry = () => { if (pendingRead) markRead(pendingRead); tryReadPub(); };
+  addEventListener('focus', () => setTimeout(retry, 250));
+  document.addEventListener('visibilitychange', () => setTimeout(retry, 250));
+  watchBottom(list, tryReadPub);
   async function onDm(m) {
     const mine = m.sender === me.id, other = mine ? m.recipient : m.sender;
     const t = threads.get(other) || { peer: other, unread: 0 };
@@ -298,9 +337,15 @@ export function mountChat(me, { getOnline } = {}) {
     counts();
     if (!mine && !viewing) {
       const p = await profileOf(other);
-      nudge(); if (!open || tab !== 'dm') showPeek(p, m.content, true);
-      sfx.win?.();
+      nudge(); if (!hasCenter() && (!open || tab !== 'dm')) showPeek(p, m.content, true);
+      if (!hasCenter()) sfx.win?.();
     }
+  }
+  function onDmRead(m) {
+    if (!dmMsgs.has(m.id)) return;
+    dmMsgs.set(m.id, { ...dmMsgs.get(m.id), read_at: m.read_at });
+    paintDmReceipts();
+    dmList.querySelector('.rc-line .rc-sum')?.classList.add('pop');
   }
   q('#ccDmForm').addEventListener('submit', async e => {
     e.preventDefault();
@@ -337,7 +382,7 @@ export function mountChat(me, { getOnline } = {}) {
   }
 
   loadThreads();
-  api.dm.live(m => onDm(m));
+  api.dm.live(m => onDm(m), m => onDmRead(m));
 
   // ---------------------------------------------------------------- szikraeső a küldés gombból
   function burst(formEl) {
@@ -377,6 +422,15 @@ export function mountChat(me, { getOnline } = {}) {
       renderTyping();
     },
     openDm,
+    openPub({ focus = true } = {}) { if (!open) setOpen(true, { focus }); if (tab !== 'pub') setTab('pub'); },
+    // értesítési központ: ezt a beszélgetést épp nézi-e (akkor nincs felugró ablak)
+    isViewing(link) {
+      if (!open || document.visibilityState !== 'visible') return false;
+      if (link === 'ch:' + CH) return tab === 'pub' && atBottom(list, 200);
+      if (link?.startsWith('dm:')) return tab === 'dm' && peer === link.slice(3);
+      return false;
+    },
+    onRead(f) { readCbs.add(f); },
     restore() { if (localStorage.getItem(KEY) === '1') setOpen(true, { focus: false }); },
   };
 }

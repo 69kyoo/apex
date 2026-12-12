@@ -12,10 +12,21 @@ const when = t => {
 };
 
 import { parseImg, imgHtml, previewText, sendImageFlow, wireImageInput } from './media.js';
+import { dmTick, dmSummary, reallyVisible } from './receipts.js';
 
 // ctx: { api, me, host, button, avatarHtml, nameHtml, dname, showCard, getOnline, toast, chime }
 export function mountDm(ctx) {
-  const { api, me, host, button, avatarHtml, nameHtml, dname, showCard, getOnline, toast, chime } = ctx;
+  const { api, me, host, button, avatarHtml, nameHtml, dname, showCard, getOnline, toast, chime, onRead } = ctx;
+  const msgById = new Map();
+  let pendingRead = null;
+  // „Elküldve” / „Látta” a saját üzeneteken (025)
+  function paintTicks() {
+    msgs.querySelectorAll('.rc-line').forEach(x => x.remove());
+    const mine = [...msgs.querySelectorAll('.dmp-m.me[data-id]')];
+    mine.forEach((li, i) => { const m = msgById.get(Number(li.dataset.id)), t = li.querySelector('.dmp-rc'); if (m && t) t.innerHTML = i === mine.length - 1 ? '' : dmTick(m); });
+    const last = mine.at(-1), m = last && msgById.get(Number(last.dataset.id));
+    if (m) last.insertAdjacentHTML('beforeend', `<div class="rc-line">${dmSummary(m)}</div>`);
+  }
   const el = document.createElement('div');
   el.className = 'dmp'; el.setAttribute('aria-hidden', 'true');
   el.innerHTML = `
@@ -56,7 +67,7 @@ export function mountDm(ctx) {
   }
   function setOpen(v) {
     open = v; el.classList.toggle('open', v); el.setAttribute('aria-hidden', String(!v)); button.setAttribute('aria-pressed', String(v));
-    if (v) { if (peer) markRead(peer); else renderList(); }
+    if (v) { if (peer) setTimeout(() => markRead(peer), 350); else renderList(); }
   }
   button.addEventListener('click', () => setOpen(!open));
   q('.dmp-x').addEventListener('click', () => setOpen(false));
@@ -94,10 +105,12 @@ export function mountDm(ctx) {
     lastFrom = m.sender; lastAt = t;
     const li = document.createElement('li');
     li.className = `dmp-m${mine ? ' me' : ''}${cont ? ' cont' : ''}${animate ? ' dmnew' : ''}`;
-    li.innerHTML = `${cont ? '' : `<small>${mine ? 'Te' : esc(dname(profs.get(peer)))} · ${hhmm(m.created_at)}</small>`}${(im => im ? `<div class="dmp-img">${imgHtml(im.url)}${im.caption ? `<p>${esc(im.caption)}</p>` : ''}</div>` : `<p>${esc(m.content)}</p>`)(parseImg(m.content))}`;
+    li.dataset.id = m.id; msgById.set(m.id, m);
+    li.innerHTML = `${cont ? '' : `<small>${mine ? 'Te' : esc(dname(profs.get(peer)))} · ${hhmm(m.created_at)}</small>`}${(im => im ? `<div class="dmp-img">${imgHtml(im.url)}${im.caption ? `<p>${esc(im.caption)}</p>` : ''}</div>` : `<p>${esc(m.content)}</p>`)(parseImg(m.content))}${mine ? '<span class="dmp-rc"></span>' : ''}`;
     const near = msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 120;
     msgs.append(li);
     if (near || mine) msgs.scrollTo({ top: msgs.scrollHeight, behavior: animate ? 'smooth' : 'auto' });
+    if (mine) paintTicks();
   }
   async function openConv(id) {
     peer = id; seen.clear(); lastFrom = null;
@@ -111,6 +124,7 @@ export function mountDm(ctx) {
       msgs.innerHTML = rows.length ? '' : `<li class="dmp-empty">👋 Itt kezdődik a privát beszélgetésetek. Csak ti ketten látjátok.</li>`;
       rows.forEach(m => row(m, false));
       msgs.scrollTop = msgs.scrollHeight;
+      paintTicks();
       markRead(id);
     } catch { msgs.innerHTML = '<li class="dmp-empty">A privát üzenetek még nincsenek bekapcsolva.</li>'; }
     setTimeout(() => input.focus({ preventScroll: true }), 250);
@@ -119,7 +133,15 @@ export function mountDm(ctx) {
   q('.dmp-back').addEventListener('click', back);
   who.addEventListener('click', e => { const b = e.target.closest('[data-card]'); if (b) { e.stopPropagation(); showCard(b.dataset.card, b); } });
 
-  function markRead(id) { const t = threads.get(id); if (t?.unread) { t.unread = 0; counts(); } api.dm.read(id).catch(() => {}); }
+  // csak akkor „Látta”, ha a beszélgetés tényleg látszik (nem elég, hogy online)
+  function markRead(id) {
+    if (!(open && peer === id && reallyVisible(msgs))) { pendingRead = id; return; }
+    pendingRead = null;
+    const t = threads.get(id); if (t?.unread) { t.unread = 0; counts(); }
+    api.dm.read(id).then(() => onRead?.('dm:' + id)).catch(() => {});
+  }
+  const retry = () => { if (pendingRead) setTimeout(() => markRead(pendingRead), 200); };
+  addEventListener('focus', retry); document.addEventListener('visibilitychange', retry);
   async function onDm(m) {
     const mine = m.sender === me.id, other = mine ? m.recipient : m.sender;
     const t = threads.get(other) || { peer: other, unread: 0 };
@@ -134,8 +156,8 @@ export function mountDm(ctx) {
       const p = await prof(other);
       button.classList.remove('ring'); void button.offsetWidth; button.classList.add('ring');
       const pv = previewText(m.content);
-      toast(`✉️ <b>${esc(dname(p))}</b>: ${esc(pv.length > 80 ? pv.slice(0, 80) + '…' : pv)}`, 4000);
-      chime?.([784, 1046]);
+      // ha van központi értesítés (025), az ugrik fel – különben a régi jelzés
+      if (!document.getElementById('ncBell')) { toast(`✉️ <b>${esc(dname(p))}</b>: ${esc(pv.length > 80 ? pv.slice(0, 80) + '…' : pv)}`, 4000); chime?.([784, 1046]); }
     }
   }
   q('.dmp-form').addEventListener('submit', async e => {
@@ -155,10 +177,11 @@ export function mountDm(ctx) {
   wireImageInput({ button: q('.dmp-form .att-btn'), paste: [input], onFile: sendImage });
 
   loadThreads();
-  api.dm.live(onDm);
+  api.dm.live(onDm, m => { if (msgById.has(m.id)) { msgById.set(m.id, { ...msgById.get(m.id), read_at: m.read_at }); paintTicks(); msgs.querySelector('.rc-line .rc-sum')?.classList.add('pop'); } });
 
   return {
     isOpen: () => open,
+    isViewing: id => open && peer === id && document.visibilityState === 'visible',
     sendImage,
     async open(id) { if (!id || id === me.id) return; setOpen(true); await openConv(id); },
     refreshStatus() { if (peer) { const s = who.querySelector('small'); if (s) s.innerHTML = st(peer); } },
