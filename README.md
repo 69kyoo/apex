@@ -43,6 +43,56 @@ Munkautasítás-nézet és csapatchat gyártósorra. Statikus weboldal (GitHub P
 
 **Titkok:** 12 elrejtett titok van az oldalon (köztük egy játék, ranglistával). A `?` billentyűvel láthatod, hányat találtál meg, és tippeket is kapsz. 🤫
 
+## Platform v2 (025–027)
+
+**Központi értesítések** – egy közös értesítési központ az Apexben, a kaszinóban és a Vaultban (🔔 a felső sávban).
+- Források: Apex chat, Kaszi chat, privát üzenetek, @említések, coin utalás, admin jóváírás, rendszerüzenetek.
+- Valós idejű érkezés, felugró értesítés, olvasatlan-számláló (a lap címében is), előzmények, olvasott/olvasatlan, szűrők.
+- Összevonás: egy csatorna olvasatlan üzenetei egy értesítésbe kerülnek („×3”), így nincs áradat.
+- Több fül: az értesítés csak egy fülön ugrik fel, és ott sem, ahol épp azt a beszélgetést nézed. Az olvasottság minden fülön szinkronban van.
+- Húzással: jobbra = olvasott, balra = elrejtés. Beállítások a ⚙ gombbal (Apex chat / Kaszi chat: minden, csak @, ki; privát; utalás; felugró ablak; hang).
+- Az értesítéseket adatbázis-triggerek hozzák létre, a böngésző nem tud hamis értesítést írni.
+
+**„Látta” jelzés minden chatben** – a saját üzeneteiden ✓ = elküldve, ✓✓ = látta. A legutolsó alatt: „Látta: Anna, Tamás” / „Látta 13:30”.
+Csak akkor számít olvasottnak, ha a beszélgetés ténylegesen látszik (látható lap, fókuszban lévő ablak, a lista alja a képernyőn) – az, hogy valaki online, nem elég. A csatornáknál felhasználónkénti olvasási vízjel (`channel_reads`), a privát üzeneteknél `direct_messages.read_at`, mindkettő tartós és valós idejű.
+
+**Profil kiegészítések** – utolsó aktivitás (durva kategória: Online, 15 perce aktív, tegnap… – a profil-beállításban elrejthető), legnagyobb egyszeri nyerés, aktuális egyenleg. Mind a `casino_rounds` / `casino_wallets` táblából.
+
+**Összehasonlítás bárkivel** – kaszinó lobbi („⚔️ Hasonlíts össze bárkivel”), profilkártya, felhasználói menü. Kereshető játékosválasztó (billentyűzettel is), profil-előnézetek, animált számok, radar- és játék-grafikon, kategóriánkénti különbség. Telefonon húzással lapozhatsz a játékosok között.
+
+**Kaszinó beállítások (⚙)** – Megjelenés és témák, Animációk, Hangok, Vizuális effektek, Játékmenet (nagy tét megerősítése nyomva tartással, beállítható határral), Akadálymentesség (nagy kontraszt, nagyobb betű, erős fókuszkeret), Személyre szabás. Felhasználónként a szerveren tárolva (`user_settings`), minden eszközön megmarad.
+
+**12 animált téma + téma-galéria (🎨)** – Seszták Neon (eredeti), Dark Void, Light Luxury, Chromatic, Neon Cyber, Horror, Astral, Golden Royale, Glitch Reality, Underwater, Dreamcore és a saját Forrasztó Labor. Mindegyiknek saját színvilága, háttér-jelenete, részecske-viselkedése és komponens-stílusa van. A galériában felfedezed (feloldó animáció), kipróbálod előnézetben az egész kaszinón, és aktiválod (kör alakú átúszás). Téma-váltáskor a többi fül is átvált.
+
+**Interakciók** – rugalmas túlgörgetés a paneleken, húzó gesztusok (témák, értesítések, Mini-én kategóriák, összehasonlítás), nyomva tartásos megerősítés (vásárlás, nagy tét, admin műveletek), visszafogott részecske-visszajelzés a téma színeiben.
+
+**Mini-én** – saját, játékos figura-avatar (🧑‍🎨 a kaszinó menüjében és a profilkártyán). 14 kategória, 120+ rész, ingyenes és coinért vehető (ritkaság: gyakori → mitikus). Élő előnézet, véletlen figura, visszavonás, leltár, vásárlási előzmények. Bekapcsolva profilképként jelenik meg a chatben, a profilkártyán, a ranglistán és az összehasonlításban. A vásárlás szerveroldali, egy tranzakció, idempotencia-kulccsal (dupla kattintás vagy újraküldés sem terhel kétszer). Az ingyenes részeken kívül csak megvett részt lehet elmenteni – ezt a szerver ellenőrzi.
+
+**Admin Vault** (`vault.html`, csak adminnak: kaszinó profilmenü → 🛡️ Admin Vault, vagy Apex menü) – 3D részecske-világ (Three.js; gyengébb gépen 2D, `?gl=1` / `?gl=0` kényszeríti), holografikus panelek.
+- Áttekintés: felhasználók, aktívak, coin-készlet, körök, tét, a ház eredménye, óránkénti grafikon, játékonkénti RTP, legnagyobb nyerés.
+- Játékok: ki-/bekapcsolás, minimum/maximum tét – az adatbázis kényszeríti ki (trigger), a futó kör befejezhető.
+- Játékosok: keresés, statisztika, tárca-előzmények, utalások, vásárlások; coin jóváírás/levonás, beosztás, némítás, kaszinó-kitiltás (idővel, indokkal), tesztmód, személyes rendszerértesítés.
+- Gazdaság: eloszlás, pénzforrások és -nyelők, tranzakciós napló, kozmetikai gazdaság, gyanús duplikált tranzakciók.
+- Monitor: élő körök, aktív játékosok, rendszeresemények, kliens hibák (a böngészők automatikusan jelentik), értesítési statisztika.
+- Közlemény: rendszerértesítés mindenkinek vagy egy embernek, futó sáv, frissítés mindenkinél. Napló: minden admin művelet, kereshetően.
+- Biztonság: minden `vault_*` függvény `require_admin()`-nel kezdődik, minden módosítás az admin naplóba kerül (célponttal, adatokkal). A felület elrejtése nem védelem – a szerver véd.
+- A „tesztmód” (szerencse) csak virtuális, valódi értékre nem váltható coinokra vonatkozik; minden beállítása naplózott.
+
+**Claude használat-monitor** – a kaszinó lobbijában, részecskékből álló, élő „szikra-lénnyel”. Valódi adat a hivatalos Anthropic Admin API-ból (Usage & Cost API) egy Supabase Edge Functionön át: havi és mai tokenhasználat, költség, modellek, napi grafikon, nullázódás ideje. Ha be van állítva havi keret, a „maradék” ebből számolódik, és egyértelműen „saját keretként” van jelölve. **A claude.ai előfizetés (Pro/Max) üzenet-keretére nincs nyilvános API**, ezért az nem jelenhet meg; ha nincs kulcs vagy nincs jogosultság, a monitor ezt írja ki, és nem talál ki számokat. A Beállítások → Személyre szabás alatt kikapcsolható.
+
+### Telepítés (egyszer)
+
+1. SQL Editorban, sorban: `supabase/migrations/025_notifications_reads_stats.sql`, `026_mini_avatar.sql`, `027_admin_vault.sql` (mind többször is lefuttatható).
+2. Claude használat-monitor (opcionális):
+   ```
+   supabase secrets set ANTHROPIC_ADMIN_KEY=sk-ant-admin...      # Console → Settings → Admin keys
+   supabase secrets set CLAUDE_MONTHLY_BUDGET_USD=50              # opcionális: saját havi keret
+   supabase secrets set CLAUDE_USAGE_PUBLIC=false                 # true = minden bejelentkezett látja
+   supabase functions deploy claude-usage
+   ```
+   Az Admin API csak szervezeti (nem egyéni) Anthropic fiókkal érhető el. A kulcs soha nem kerül a böngészőbe.
+3. Demó módban (üres `js/config.js`) minden új funkció kipróbálható a böngészőben (`js/demo-ext.js`).
+
 ## Felépítés
 
 ```
@@ -62,7 +112,21 @@ js/admin.js         admin panel
 js/troll.js         élő effektek (troll központ)
 casino.html         műszakvégi kaszinó
 css/casino.css      a kaszinó stílusa
-js/casino/          kaszinó: main.js (lobbi, napi bónusz), core.js (közös), demo.js (demó motor), games/ (6 játék)
+js/casino/          kaszinó: main.js (lobbi, napi bónusz), core.js (közös), demo.js (demó motor), games/ (11 játék)
+js/casino/settings.js     központi kaszinó-beállítások (user_settings)
+js/casino/themes.js       témamotor: 12 téma, élő háttér-jelenetek
+js/casino/themegallery.js téma-galéria: felfedezés, előnézet, aktiválás
+js/casino/claudemonitor.js Claude használat-monitor (részecske-lény + valódi adat)
+js/notify.js        központi értesítések, aktivitás-szívverés, kliens hibanapló
+js/receipts.js      „Elküldve / Látta” jelzés
+js/stats.js         profil-statisztika, összehasonlítás
+js/mii.js           Mini-én figura-rajzoló és stúdió (szerkesztő + bolt + leltár)
+js/ui/fx.js         részecskék, nyomva tartás, húzás, rugalmas görgetés, számlálók
+js/demo-ext.js      a 025–027 funkciók demó megfelelője
+vault.html          Admin Vault (js/vault/main.js, js/vault/scene.js, css/vault.css)
+css/ui.css          közös UI (értesítések, statisztika, összehasonlítás, Mini-én)
+css/themes.css      kaszinó témák, beállítás-panel, galéria, Claude-monitor
+supabase/functions/claude-usage/  Edge Function: Anthropic Admin API → használati adat
 ```
 
 ## Supabase beállítás (ha újra kellene)

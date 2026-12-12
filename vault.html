@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>APEX // VAULT</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=JetBrains+Mono:wght@400;600;800&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/ui.css?v=20261212a">
+<link rel="stylesheet" href="css/vault.css?v=20261212a">
+</head>
+<body class="vb-boot">
+<canvas id="world" aria-hidden="true"></canvas>
+<div class="v-scan" aria-hidden="true"></div>
+<div class="v-vign" aria-hidden="true"></div>
+
+<!-- belépő animáció: a hozzáférést a SZERVER dönti el (require_admin) -->
+<section class="v-gate" id="gate" aria-live="polite">
+  <div class="v-gate-in">
+    <div class="v-sigil" aria-hidden="true"><i></i><i></i><i></i></div>
+    <pre class="v-term" id="term"></pre>
+  </div>
+</section>
+
+<header class="v-top">
+  <a class="v-logo" href="casino.html" title="Vissza a kaszinóba"><b>APEX</b><span>//</span><em>VAULT</em></a>
+  <div class="v-status"><i class="v-dot"></i><span id="vConn">kapcsolódás…</span></div>
+  <div class="v-clock" id="vClock">--:--:--</div>
+  <div class="v-right" id="vRight">
+    <span class="v-ghost" id="vGhost" title="A Vaultban láthatatlan vagy: nem jelensz meg az online listákon">👻 <b>—</b></span>
+  </div>
+</header>
+
+<nav class="v-rail" aria-label="Vault modulok">
+  <button type="button" data-mod="overview" aria-current="page"><i>◎</i><span>Áttekintés</span><kbd>1</kbd></button>
+  <button type="button" data-mod="games"><i>⬢</i><span>Játékok</span><kbd>2</kbd></button>
+  <button type="button" data-mod="users"><i>◉</i><span>Játékosok</span><kbd>3</kbd></button>
+  <button type="button" data-mod="economy"><i>◈</i><span>Gazdaság</span><kbd>4</kbd></button>
+  <button type="button" data-mod="monitor"><i>◬</i><span>Monitor</span><kbd>5</kbd></button>
+  <button type="button" data-mod="broadcast"><i>✦</i><span>Közlemény</span><kbd>6</kbd></button>
+  <button type="button" data-mod="audit"><i>☰</i><span>Napló</span><kbd>7</kbd></button>
+</nav>
+
+<main class="v-main" id="vMain" tabindex="-1"></main>
+<aside class="v-drawer" id="vDrawer" aria-hidden="true"></aside>
+<footer class="v-ticker" aria-label="Élő eseménynapló"><span class="v-tk-l">LIVE</span><div class="v-tk" id="vTicker"></div></footer>
+<div class="v-toasts" id="vToasts" aria-live="polite"></div>
+
+<script type="module" src="js/vault/main.js"></script>
+</body>
+</html>

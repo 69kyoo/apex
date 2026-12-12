@@ -45,7 +45,8 @@ function creature(canvas) {
     const t = (now - t0) / 1000, sc = Math.min(W, H) * .44, cx = W / 2, cy = H / 2;
     tilt.x += (tilt.tx - tilt.x) * .06; tilt.y += (tilt.ty - tilt.y) * .06;
     energy += ((mood === 'load' ? .9 : mood === 'sad' ? .15 : .45) - energy) * .02;
-    const rotY = t * (.25 + energy * .4) + tilt.x, rotX = -.25 + tilt.y + Math.sin(t * .6) * .08;
+    // csak himbálózik (nem fordul háttal), így az arca mindig látszik
+    const rotY = Math.sin(t * (.35 + energy * .3)) * .55 + tilt.x, rotX = -.2 + tilt.y + Math.sin(t * .6) * .08;
     const cY = Math.cos(rotY), sY = Math.sin(rotY), cX = Math.cos(rotX), sX = Math.sin(rotX);
     const breathe = 1 + Math.sin(t * 1.8) * .035 * (1 + energy);
     g.clearRect(0, 0, W, H);
