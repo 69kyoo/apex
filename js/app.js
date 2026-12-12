@@ -443,7 +443,7 @@ $('#dl').onclick = () => {
 };
 $('#print').onclick = () => print();
 $('#more').onclick = e => {
-  pop.innerHTML = `<button data-a="night">Éjszakai mód</button><button data-a="layers">Minden réteg be</button><button data-a="secrets">Titkok</button><button data-a="keys">Billentyűparancsok</button>`;
+  pop.innerHTML = `<button data-a="night">Éjszakai mód</button><button data-a="layers">Minden réteg be</button><button data-a="aoi">3D vizsgálat (AOI)</button><button data-a="secrets">Titkok</button><button data-a="keys">Billentyűparancsok</button>`;
   pop.hidden = false;
   const r = e.currentTarget.getBoundingClientRect();
   pop.style.left = Math.min(r.left - 160, innerWidth - 220) + 'px'; pop.style.top = r.bottom + 6 + 'px';
@@ -454,8 +454,19 @@ $('#more').onclick = e => {
     if (a === 'layers') { for (const k in state.layers) state.layers[k] = true; renderPage(); }
     if (a === 'secrets') showSecrets();
     if (a === 'keys') showKeys();
+    if (a === 'aoi') open3d();
   };
 };
+
+// 3D AOI-vizsgálat: a rajz részecskékből összeálló 3D panelként (js/inspect3d.js, Blender-modellek)
+async function open3d() {
+  pop.hidden = true; tip.hidden = true;
+  const op = state.op === 'cover' ? 'fa' : state.op;
+  const parts = state.parts || renderBoard(state.job, op).parts;
+  const { openInspect3D } = await import('./inspect3d.js?v=1');
+  openInspect3D({ job: state.job, parts, opTitle: OPS[op].title, unlock, toast, chime,
+    mention: ref => { const i = $('#input'); i.value = (i.value ? i.value.trimEnd() + ' ' : '') + ref + ' '; i.focus(); autosize(); if (innerWidth <= 900) document.body.classList.add('side-open'); } });
+}
 
 // =====================================================================
 //  CHAT
@@ -1292,6 +1303,7 @@ keyWatcher({
   konami: () => { unlock('konami'); launchGame(); },
   udvar: () => launchLobby(),
   apex3d: () => launchLobby3d(),
+  aoi: () => open3d(),
   nightshift: () => { toggleNight(); unlock('night'); toast(document.body.classList.contains('night') ? '🌙 Éjszakás műszak mód' : '☀️ Nappali mód'); },
 });
 

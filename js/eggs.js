@@ -18,6 +18,7 @@ export const SECRETS = {
   yard3d:    { title: 'Új dimenzió',         hint: 'Az udvarnak van egy harmadik dimenziója is. Gépeld be: apex3d' },
   spark:     { title: 'Elektronvihar',       hint: 'Egy szó, ami a páka hegyén pattog. Gépeld be bárhol (nem mezőbe).' },
   warp:      { title: 'Hiperugrás',          hint: 'A nagyítás értéke nem csak kijelző. Kattints rá, gyorsan, többször.' },
+  falsecall: { title: 'Hamis riasztás',      hint: 'A 3D vizsgálat (⋮ menü, vagy gépeld be: aoi) végén valami zavarja a gépet. Nézd meg közelebbről.' },
 };
 const KEY = 'apex-secrets';
 export const found = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };

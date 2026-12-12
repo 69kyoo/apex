@@ -75,7 +75,7 @@ export function renderBoard(job, op) {
       g += label(bx, by - (opts.quad ? 7 : 2), id);
     }
     out.push(`<g class="cmp" data-ref="${id}" data-val="${val}" data-kind="${kind}" style="--d:${delay(x)}ms">${g}<rect class="hit" x="${x}" y="${y}" width="${w}" height="${h}" fill="transparent"/></g>`);
-    parts.set(id, { x, y, w, h, kind, val, polar });
+    parts.set(id, { x, y, w, h, kind, val, polar, vert, quad: !!opts.quad });
     if (polar) layer.polarity.push([x + 2, y + 2, w - 4, h - 4]);
     return id;
   }
