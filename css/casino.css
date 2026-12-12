@@ -1291,3 +1291,8 @@ main{max-width:1280px}
 .cc-bub.img .mcap{padding:0 7px 3px;margin:0}
 .cc-panel.mi-drop::after{color:#ffc93c;background:rgba(124,92,255,.28);border-radius:20px}
 @media (max-width:560px){.cc-att{width:40px;height:40px}.cc-bub.img .mimg{max-width:200px}}
+
+/* ---------- layout: a kiemelt (első) játék két oszlop széles, így a 11 játék
+   2, 3, 4 és 6 oszlopban is lyuk nélkül tölti ki a rácsot ---------- */
+.games{grid-auto-flow:row dense}
+.games>.chip:first-child{grid-column:span 2}

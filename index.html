@@ -6,12 +6,13 @@
 <title>Apex · Belépés</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=Outfit:wght@500;600;700;800;900&display=swap" rel="stylesheet">
 <style>
   :root{
     --mask:#0A3427; --deep:#051C15; --copper:#E3A15E; --copper-d:#B9773A;
     --tin:#AEB8B2; --silk:#E9ECE2; --signal:#5BF0E0; --err:#FF6B5B;
     --field:#06261C; --line:rgba(233,236,226,.16);
+    --solder:#FFCF3F; --edge:#020C08; --fd:"Outfit","IBM Plex Sans",system-ui,sans-serif; --boing:cubic-bezier(.34,1.56,.64,1);
   }
   *{box-sizing:border-box;margin:0}
   html,body{height:100%}
@@ -31,7 +32,7 @@
   /* ---------- brand ---------- */
   .brand{align-self:stretch;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none}
   .stage{padding:28px 0}
-  .mark{display:flex;align-items:center;gap:12px;font:600 15px "Chakra Petch";letter-spacing:.04em;color:var(--tin)}
+  .mark{display:flex;align-items:center;gap:12px;font:600 15px var(--fd);letter-spacing:.01em;color:var(--tin)}
   .mark svg{width:34px;height:34px}
   .wordmark{
     font:700 clamp(96px,15vw,236px)/.82 "Chakra Petch",sans-serif;letter-spacing:-.045em;
@@ -43,17 +44,25 @@
     clip-path:circle(var(--wr,0px) at var(--wx,50%) var(--wy,50%));
     background:linear-gradient(180deg,#fff,var(--copper) 140%);-webkit-background-clip:text;background-clip:text;color:transparent;
     transition:clip-path .08s linear}
-  .lede{max-width:34ch;margin-top:28px;font-size:17px;line-height:1.55;color:rgba(233,236,226,.78)}
+  .lede{max-width:36ch;margin-top:28px;font-size:17px;line-height:1.55;color:rgba(233,236,226,.78)}
+  /* szövegbuborék a felirat mellett: vicces, cserélődő megjegyzések */
+  .quip{position:relative;display:inline-block;margin-top:38px;max-width:32ch;padding:10px 15px;border-radius:16px 16px 16px 4px;
+    background:var(--silk);color:#10241b;font:600 15px/1.35 var(--fd);border:2px solid var(--edge);box-shadow:0 4px 0 var(--edge);
+    transform:rotate(-1.5deg);transform-origin:0 100%;animation:quipin .6s .5s var(--boing) both}
+  .quip.swap{animation:quipin .5s var(--boing)}
+  @keyframes quipin{from{opacity:0;transform:rotate(-8deg) scale(.6)}}
   .legend{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:22px;font-size:13px;color:rgba(233,236,226,.7)}
   .legend i{display:inline-block;width:9px;height:9px;margin-right:8px;vertical-align:1px}
   .foot{font-size:12px;color:rgba(233,236,226,.42)}
 
   /* ---------- card ---------- */
-  .stage{perspective:1200px}
+  .stage{perspective:1200px;animation:slap .8s .15s var(--boing) both}
+  @keyframes slap{from{opacity:0;transform:translateY(40px) rotate(4deg) scale(.88)}}
   .card{
-    position:relative;padding:34px 34px 28px;border-radius:6px;
-    background:linear-gradient(160deg,rgba(10,52,39,.92),rgba(5,28,21,.94));
-    box-shadow:0 30px 80px -20px rgba(0,0,0,.7),inset 0 0 0 1px var(--line);
+    position:relative;padding:34px 34px 28px;border-radius:24px;
+    background:linear-gradient(160deg,rgba(12,56,42,.96),rgba(5,28,21,.97));
+    border:2px solid rgba(233,236,226,.85);
+    box-shadow:0 9px 0 var(--edge),0 30px 80px -20px rgba(0,0,0,.7);
     backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
     transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transform-style:preserve-3d;
     transition:transform .25s cubic-bezier(.2,.7,.2,1);
@@ -68,23 +77,23 @@
     content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
     background:radial-gradient(340px circle at var(--gx,50%) var(--gy,0%),rgba(227,161,94,.07),transparent 70%)}
   /* silkscreen footprint marks */
-  .corner{position:absolute;width:14px;height:14px;border:1.5px solid rgba(233,236,226,.55)}
+  .corner{position:absolute;width:14px;height:14px;border:1.5px solid rgba(233,236,226,.55);display:none}
   .corner.tl{top:-7px;left:-7px;border-right:0;border-bottom:0}
   .corner.tr{top:-7px;right:-7px;border-left:0;border-bottom:0}
   .corner.bl{bottom:-7px;left:-7px;border-right:0;border-top:0}
   .corner.br{bottom:-7px;right:-7px;border-left:0;border-top:0}
-  .pin1{position:absolute;top:14px;left:14px;width:6px;height:6px;border-radius:50%;background:rgba(233,236,226,.6)}
-  .ref{position:absolute;top:-24px;left:0;font:600 12px "Chakra Petch";color:rgba(233,236,226,.55);letter-spacing:.06em}
+  .pin1{position:absolute;top:13px;left:13px;width:6px;height:6px;border-radius:50%;background:rgba(233,236,226,.6)}
+  .ref{position:absolute;top:-26px;left:6px;font:700 12px var(--fd);color:rgba(233,236,226,.55);letter-spacing:.06em}
 
   /* segmented switch */
-  .switch{position:relative;display:grid;grid-template-columns:1fr 1fr;padding:4px;margin-bottom:26px;
-    background:var(--field);border-radius:5px;box-shadow:inset 0 0 0 1px var(--line)}
+  .switch{position:relative;display:grid;grid-template-columns:1fr 1fr;padding:5px;margin-bottom:26px;
+    background:var(--field);border-radius:16px;box-shadow:inset 0 0 0 1.5px var(--line)}
   .switch button{position:relative;z-index:1;border:0;background:none;color:rgba(233,236,226,.6);
-    font:600 15px "Chakra Petch";letter-spacing:.02em;padding:10px 0;cursor:pointer;border-radius:3px;transition:color .3s}
+    font:700 15.5px var(--fd);letter-spacing:.01em;padding:10px 0;cursor:pointer;border-radius:12px;transition:color .3s}
   .switch button[aria-selected="true"]{color:var(--deep)}
-  .switch .thumb{position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:3px;
-    background:linear-gradient(180deg,#F0B87A,var(--copper));box-shadow:0 4px 18px -4px rgba(227,161,94,.7);
-    transition:transform .5s cubic-bezier(.65,0,.2,1)}
+  .switch .thumb{position:absolute;top:5px;bottom:5px;left:5px;width:calc(50% - 5px);border-radius:12px;
+    background:linear-gradient(180deg,#FFE07A,var(--solder));border:2px solid var(--edge);box-shadow:0 3px 0 var(--edge);
+    transition:transform .55s var(--boing)}
   .switch[data-tab="register"] .thumb{transform:translateX(100%)}
 
   .panes{position:relative;transition:height .5s cubic-bezier(.65,0,.2,1)}
@@ -94,7 +103,7 @@
   #register[hidden]{transform:translateX(24px)}
   #success[hidden]{transform:translateY(12px)}
 
-  h1{font:600 26px/1.15 "Chakra Petch";letter-spacing:-.01em;margin-bottom:6px}
+  h1{font:800 29px/1.1 var(--fd);letter-spacing:-.015em;margin-bottom:6px}
   .sub{color:rgba(233,236,226,.62);font-size:14px;margin-bottom:22px}
 
   .field{margin-bottom:16px}
@@ -102,7 +111,7 @@
   label{display:block;font-size:13px;font-weight:500;color:rgba(233,236,226,.8);margin-bottom:6px}
   .ctrl{position:relative}
   input,select{
-    width:100%;height:46px;padding:0 14px;border-radius:4px;border:1px solid var(--line);
+    width:100%;height:46px;padding:0 14px;border-radius:13px;border:1.5px solid var(--line);
     background:var(--field);color:var(--silk);font:inherit;outline:none;
     transition:border-color .2s,box-shadow .25s,background .2s
   }
@@ -117,30 +126,30 @@
   .msg{min-height:0;font-size:12.5px;color:var(--err);margin-top:5px;display:none}
   .field.bad .msg{display:block;animation:nudge .35s}
   @keyframes nudge{0%,100%{transform:none}25%{transform:translateX(-4px)}75%{transform:translateX(3px)}}
-  .peek{position:absolute;right:6px;top:7px;height:32px;padding:0 10px;border:0;border-radius:3px;background:none;
+  .peek{position:absolute;right:6px;top:7px;height:32px;padding:0 10px;border:0;border-radius:9px;background:none;
     color:var(--tin);font:500 12.5px "IBM Plex Sans";cursor:pointer}
   .peek:hover{color:var(--silk);background:rgba(233,236,226,.06)}
   input.has-peek{padding-right:78px}
 
   .leds{display:flex;gap:5px;margin-top:8px;align-items:center}
-  .leds b{flex:1;height:4px;border-radius:2px;background:rgba(233,236,226,.1);transition:background .3s,box-shadow .3s}
+  .leds b{flex:1;height:6px;border-radius:4px;background:rgba(233,236,226,.1);transition:background .3s,box-shadow .3s}
   .leds span{margin-left:8px;font-size:12px;color:rgba(233,236,226,.55);min-width:82px;text-align:right}
 
   .between{display:flex;justify-content:space-between;align-items:center;margin:4px 0 22px;font-size:13.5px}
   .check{display:flex;align-items:center;gap:9px;cursor:pointer;color:rgba(233,236,226,.78);margin:0;font-weight:400;font-size:13.5px}
-  .check input{appearance:none;width:17px;height:17px;padding:0;border-radius:3px;cursor:pointer;display:grid;place-items:center}
+  .check input{appearance:none;width:19px;height:19px;padding:0;border-radius:6px;cursor:pointer;display:grid;place-items:center}
   .check input:checked{background:var(--copper);border-color:var(--copper)}
   .check input:checked::after{content:"";width:8px;height:4px;border:2px solid var(--deep);border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg)}
   a{color:var(--copper);text-decoration:none}
   a:hover{text-decoration:underline;text-underline-offset:3px}
 
-  .go{position:relative;overflow:hidden;width:100%;height:50px;border:0;border-radius:4px;cursor:pointer;
-    font:600 16px "Chakra Petch";letter-spacing:.02em;color:var(--deep);
-    background:linear-gradient(180deg,#F3BF85,var(--copper) 60%,var(--copper-d));
-    box-shadow:0 10px 30px -10px rgba(227,161,94,.8),inset 0 1px 0 rgba(255,255,255,.4);
-    transition:transform .15s,box-shadow .25s,filter .2s}
-  .go:hover{filter:brightness(1.06);box-shadow:0 14px 36px -10px rgba(227,161,94,.95),inset 0 1px 0 rgba(255,255,255,.4)}
-  .go:active{transform:translateY(1px) scale(.995)}
+  .go{position:relative;overflow:hidden;width:100%;height:52px;border:2px solid var(--edge);border-radius:15px;cursor:pointer;
+    font:800 17px var(--fd);letter-spacing:.01em;color:var(--deep);
+    background:linear-gradient(180deg,#F6C990,var(--copper) 60%,var(--copper-d));
+    box-shadow:0 5px 0 var(--edge),0 14px 30px -12px rgba(227,161,94,.8),inset 0 1px 0 rgba(255,255,255,.45);
+    transition:transform .12s,box-shadow .12s,filter .2s}
+  .go:hover{filter:brightness(1.06);transform:translateY(-1px);box-shadow:0 6px 0 var(--edge),0 18px 36px -12px rgba(227,161,94,.95),inset 0 1px 0 rgba(255,255,255,.45)}
+  .go:active{transform:translateY(5px);box-shadow:0 0 0 var(--edge),inset 0 1px 0 rgba(255,255,255,.45)}
   .go::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:0;background:var(--deep);opacity:.55}
   .go.busy{pointer-events:none}
   .go.busy::after{animation:solder 1.3s cubic-bezier(.5,0,.2,1) forwards}
@@ -149,7 +158,8 @@
   .formerr:empty{display:none}
   .ghost{display:inline-flex;align-items:center;text-decoration:none}
   .ghost:hover{text-decoration:none}
-  .demo-badge{display:inline-block;margin-top:6px;padding:3px 9px;border-radius:3px;background:rgba(227,161,94,.14);color:var(--copper);font-size:12px}
+  .demo-badge{align-self:flex-start;display:inline-block;margin-top:10px;padding:5px 12px;border-radius:6px;background:rgba(255,207,63,.9);color:#2a1d02;font:700 12.5px var(--fd);
+    border:1.5px dashed rgba(42,29,2,.5);transform:rotate(-1.5deg);box-shadow:0 3px 0 rgba(2,12,8,.6)}
   .pin1{cursor:pointer;transition:transform .2s,background .2s}
   .pin1:hover{transform:scale(1.6);background:var(--copper)}
   .alt{margin-top:18px;text-align:center;font-size:13.5px;color:rgba(233,236,226,.6)}
@@ -164,7 +174,7 @@
   #success.play path{animation:draw .45s .55s cubic-bezier(.65,0,.2,1) forwards}
   @keyframes draw{to{stroke-dashoffset:0}}
   #success .sub{margin:6px auto 22px;max-width:32ch}
-  .ghost{height:44px;padding:0 20px;border-radius:4px;border:1px solid var(--line);background:none;color:var(--silk);font:500 14px "IBM Plex Sans";cursor:pointer}
+  .ghost{height:44px;padding:0 20px;border-radius:13px;border:1.5px solid var(--line);background:none;color:var(--silk);font:500 14px "IBM Plex Sans";cursor:pointer}
   .ghost:hover{border-color:var(--copper)}
 
   :focus-visible{outline:2px solid var(--signal);outline-offset:2px}
@@ -176,6 +186,8 @@
     .brand{gap:16px}
     .wordmark{font-size:clamp(72px,22vw,120px)}
     .lede,.legend,.foot{display:none}
+    .quip{font-size:14px;margin-top:16px}
+    .demo-badge{margin-top:0}
   }
   @media (max-width:420px){ .card{padding:26px 20px 22px} .row2{grid-template-columns:1fr} }
   @media (prefers-reduced-motion:reduce){
@@ -200,7 +212,8 @@
     </div>
     <div>
       <div class="wordmark" id="wordmark" aria-label="Apex">Apex<span aria-hidden="true">Apex</span></div>
-      <p class="lede">Munkautasítások, MVR és ellenőrzési lépések egy helyen, közvetlenül a gyártósoron.</p>
+      <p class="quip" id="quip" aria-live="polite">Szia! Itt vannak a munkautasítások. Meg egy kaszinó. Pszt.</p>
+      <p class="lede">Munkautasítások, MVR és ellenőrzési lépések egy helyen, közvetlenül a gyártósoron. A csapatchat ingyen jár hozzá.</p>
       <div class="legend" aria-label="Ellenőrzési rétegek">
         <span><i style="background:#2FE6F0"></i>Vizuális ellenőrzés</span>
         <span><i style="background:#34D058"></i>Összeszerelés</span>
@@ -227,7 +240,7 @@
         <!-- LOGIN -->
         <form class="pane" id="login" role="tabpanel" novalidate>
           <h1>Üdv újra a soron</h1>
-          <p class="sub">Lépj be a munkautasítások és a csapatchat megnyitásához.</p>
+          <p class="sub">Lépj be, a forrasztópáka már melegszik.</p>
           <div class="field">
             <label for="l-id">Felhasználónév</label>
             <input id="l-id" name="id" autocomplete="username" placeholder="pl. bela.k" required>
@@ -253,7 +266,7 @@
         <!-- REGISTER -->
         <form class="pane" id="register" role="tabpanel" novalidate hidden>
           <h1>Új fiók</h1>
-          <p class="sub">Pár adat, és már bent is vagy a soron.</p>
+          <p class="sub">Pár adat, és már bent is vagy a soron. Műszakot nem kell cserélni érte.</p>
           <div class="row2">
             <div class="field">
               <label for="r-user">Felhasználónév</label>
@@ -752,6 +765,14 @@ import { unlock, toast, keyWatcher, consoleHello, chime } from './js/eggs.js';
   });
   // már belépett felhasználó → egyenesen az appba
   api.session().then(s => { if (s) location.replace('app.html'); });
+  { // cserélődő vicces megjegyzések a szövegbuborékban
+    const quips = ['Szia! Itt vannak a munkautasítások. Meg egy kaszinó. Pszt.', 'A kondi lába nem fordítva van. Mi ellenőriztük.',
+      'Ma még senki nem forrasztotta össze a saját ujját. Tartsuk így!', 'Belépés után kávé nem jár, de chat igen.', 'A NYÁK nem harap. Csak ha rossz az MVR.'];
+    const q = $('quip'); let qi = 0;
+    if (q && !matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(() => {
+      qi = (qi + 1) % quips.length; q.textContent = quips[qi]; q.classList.remove('swap'); void q.offsetWidth; q.classList.add('swap');
+    }, 6000);
+  }
   if (api.mode === 'demo') $('foot').insertAdjacentHTML('afterend', '<span class="demo-badge" title="Állítsd be a js/config.js fájlt a Supabase-hez">Demó mód: az adatok csak ebben a böngészőben tárolódnak</span>');
 
   // ---- titkok ----

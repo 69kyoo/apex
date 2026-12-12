@@ -512,7 +512,7 @@ function groupReacts(list) {
   return `<div class="reacts">${Object.entries(g).map(([e, us]) => `<button class="${us.includes(me.id) ? 'on' : ''}" data-react="${e}" aria-label="${e} – ${esc(names(us))}">${e} ${us.length}</button>`).join('')}</div>`;
 }
 function renderMsgs(keepScroll) {
-  if (!state.msgs.length) { msgsEl.innerHTML = '<div class="empty">Még nincs üzenet ebben a csatornában.<br>Írd meg az elsőt!</div>'; return; }
+  if (!state.msgs.length) { msgsEl.innerHTML = '<div class="empty">Csend van, mint hétfő reggel a soron.<br>Írd meg az első üzenetet!</div>'; return; }
   let html = '', lastDay = '', prev = null;
   for (const m of state.msgs) {
     const day = fmtDay(m.created_at);
