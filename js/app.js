@@ -129,6 +129,8 @@ umenu.addEventListener('click', async e => {
   if (act === 'keys') showKeys();
   if (act === 'night') toggleNight();
   if (act === 'casino') location.href = 'casino.html';
+  if (act === 'avatar3d') location.href = 'avatar.html';
+  if (act === 'hangout') location.href = 'hangout.html';
   if (act === 'mini') openMini();
   if (act === 'compare') openCompare({ api, me, toast: (h, k) => toast(h, 3200, k || ''), skin: 'app', onProfile: showCard });
   if (act === 'vault') location.href = 'vault.html';

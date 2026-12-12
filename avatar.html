@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>APEX // 3D Avatar stúdió</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Outfit:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/avatar3d.css?v=20261213a">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body class="a3-boot">
+<header class="a3-top">
+  <nav class="a3-nav">
+    <a href="app.html" title="Vissza az Apexbe">← Apex</a>
+    <a href="casino.html" title="Vissza a kaszinóba">🎰 Kaszinó</a>
+  </nav>
+  <h1 class="a3-title"><b>3D</b> Avatar stúdió</h1>
+  <div class="a3-right">
+    <span class="a3-coin" title="Egyenleged (kaszinó-tárca)"><i></i><b id="bal">…</b></span>
+    <a class="a3-go" href="hangout.html" id="goHall">🏭 Irány a csarnok</a>
+  </div>
+</header>
+
+<main class="a3-main">
+  <section class="a3-stage" aria-label="Avatar előnézet">
+    <canvas id="stage"></canvas>
+    <div class="a3-loading" id="loading"><i></i><span>Avatar betöltése…</span></div>
+    <div class="a3-hint">🖱️ Húzd: forgatás · görgő: nagyítás · jobb gomb: mozgatás</div>
+    <div class="a3-emotes" id="emotes" role="toolbar" aria-label="Mozdulatok"></div>
+    <div class="a3-tryon" id="tryon" hidden>🧪 Próbafülke: van rajtad meg nem vett tárgy</div>
+  </section>
+
+  <aside class="a3-panel">
+    <div class="a3-tabs" role="tablist">
+      <button role="tab" class="on" data-tab="base" aria-selected="true">🧍 Alap <small>ingyenes</small></button>
+      <button role="tab" data-tab="acc" aria-selected="false">💎 Kiegészítők</button>
+    </div>
+    <div class="a3-body" id="body"></div>
+    <footer class="a3-foot">
+      <button type="button" class="a3-reset" id="reset" title="Vissza a mentett állapotra">↺</button>
+      <button type="button" class="a3-save" id="save">Mentés</button>
+    </footer>
+  </aside>
+</main>
+
+<div class="a3-modal" id="modal" hidden></div>
+<div class="a3-toasts" id="toasts" aria-live="polite"></div>
+<script type="module" src="js/avatar3d/editor.js?v=20261213a"></script>
+</body>
+</html>

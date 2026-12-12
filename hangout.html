@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="robots" content="noindex, nofollow">
+<title>APEX // Csarnok</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Outfit:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/avatar3d.css?v=20261213a">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body class="hg">
+<canvas class="hg-canvas" id="world"></canvas>
+<div class="hg-cross" aria-hidden="true"></div>
+
+<div class="hg-top">
+  <a class="hg-btn" href="app.html">← Apex</a>
+  <a class="hg-btn" href="casino.html">🎰 Kaszinó</a>
+  <a class="hg-btn" href="avatar.html">🧍 Avatarom</a>
+  <span class="hg-online" id="online"><i></i><b>1</b> a csarnokban</span>
+</div>
+<div class="hg-log" id="log" aria-live="polite"></div>
+
+<div class="hg-help" id="help">
+  <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> mozgás · <kbd>Shift</kbd> futás · <kbd>Space</kbd> ugrás<br>
+  🖱️ kattints a képre: egérrel nézel körbe (<kbd>Esc</kbd> elenged) · görgő: zoom<br>
+  <kbd>T</kbd> / <kbd>Enter</kbd> chat · <kbd>1</kbd>–<kbd>6</kbd> mozdulatok · <kbd>H</kbd> súgó<br>
+  <span id="perks"></span>
+</div>
+<div class="hg-emotes" id="emotes" role="toolbar" aria-label="Mozdulatok"></div>
+<form class="hg-chat" id="chat" hidden><input id="chatIn" maxlength="140" autocomplete="off" placeholder="Írj valamit… (Enter: küldés, Esc: mégse)"></form>
+
+<div class="hg-stick" id="stick" aria-hidden="true"><i></i></div>
+<button type="button" class="hg-tbtn" id="hgJump">UGRÁS</button>
+<button type="button" class="hg-tbtn" id="hgRun">FUT</button>
+<button type="button" class="hg-tbtn" id="hgChatBtn">💬</button>
+
+<div class="hg-load" id="load">
+  <h2>🏭 APEX CSARNOK</h2>
+  <p id="loadTxt">A csarnok betöltése…</p>
+  <div class="hg-bar"><i id="loadBar"></i></div>
+  <button type="button" class="hg-start" id="start" hidden>Belépés a csarnokba ▶</button>
+</div>
+<script type="module" src="js/avatar3d/hangout.js?v=20261213a"></script>
+</body>
+</html>

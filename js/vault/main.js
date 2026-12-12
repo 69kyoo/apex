@@ -14,7 +14,7 @@ import { mountNotifications } from '../notify.js';
 const $ = (s, el = document) => el.querySelector(s);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const main = $('#vMain'), drawer = $('#vDrawer');
-const KIND_LABEL = { daily: 'Napi bónusz', admin: 'Admin jóváírás', gift: 'Ajándék', freespin: 'Ingyen pörgetés', pay_in: 'Kapott utalás', pay_out: 'Küldött utalás', troll: 'Troll bolt', cosm: 'Kozmetika', mii: 'Mini-én bolt', levelup: 'Szintlépés', quest: 'Küldetés', ach: 'Achievement', pay: 'Utalás' };
+const KIND_LABEL = { daily: 'Napi bónusz', admin: 'Admin jóváírás', gift: 'Ajándék', freespin: 'Ingyen pörgetés', pay_in: 'Kapott utalás', pay_out: 'Küldött utalás', troll: 'Troll bolt', cosm: 'Kozmetika', mii: 'Mini-én bolt', av3d: '3D avatar bolt', levelup: 'Szintlépés', quest: 'Küldetés', ach: 'Achievement', pay: 'Utalás' };
 const gname = g => GAME_LABEL[g] || KIND_LABEL[g] || g;
 const hm = iso => new Date(iso).toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 const dt = iso => iso ? new Date(iso).toLocaleString('hu-HU', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '–';

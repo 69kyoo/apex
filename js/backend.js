@@ -256,6 +256,18 @@ async function makeSupabase() {
         })
         .subscribe();
     },
+    // Közös 3D csarnok (hangout.html): jelenlét + gyors helyzet-üzenetek.
+    // Csak megjelenítés: pénz, vásárlás, avatar-mentés NEM megy ezen át.
+    hangout(me, { onPeers, onMsg } = {}) {
+      const ch = sb.channel('apex-hangout', { config: { presence: { key: me.id }, broadcast: { self: false } } });
+      ch.on('presence', { event: 'sync' }, () => onPeers?.(Object.keys(ch.presenceState())))
+        .on('broadcast', { event: 'hg' }, ({ payload }) => onMsg?.(payload))
+        .subscribe(async status => { if (status === 'SUBSCRIBED') await ch.track({ id: me.id, at: Date.now() }); });
+      return {
+        send: payload => ch.send({ type: 'broadcast', event: 'hg', payload: { ...payload, id: me.id } }),
+        leave: () => sb.removeChannel(ch),
+      };
+    },
     room(me, { onPresence, onTyping, onSignal } = {}, where = {}) {
       let extra = { ...where };
       const ch = sb.channel('apex-room', { config: { presence: { key: me.id } } });
@@ -578,6 +590,14 @@ function makeDemo() {
       };
       listeners.add(fn);
       return { unsubscribe: () => listeners.delete(fn) };
+    },
+    hangout(me, { onPeers, onMsg } = {}) {
+      const seen = new Map();
+      const fn = ev => { if (ev.type === 'hg' && ev.p.id !== me.id) { seen.set(ev.p.id, Date.now()); onMsg?.(ev.p); } };
+      listeners.add(fn);
+      const beat = () => { const t = Date.now(); for (const [k, v] of seen) if (t - v > 6000) seen.delete(k); onPeers?.([me.id, ...seen.keys()]); };
+      const iv = setInterval(beat, 2000); beat();
+      return { send: payload => bus?.postMessage({ type: 'hg', p: { ...payload, id: me.id } }), leave: () => { clearInterval(iv); listeners.delete(fn); } };
     },
     room(me, { onPresence, onTyping, onSignal } = {}, where = {}) {
       let extra = { ...where };

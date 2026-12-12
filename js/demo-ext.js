@@ -119,6 +119,17 @@ outfit:tee:Póló:0 outfit:hoodie:Kapucnis:0 outfit:overall:Munkaruha:0 outfit:s
 special:none:Nincs:0 special:sparkle:Csillámpor:10000:rare special:horns:Ördögszarv:20000:epic special:halo:Glória:25000:epic special:aura:Neon_aura:40000:epic special:fire:Lángoló_aura:120000:legendary special:coins:Keringő_coinok:250000:mythic
 bg:sky:Égkék:0 bg:mint:Menta:0 bg:peach:Barack:0 bg:night:Éjszaka:3000 bg:casino:Kaszinó:5000:rare bg:galaxy:Galaxis:20000:epic`
   .split(/\s+/).map(s => { const [cat, k, name, price, rarity] = s.split(':'); return { id: `${cat}:${k}`, cat, name: name.replace(/_/g, ' '), price: +price, rarity: rarity || 'common' }; });
+
+// 3D avatar boltja (030_avatar3d.sql demó megfelelője)
+const AV3D = `hat:neonears:Neon cicafül:45000:rare hat:tophat:Mágnás cilinder:60000:epic hat:viking:Viking sisak:90000:epic hat:horns:Pokoli szarvak:180000:legendary
+hat:crown:Királyi korona:250000:legendary hat:halo:Glória:400000:mythic face:shades:Gengszter napszemüveg:30000:rare face:visor:Kiborg vizor:80000:epic
+face:mask:Arany álarc:200000:legendary neck:chain:Arany lánc:120000:epic back:katana:Szamurájkard:70000:epic back:cape:Királyi palást:150000:legendary
+back:jetpack:Jetpack:350000:legendary back:wings_angel:Angyalszárny:600000:mythic back:wings_dragon:Sárkányszárny:900000:mythic hand:iron:Arany pákapisztoly:50000:epic
+hand:saber:Lézerkard:250000:legendary feet:rocket:Rakétacsizma:300000:legendary aura:sparkle:Csillámfelhő:40000:rare aura:fire:Lángaura:350000:legendary
+aura:lightning:Villámaura:500000:mythic aura:money:Pénzeső:1500000:mythic pet:duck:Gumikacsa:35000:rare pet:drone:Forrasztó drón:160000:legendary look:owner:Tulajdonosi kinézet:0:mythic`
+  .split(/\s+(?=(?:hat|face|neck|back|hand|feet|aura|pet|look):)/).map(t => { const [slot, k, name, price, rarity] = t.trim().split(':'); return { id: `${slot}:${k}`, slot, name, price: +price, rarity, owner_only: slot === 'look' }; });
+const AV3D_DEFAULT = () => ({ gender: 'm', skin: '#e2ad8a', hair: 'short', hairColor: '#6b4a2f', facial: 'none', hat: null, face: null, neck: null, back: null, hand: null, feet: null, aura: null, pet: null, look: null });
+const isOwnerU = u => !!(u?.is_owner || u?.username === 'R');
 const MII_DEFAULT = c => ({ face: 'round', skin: 's3', eyes: 'round', eyeColor: '#2b2b33', brows: 'soft', nose: 'button', mouth: 'smile', hair: 'short', haircolor: 'brown', facial: 'none', glasses: 'none', hat: 'none', outfit: 'tee', outfitColor: c || '#7c5cff', special: 'none', bg: 'sky', use: false });
 
 // ---------------------------------------------------------------- Vault
@@ -269,6 +280,39 @@ const API = {
         return out({ user: a.p_user, until }, true);
       }
       case 'vault_broadcast': { requireAdmin(db); const ids = a.p_user ? [a.p_user] : db.users.map(u => u.id); ids.forEach(id => notify(db, id, 'system', 'system', '📣 ' + a.p_title, a.p_body || null, null, me)); note(db, 'rendszerértesítés', `${a.p_user ? uname(db, a.p_user) : 'mindenki'}: ${a.p_title}`, a.p_user); return out(ids.length, true); }
+      // ---- 3D avatar
+      case 'av3d_shop': { const u = db.users.find(v => v.id === me), d = cz(); x.av3dOwned ||= {}; return out({ balance: d.w?.[me]?.balance ?? 1000, admin: isAdmin(db), owner: isOwnerU(u), items: AV3D, owned: x.av3dOwned[me] || [], av: u.av3d || AV3D_DEFAULT() }); }
+      case 'av3d_buy': {
+        if (!a.p_idem) fail('Hiányzó vásárlás-azonosító.');
+        x.av3dOwned ||= {}; x.av3dBuys ||= [];
+        const prev = x.av3dBuys.find(p => p.user_id === me && p.idem === a.p_idem); const d = cz(); d.w ||= {}; const w = d.w[me] ||= { balance: 1000, streak: 0, won_total: 0 };
+        if (prev) return { balance: w.balance, item: prev.item_id, price: prev.price, repeat: true };
+        const it = AV3D.find(i => i.id === a.p_item); if (!it) fail('Ilyen tétel nincs a boltban.');
+        if (it.owner_only) fail('Ez csak az oldal tulajdonosáé.'); if (!it.price) fail('Ez ingyenes, csak válaszd ki.');
+        if (isAdmin(db)) fail('Adminisztrátorként minden kiegészítő ingyen a tiéd, csak válaszd ki. 👑');
+        const own = x.av3dOwned[me] ||= []; if (own.includes(it.id)) fail('Ez már a tiéd.');
+        if (w.balance < it.price) fail(`Nincs elég coinod. Ez ${it.price} coinba kerül.`);
+        w.balance -= it.price; d.rounds ||= []; d.rounds.unshift({ uid: me, game: 'av3d', bet: it.price, payout: 0, created_at: now() }); czSave(d);
+        own.push(it.id); x.av3dBuys.unshift({ user_id: me, item_id: it.id, price: it.price, idem: a.p_idem, created_at: now() });
+        return out({ balance: w.balance, item: it.id, price: it.price, repeat: false }, true);
+      }
+      case 'av3d_save': {
+        const v = a.p_av || {}, u = db.users.find(q => q.id === me), adm = isAdmin(db), own = (x.av3dOwned ||= {})[me] || [];
+        if (!['m', 'f'].includes(v.gender)) fail('Érvénytelen nem.');
+        if (!['short', 'buzz', 'spiky', 'pony', 'bob', 'long', 'curly', 'bun', 'mohawk', 'bald'].includes(v.hair)) fail('Ismeretlen frizura.');
+        if (!['none', 'stubble', 'goatee', 'beard', 'mustache'].includes(v.facial)) fail('Ismeretlen arcszőrzet.');
+        if (!/^#[0-9a-f]{6}$/i.test(v.skin || '') || !/^#[0-9a-f]{6}$/i.test(v.hairColor || '')) fail('Érvénytelen szín.');
+        const clean = { gender: v.gender, skin: v.skin.toLowerCase(), hair: v.hair, hairColor: v.hairColor.toLowerCase(), facial: v.facial };
+        for (const sl of ['hat', 'face', 'neck', 'back', 'hand', 'feet', 'aura', 'pet', 'look']) {
+          const val = v[sl] || null; clean[sl] = null; if (!val) continue;
+          const it = AV3D.find(i => i.id === `${sl}:${val}`); if (!it) fail('Ismeretlen kiegészítő: ' + sl + ':' + val);
+          if (it.owner_only && !isOwnerU(u)) fail('Ez csak az oldal tulajdonosáé: ' + it.name);
+          if (!it.owner_only && it.price && !adm && !own.includes(it.id)) fail('Ezt még meg kell venned: ' + it.name);
+          clean[sl] = val;
+        }
+        u.av3d = clean; return out(clean, true);
+      }
+      case 'av3d_get': return out(db.users.filter(u => (a.p_ids || []).includes(u.id)).map(u => ({ id: u.id, username: u.username, display_name: u.display_name || null, color: u.color, owner: isOwnerU(u), av: u.av3d || AV3D_DEFAULT() })));
       case 'is_admin': return isAdmin(db);
     }
     fail(`Ismeretlen függvény (demó): ${fn}`);
