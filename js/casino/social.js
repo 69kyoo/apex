@@ -4,7 +4,7 @@
 // =====================================================================
 import { api, huError } from '../backend.js';
 import { $, esc, toast, sfx, setBalance } from './core.js';
-import { nameHtml, badgeOf, frameCls, bannerCls, openShop } from '../cosmetics.js';
+import { nameHtml, badgeOf, frameCls, bannerCls, openShop, ownerCardHtml, isOwner } from '../cosmetics.js';
 import { cardTierCls, cardTierStyle, cardLevelHtml } from '../levels.js';
 import { EFFECTS } from '../troll.js';
 import { cropImage } from '../cropper.js';
@@ -75,10 +75,11 @@ export function cardHtml(p, { preview = false } = {}) {
   const self = p.id === ctx?.me.id;
   const on = (ctx?.getOnline?.() || []).find(x => x.id === p.id);
   return `<div class="pc-banner${bannerCls(p)}" style="background:linear-gradient(135deg, ${esc(banner)}, ${esc(p.color || banner)})"></div>
+${ownerCardHtml(p)}
     <div class="pc-body">
       ${avatarHtml(p, 'pc-av')}
       ${on && !preview ? `<span class="pc-on ${on.where === 'casino' ? 'cas' : ''}">${on.where === 'casino' ? `🎰 ${esc(on.game || 'Kaszinóban')}` : '● Online'}</span>` : ''}
-      <div class="pc-name">${nameHtml(p, dname(p))}${badgeOf(p)}${p.rank >= 9 ? ' <span title="Adminisztrátor">👑</span>' : ''}</div>
+      <div class="pc-name">${nameHtml(p, dname(p))}${badgeOf(p)}${p.rank >= 9 && !isOwner(p) ? ' <span title="Adminisztrátor">👑</span>' : ''}</div>
       <div class="pc-handle">@${esc(p.username)}</div>
       <div class="pc-tags">${p.role_label ? `<span class="badge" style="background:${esc(p.role_color || '#555')}">${esc(p.role_label)}</span>` : ''}${p.title ? `<span class="title-chip">${esc(p.title)}</span>` : ''}</div>
       ${p.status_emoji || p.status_text ? `<div class="pc-status">${esc(p.status_emoji || '💬')} ${esc(p.status_text || '')}</div>` : ''}

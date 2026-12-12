@@ -6,7 +6,7 @@ import { JOBS, ORGS, OPS, findJob } from './data.js';
 import { renderBoard } from './board.js';
 import { openGame } from './game.js';
 import { SECRETS, found, unlock, toast, chime, confetti, keyWatcher, consoleHello } from './eggs.js';
-import { nameHtml, badgeOf, frameCls, bannerCls, bubbleCls, openShop } from './cosmetics.js';
+import { nameHtml, badgeOf, frameCls, bannerCls, bubbleCls, openShop, ownerCardHtml, isOwner } from './cosmetics.js';
 import { initEffects, transformOutgoing, EFFECTS } from './troll.js';
 import { levelChip, cardTierCls, cardTierStyle, cardLevelHtml, levelWatcher, openLadder } from './levels.js';
 import { mountDm } from './dm.js';
@@ -478,7 +478,7 @@ function format(text) {
     s = s.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
     s = s.replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
     s = s.replace(/\bLF\d{9}\b/g, m => `<button class="jb" data-job="${m}">${m}</button>`);
-    s = s.replace(/(^|[\s(])@([A-Za-z0-9._-]{3,24})/g, (m, pre, u) => `${pre}<span class="at ${u.toLowerCase() === me.username.toLowerCase() ? 'me' : ''}">@${u}</span>`);
+    s = s.replace(/(^|[\s(])@([A-Za-z0-9._-]{1,24})/g, (m, pre, u) => `${pre}<span class="at ${u.toLowerCase() === me.username.toLowerCase() ? 'me' : ''}">@${u}</span>`);
     s = s.replace(/(<a [^>]*>.*?<\/a>)|\b(?:TP|CR|R|C|U|J|L|Q)\d{1,4}\b/g, (m, link) => link || `<button class="rf" data-ref="${m}">${m}</button>`);
     return s.replace(/\n/g, '<br>');
   }).join('');
@@ -885,9 +885,10 @@ function cardHtml(p, { preview = false } = {}) {
   const since = p.created_at ? new Date(p.created_at).toLocaleDateString('hu-HU', { year: 'numeric', month: 'long', day: 'numeric' }) : '';
   const self = p.id === me.id;
   return `<div class="pc-banner${bannerCls(p)}" style="background:linear-gradient(135deg, ${esc(banner)}, ${esc(p.color || banner)})"></div>
+${ownerCardHtml(p)}
     <div class="pc-body">
       ${avatarHtml({ ...p, id: null }, 'pc-av')}
-      <div class="pc-name">${nameHtml(p, dname(p))}${badgeOf(p)}${p.rank >= 9 ? ' <span title="Adminisztrátor">👑</span>' : ''}</div>
+      <div class="pc-name">${nameHtml(p, dname(p))}${badgeOf(p)}${p.rank >= 9 && !isOwner(p) ? ' <span title="Adminisztrátor">👑</span>' : ''}</div>
       <div class="pc-handle">@${esc(p.username)}</div>
       <div class="pc-tags">${p.role_label ? `<span class="badge" style="background:${esc(p.role_color)}">${esc(p.role_label)}</span>` : ''}${p.title ? `<span class="title-chip">${esc(p.title)}</span>` : ''}</div>
       ${p.status_emoji || p.status_text ? `<div class="pc-status">${esc(p.status_emoji || '💬')} ${esc(p.status_text || '')}</div>` : ''}

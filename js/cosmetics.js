@@ -3,7 +3,8 @@
 //  Az árakat és azt, hogy kinek mi van meg, az adatbázis dönti el;
 //  itt csak a megjelenés és a feliratok vannak.
 // =====================================================================
-import { levelChip } from './levels.js';
+import { levelChip, isOwner } from './levels.js';
+export { isOwner };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export const SLOTS = {
@@ -92,6 +93,7 @@ const cx = (p, slot) => { const id = p?.['cx_' + slot]; return id && ITEMS[id] ?
 // név effekttel (a szöveg már nem escape-elt)
 export function nameHtml(p, text) {
   const id = cx(p, 'name'), t = esc(text);
+  if (isOwner(p)) return `<span class="nfx name_owner" data-t="${t}">${t}</span>`;
   if (!id) return t;
   const inner = id === 'name_wave' ? Array.from(String(text)).map((c, i) => `<i style="--i:${i}">${c === ' ' ? '&nbsp;' : esc(c)}</i>`).join('') : t;
   return `<span class="nfx ${id}" data-t="${t}" style="--uc:${esc(p.color || '#3a9d5d')}">${inner}</span>`;
@@ -100,13 +102,16 @@ export function badgeHtml(p, rarity) {
   const id = cx(p, 'badge'); if (!id) return '';
   return `<span class="bfx ${id} ${rarity ? 'r-' + rarity : ''}" title="${esc(itemName(id))}">${itemEmoji(id)}</span>`;
 }
-export const frameCls = p => (cx(p, 'frame') ? ` frm ${cx(p, 'frame')}` : '');
+export const frameCls = p => (isOwner(p) ? ' own-frame' : cx(p, 'frame') ? ` frm ${cx(p, 'frame')}` : '');
 export const bannerCls = p => (cx(p, 'banner') ? ` bnr ${cx(p, 'banner')}` : '');
-export const bubbleCls = p => (cx(p, 'bubble') ? ` bbl ${cx(p, 'bubble')}` : '');
+export const bubbleCls = p => (isOwner(p) ? ' own-bbl' : cx(p, 'bubble') ? ` bbl ${cx(p, 'bubble')}` : '');
 
 // jelvény ritkasága animációhoz (a bolt betöltése nélkül is)
 const BADGE_RARITY = { badge_ghost: 'rare', badge_rocket: 'rare', badge_rainbow: 'rare', badge_unicorn: 'rare', badge_diamond: 'epic', badge_dragon: 'epic', badge_trophy: 'legendary', badge_star: 'mythic' };
-export const badgeOf = p => levelChip(p) + badgeHtml(p, BADGE_RARITY[cx(p, 'badge')] || 'common');
+export const ownerChip = p => (isOwner(p) ? '<span class="own-chip" title="Az oldal tulajdonosa"><i>👑</i>Tulajdonos</span>' : '');
+export const badgeOf = p => ownerChip(p) + levelChip(p) + badgeHtml(p, BADGE_RARITY[cx(p, 'badge')] || 'common');
+// a tulajdonos profilkártyájának extrái: szalag és csillogó szikrák
+export const ownerCardHtml = p => (isOwner(p) ? `<div class="own-rib"><span>👑 Az Apex tulajdonosa</span></div><div class="own-sparks" aria-hidden="true">${Array.from({ length: 14 }, (_, i) => `<i style="--i:${i}"></i>`).join('')}</div>` : '');
 
 // =====================================================================
 //  BOLT

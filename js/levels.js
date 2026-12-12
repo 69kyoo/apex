@@ -57,7 +57,9 @@ export function levelChip(p) {
   return `<span class="lvx ${tcls(tierIdx(l))}" style="--c1:${t.c1};--c2:${t.c2}" title="${t.name} rang · ${l}. szint"><i>${t.icon}</i><b>${l}</b></span>`;
 }
 // profilkártya osztály: a kártya kerete / ragyogása a ranggal együtt nő
-export function cardTierCls(p) { return hasLvl(p) ? ` lv-card ${tcls(tierIdx(lvlOf(p)))}` : ''; }
+// az oldal tulajdonosa (025_owner.sql) — az „R” név csak neki engedélyezett
+export const isOwner = p => !!(p?.is_owner || p?.username === 'R');
+export function cardTierCls(p) { return (hasLvl(p) ? ` lv-card ${tcls(tierIdx(lvlOf(p)))}` : '') + (isOwner(p) ? ' owner-card' : ''); }
 export function cardTierStyle(p) { if (!hasLvl(p)) return ''; const t = tierOf(lvlOf(p)); return `--c1:${t.c1};--c2:${t.c2}`; }
 // profilkártya szint-rész
 export function cardLevelHtml(p, self = false) {
