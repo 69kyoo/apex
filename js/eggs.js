@@ -16,6 +16,8 @@ export const SECRETS = {
   night:     { title: 'Éjszakás',            hint: 'Írd be valahol (nem mezőbe): nightshift' },
   yard:      { title: 'Udvari séta',         hint: 'Az üzem mögött van egy udvar. Egy perjel vezet oda.' },
   yard3d:    { title: 'Új dimenzió',         hint: 'Az udvarnak van egy harmadik dimenziója is. Gépeld be: apex3d' },
+  spark:     { title: 'Elektronvihar',       hint: 'Egy szó, ami a páka hegyén pattog. Gépeld be bárhol (nem mezőbe).' },
+  warp:      { title: 'Hiperugrás',          hint: 'A nagyítás értéke nem csak kijelző. Kattints rá, gyorsan, többször.' },
 };
 const KEY = 'apex-secrets';
 export const found = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
