@@ -1324,3 +1324,61 @@ main{max-width:1280px}
   .pv3d{height:auto;min-height:560px;display:flex;flex-direction:column;justify-content:flex-end}
   .pv-txt{max-width:none;background:linear-gradient(0deg,rgba(13,10,34,.92) 40%,transparent)}
 }
+.pv-txt p.pv-got{margin:-6px 0 16px;color:#ffe7a8}
+.pv-txt p.pv-got b{color:#ffc93c;font-family:var(--num)}
+.pv3d.pv-nope .pv-btn{animation:pvNope .45s}
+@keyframes pvNope{20%,60%{transform:translateX(-6px) rotate(-2deg)}40%,80%{transform:translateX(6px) rotate(2deg)}}
+.pv-amt{position:absolute;z-index:2;transform:translate(-50%,-50%);pointer-events:none;white-space:nowrap;
+  font:900 clamp(26px,3.4vw,44px)/1 var(--num);letter-spacing:-.02em;color:#fff3c4;
+  text-shadow:0 3px 0 #8a4b00,0 0 22px rgba(255,190,60,.85);animation:pvAmt 2.5s cubic-bezier(.2,1.4,.4,1) both}
+.pv-amt.secret{font-size:clamp(30px,5vw,64px);animation-duration:6s}
+@keyframes pvAmt{0%{opacity:0;transform:translate(-50%,-10%) scale(.4)}14%{opacity:1;transform:translate(-50%,-50%) scale(1.12)}
+  24%{transform:translate(-50%,-50%) scale(1)}78%{opacity:1}100%{opacity:0;transform:translate(-50%,-160%) scale(.96)}}
+.pv3d.pv-secret{box-shadow:inset 0 0 0 2px #ffc93c,0 0 80px -10px rgba(255,190,60,.8),0 30px 70px -30px rgba(0,0,0,.8)}
+
+/* ---------- Krupié (3D, js/casino/croupier3d.js) ---------- */
+.stage canvas.cr3d,.cr3d{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+.cr3d-wheel{z-index:2}
+.bj{isolation:isolate}
+.cr3d-blackjack{z-index:-1}
+.pc.c3d{animation:none}
+.pc.c3d-wait{visibility:hidden}
+
+/* ---------- 3D rulett (js/casino/roulette3d.js) ---------- */
+.stage canvas.r3d{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:crosshair}
+.r3d-res{position:absolute;left:0;top:0;z-index:2;display:none;place-items:center;min-width:56px;height:56px;padding:0 10px;border-radius:999px;
+  font:900 28px/1 var(--num);color:#fff;pointer-events:none;box-shadow:0 0 0 3px #e3a15e,0 10px 30px rgba(0,0,0,.55)}
+.r3d-res.on{display:grid;animation:r3Pop .5s cubic-bezier(.34,1.56,.64,1) both}
+.r3d-res.r{background:#b7322a}.r3d-res.k{background:#18201d}.r3d-res.g{background:#1e7a4c}
+@keyframes r3Pop{from{opacity:0;scale:.3}to{opacity:1;scale:1}}
+
+/* ---------- Extrém nyeremény (js/casino/bigwin3d.js) ---------- */
+.xw{position:fixed;inset:0;z-index:400;display:grid;place-items:center;overflow:hidden;cursor:pointer;
+  background:radial-gradient(ellipse at 50% 50%,rgba(70,30,120,.55),rgba(6,3,18,.93) 72%);animation:xwIn .3s both}
+.xw.xw-secret{background:radial-gradient(ellipse at 50% 50%,rgba(140,80,0,.6),rgba(12,6,0,.95) 72%)}
+.xw canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.xw-flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;animation:xwFlash .8s .02s both}
+.xw-txt{position:relative;z-index:1;display:grid;justify-items:center;gap:8px;padding:0 16px;text-align:center;pointer-events:none}
+.xw-kick{font:800 clamp(15px,2.4vw,24px) var(--display);color:#ffe7a8;letter-spacing:.02em;animation:xwUp .6s .15s both}
+.xw-title{display:block;font:900 clamp(36px,8.4vw,108px)/.92 var(--display);letter-spacing:-.03em;
+  background:linear-gradient(180deg,#fffbe0 8%,#ffd24a 42%,#e08410 58%,#ffe68f 86%);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 5px 0 #6b2c00) drop-shadow(0 0 34px rgba(255,170,40,.65));animation:xwSlam .75s cubic-bezier(.2,1.7,.4,1) both}
+.xw-t3 .xw-title{background-image:linear-gradient(180deg,#fff 6%,#ffb3ec 36%,#c04bff 58%,#ffd0f4 88%);filter:drop-shadow(0 5px 0 #3d0a5c) drop-shadow(0 0 40px rgba(230,120,255,.7))}
+.xw-secret .xw-title{background-image:linear-gradient(180deg,#fffbe0 8%,#ffd24a 42%,#e08410 58%,#ffe68f 86%);filter:drop-shadow(0 5px 0 #6b2c00) drop-shadow(0 0 50px rgba(255,190,40,.9))}
+.xw-num{font:900 clamp(32px,7.4vw,92px)/1 var(--num);color:#fff;font-variant-numeric:tabular-nums;letter-spacing:-.02em;
+  text-shadow:0 4px 0 #7a3b00,0 0 28px rgba(255,201,60,.95);animation:xwUp .5s .25s both}
+.xw.landed .xw-num{animation:xwThump .55s cubic-bezier(.34,1.56,.64,1)}
+.xw-sub{font:700 clamp(14px,2.2vw,21px) var(--display);color:#ffe7a8;opacity:.9;animation:xwUp .5s .4s both}
+.xw-skip{position:absolute;z-index:2;bottom:max(20px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);border:0;cursor:pointer;
+  padding:9px 18px;border-radius:999px;background:rgba(255,255,255,.12);color:#fff;font:700 14px var(--display);backdrop-filter:blur(6px)}
+.xw-skip:focus-visible{outline:2px solid #ffc93c;outline-offset:3px}
+.xw.shake .xw-txt{animation:xwShake .5s}
+.xw.out{animation:xwOut .45s both}
+@keyframes xwIn{from{opacity:0}}
+@keyframes xwOut{to{opacity:0;transform:scale(1.06)}}
+@keyframes xwFlash{0%{opacity:.95}100%{opacity:0}}
+@keyframes xwSlam{0%{opacity:0;transform:scale(3.2) rotate(-6deg)}60%{opacity:1;transform:scale(.92) rotate(1deg)}100%{transform:scale(1)}}
+@keyframes xwUp{from{opacity:0;transform:translateY(18px)}}
+@keyframes xwThump{0%{transform:scale(1)}35%{transform:scale(1.22)}100%{transform:scale(1)}}
+@keyframes xwShake{10%,50%,90%{transform:translate(-9px,4px) rotate(-1deg)}30%,70%{transform:translate(9px,-4px) rotate(1deg)}}
+@media (prefers-reduced-motion:reduce){.xw,.xw *{animation:none!important}}

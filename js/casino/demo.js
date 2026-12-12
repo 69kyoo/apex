@@ -310,6 +310,16 @@ const FN = {
     d.rounds.unshift({ uid, game: 'freespin', bet: 0, payout: amount, created_at: new Date().toISOString() });
     return { balance: w.balance, amount, index, kind: p_kind, freespins: fsStatus(w, d, uid) };
   },
+  // Seszták-páncélterem (029_vault_payout.sql): minden nyitás véletlen összeg,
+  // kb. 1% eséllyel a titkos páncélszekrény: 6,5 milliárd
+  casino_vault_open(d, w, uid) {
+    if (w.vault_at && Date.now() - w.vault_at < 5000) fail('Kattog még a páncélajtó zárja. Várj pár másodpercet.');
+    const secret = rand() < 0.01;
+    const amount = secret ? 6500000000 : pick([25, 50, 100, 150, 250, 500, 1000, 2500, 5000], [22, 20, 18, 13, 10, 8, 5, 3, 1]);
+    w.vault_at = Date.now(); w.balance += amount;
+    d.rounds.unshift({ uid, game: 'vault', bet: 0, payout: amount, created_at: new Date().toISOString() });
+    return { balance: w.balance, amount, secret };
+  },
   casino_pay(d, w, uid, { p_to, p_amount, p_note }) {
     if (!p_to) fail('Válaszd ki, kinek küldöd.');
     if (p_to === uid) fail('Saját magadnak nem küldhetsz coint.');

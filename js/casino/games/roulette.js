@@ -2,6 +2,8 @@
 //  RULETT — európai kerék. A nyerőszámot a szerver sorsolja.
 // =====================================================================
 import { call, shell, betControl, pending, fitCanvas, trackPointer, loop, sfx, fmt, banner, ease, balance } from '../core.js';
+import { mountRoulette3D } from '../roulette3d.js';
+import { maybeBigWin } from '../bigwin3d.js';
 
 const ORDER = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26];
 const REDS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
@@ -22,6 +24,9 @@ export function mount(root) {
   let W = 0, H = 0;
   const stopFit = fitCanvas(cvs, (w, h) => { W = w; H = h; });
   const pend = pending();
+  // 3D kerék (Blender-modell); ha nem megy a WebGL, marad a 2D-s rajz
+  let r3 = null, dead = false;
+  mountRoulette3D(cvs.parentElement).then(r => { if (dead) r?.destroy(); else if (r) { r3 = r; cvs.style.visibility = 'hidden'; } });
 
   // ---- asztal
   const cells = [];
@@ -95,12 +100,14 @@ export function mount(root) {
     hist.add(String(res.number), res.payout > 0);
     if (res.payout > 0) { sfx.win(); banner(stage, true, `${res.number}`, `+${fmt(res.payout)} coin`); } else { sfx.lose(); banner(stage, false, `${res.number}`, 'Ezúttal nem nyert'); }
     pend.finish(res, cell);
+    maybeBigWin(res);
     bets.clear(); paintChips();
   }
 
   const stopLoop = loop(dt => {
+    let kk = null;
     if (anim) {
-      anim.t += dt; const k = Math.min(1, anim.t / anim.dur);
+      anim.t += dt; const k = Math.min(1, anim.t / anim.dur); kk = k;
       wheelA = anim.w0 + (anim.w1 - anim.w0) * ease.outQuint(k);
       ballA = anim.b0 + (anim.b1 - anim.b0) * ease.out(k);
       ballR = k < .62 ? 1 : k < .82 ? 1 - (k - .62) / .2 * .3 + Math.sin((k - .62) * 60) * .025 * (1 - k) : .7;
@@ -109,6 +116,12 @@ export function mount(root) {
       if (k >= 1) finish();
     } else if (!spinning) wheelA += dt * .12;
     if (glowT > 0) glowT -= dt;
+    if (r3) {
+      const rest = result && !anim;
+      r3.render({ wheelA, ballA: rest ? wheelA + ORDER.indexOf(result.number) * SEG + SEG / 2 : ballA, ballR: anim ? ballR : .7, ball: !!(anim || result),
+        k: kk, anim: !!anim, hover, glowN, glowT, result: result ? result.number : null });
+      return;
+    }
 
     g.clearRect(0, 0, W, H);
     const cx = W / 2, cy = H / 2 + 4, R = Math.min(W * .42, H * .47);
@@ -154,5 +167,5 @@ export function mount(root) {
     }
   });
   paintChips();
-  return () => { stopLoop(); stopFit(); ptr.stop(); };
+  return () => { dead = true; r3?.destroy(); stopLoop(); stopFit(); ptr.stop(); };
 }

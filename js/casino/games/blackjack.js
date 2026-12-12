@@ -3,6 +3,8 @@
 //  lapját csak a leosztás végén küldi el.
 // =====================================================================
 import { call, shell, betControl, sfx, fmt, banner, sleep, setBalance, coinBurst, reduce } from '../core.js';
+import { mountCroupier } from '../croupier3d.js';
+import { maybeBigWin } from '../bigwin3d.js';
 
 const SUIT = { S: '♠', H: '♥', D: '♦', C: '♣' };
 const RES = {
@@ -18,6 +20,9 @@ export function mount(root) {
     <div class="hand" id="player"><div class="cards"></div><h3>Te <b id="pv">–</b></h3></div></div>`;
   const dealerEl = stage.querySelector('#dealer .cards'), playerEl = stage.querySelector('#player .cards');
   const dv = stage.querySelector('#dv'), pv = stage.querySelector('#pv');
+  // a krupié (3D, Blender-modell) – ő osztja a lapokat; amíg nem töltött be, a régi módon megy
+  let cr = null, dead = false;
+  mountCroupier(stage, { mode: 'blackjack', layer: stage.querySelector('.bj') }).then(c => { if (dead) c?.destroy(); else cr = c; });
 
   const bet = betControl(panel, { key: 'blackjack', value: 20 });
   panel.insertAdjacentHTML('beforeend', `
@@ -52,20 +57,30 @@ export function mount(root) {
   async function show(v, fresh) {
     if (fresh) { dealerEl.innerHTML = ''; playerEl.innerHTML = ''; shownP = 0; shownD = 0; dv.textContent = '–'; pv.textContent = '–'; }
     const gap = reduce ? 0 : 260;
+    // egy lap az asztalra: a krupié dobja oda (3D), a helyén felfordul
+    const put = async (wrap, el, extra = 0) => {
+      if (!cr) { wrap.append(el); sfx.card(); await sleep(gap + extra); return; }
+      const faceUp = !el.classList.contains('down');
+      el.classList.add('c3d', 'c3d-wait', 'down'); wrap.append(el);
+      const r = el.getBoundingClientRect(), b = stage.getBoundingClientRect();
+      await cr.deal({ left: r.left - b.left, top: r.top - b.top, width: r.width, height: r.height });
+      el.classList.remove('c3d-wait'); sfx.card();
+      if (faceUp) { void el.offsetWidth; requestAnimationFrame(() => el.classList.remove('down')); await sleep(80 + extra); }
+    };
     // kezdő osztás sorrendje: játékos, osztó, játékos, osztó
     if (fresh) {
       for (let i = 0; i < 2; i++) {
-        playerEl.append(cardEl(v.player[i])); shownP++; sfx.card(); await sleep(gap);
-        dealerEl.append(cardEl(v.dealer[i], v.dealer[i] == null)); shownD++; sfx.card(); await sleep(gap);
+        await put(playerEl, cardEl(v.player[i])); shownP++;
+        await put(dealerEl, cardEl(v.dealer[i], v.dealer[i] == null)); shownD++;
       }
     }
-    while (shownP < v.player.length) { playerEl.append(cardEl(v.player[shownP])); shownP++; sfx.card(); await sleep(gap); }
+    while (shownP < v.player.length) { await put(playerEl, cardEl(v.player[shownP])); shownP++; }
     pv.textContent = v.player_value;
     if (v.done) {
       // lefordított lap felfordítása, majd az osztó további lapjai
       const hole = dealerEl.children[1];
       if (hole && hole.classList.contains('down')) { setFace(hole, v.dealer[1]); await sleep(60); hole.classList.remove('down'); sfx.card(); await sleep(gap + 200); }
-      while (shownD < v.dealer.length) { dealerEl.append(cardEl(v.dealer[shownD])); shownD++; sfx.card(); await sleep(gap + 120); }
+      while (shownD < v.dealer.length) { await put(dealerEl, cardEl(v.dealer[shownD]), 120); shownD++; }
       dv.textContent = v.dealer_value;
     } else {
       const up = v.dealer[0]; dv.textContent = up ? (up[0] === 'A' ? '11' : 'TJQK'.includes(up[0]) ? '10' : up[0]) : '–';
@@ -77,6 +92,7 @@ export function mount(root) {
     banner(stage, win !== false, txt, v.payout > 0 ? `+${fmt(v.payout)} coin` : win === null ? 'A tét visszajár' : `−${fmt(v.bet)} coin`);
     if (win) sfx.win(); else if (win === false) sfx.lose();
     if (v.payout > 0) { coinBurst(playerEl, v.payout); setTimeout(() => setBalance(v.balance), 650); } else setBalance(v.balance);
+    maybeBigWin(v);
   }
   async function act(a) {
     if (busy) return;
@@ -121,5 +137,5 @@ export function mount(root) {
     controls();
   })();
   controls();
-  return () => removeEventListener('keydown', onKey);
+  return () => { dead = true; cr?.destroy(); removeEventListener('keydown', onKey); };
 }

@@ -204,7 +204,7 @@ $('#fsBtn').addEventListener('click', () => {
 });
 
 // ---------------------------------------------------------------- lobbi
-const GAME_LABEL = { plinko: 'Vagyon-Plinko', wheel: 'Káosz Kerék', crash: 'Kassza Crash', avia: 'Jacht Pilóta', roulette: 'Közös Rulett', blackjack: 'Blackjack', mines: 'Aknamező', stocks: 'Seszták Tőzsde', chicken: 'Csirke a sztrádán', slot: 'Arany Hetes', heist: 'Kasszafúró', daily: 'Napi bónusz', admin: 'Admin jóváírás', gift: 'Ajándék', freespin: 'Ingyen pörgetés', pay_in: 'Kapott utalás', pay_out: 'Küldött utalás', troll: 'Troll bolt', cosm: 'Kozmetika bolt', levelup: 'Szintlépés jutalom', quest: 'Küldetés jutalom', ach: 'Achievement jutalom' };
+const GAME_LABEL = { plinko: 'Vagyon-Plinko', wheel: 'Káosz Kerék', crash: 'Kassza Crash', avia: 'Jacht Pilóta', roulette: 'Közös Rulett', blackjack: 'Blackjack', mines: 'Aknamező', stocks: 'Seszták Tőzsde', chicken: 'Csirke a sztrádán', slot: 'Arany Hetes', heist: 'Kasszafúró', daily: 'Napi bónusz', admin: 'Admin jóváírás', gift: 'Ajándék', freespin: 'Ingyen pörgetés', pay_in: 'Kapott utalás', pay_out: 'Küldött utalás', troll: 'Troll bolt', cosm: 'Kozmetika bolt', levelup: 'Szintlépés jutalom', quest: 'Küldetés jutalom', ach: 'Achievement jutalom', vault: 'Seszták-páncélterem' };
 const ago = iso => { const s = (Date.now() - new Date(iso)) / 1000; return s < 60 ? 'most' : s < 3600 ? `${Math.floor(s / 60)} perce` : s < 86400 ? `${Math.floor(s / 3600)} órája` : new Date(iso).toLocaleDateString('hu-HU'); };
 
 const GAME_COLOR = { plinko: '#ff4fa3', wheel: '#ffc93c', crash: '#3ef0c8', avia: '#4fc3ff', roulette: '#ff5b6e', blackjack: '#c77dff', mines: '#3ef0c8', stocks: '#b6f24a', chicken: '#ff8a3d', slot: '#ffc93c', heist: '#4fc3ff' };
@@ -303,6 +303,7 @@ async function renderLobby() {
         <h2>Seszták-páncélterem</h2>
         <p class="pv-closed">Itt tartja Seszták bácsi a „megtakarításait”. Állítólag zárva van.</p>
         <p class="pv-opened">Hoppá. Nyitva felejtette. Senkinek egy szót se.</p>
+        <p class="pv-got" hidden></p>
         <button type="button" class="pv-btn" data-pv-open><span class="pv-closed">🔓 Nyisd ki</span><span class="pv-opened">🔒 Csukd be gyorsan</span></button>
       </div>
     </section>

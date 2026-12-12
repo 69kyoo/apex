@@ -5,6 +5,8 @@
 // =====================================================================
 import { call, shell, betControl, pending, fitCanvas, trackPointer, loop, sfx, fmt, fmtX, banner, balance, ease, sleep } from '../core.js';
 import { WHEEL_LAYOUT } from '../demo.js';
+import { mountCroupier } from '../croupier3d.js';
+import { maybeBigWin } from '../bigwin3d.js';
 
 const TAU = Math.PI * 2;
 const SPOTS = ['1', '2', '5', '10', 'coin', 'hunt', 'pachinko', 'chaos'];
@@ -22,6 +24,10 @@ export function mount(root) {
   let W = 0, H = 0;
   const stopFit = fitCanvas(cvs, (w, h) => { W = w; H = h; });
   const pend = pending();
+  // a krupié (3D, Blender-modell) – ő rántja meg a kereket
+  let cr = null, dead = false;
+  const rim = () => { const R = Math.min(W * .44, H * .62); return { cx: W / 2, cy: H * .1 + R + 40, R: R * 1.015 }; };
+  mountCroupier(stage, { mode: 'wheel', rim }).then(c => { if (dead) c?.destroy(); else cr = c; });
 
   // ---- tétek
   const chip = betControl(panel, { label: 'Zseton értéke', key: 'wheel', value: 10 });
@@ -65,6 +71,7 @@ export function mount(root) {
     // 2) a nagy kerék
     const target = -(res.index + .5) * SEG;
     let end = target; while (end < wheelA + TAU * 3) end += TAU;
+    if (cr) await cr.spin(rim);
     wheelAnim = { t: 0, dur: 6, a0: wheelA, a1: end + (Math.random() - .5) * SEG * .6 };
     await new Promise(r => (wheelAnim.done = r));
     flash = 1.2;
@@ -81,6 +88,7 @@ export function mount(root) {
     else { sfx.lose(); banner(stage, false, NAME[res.spot], res.bonus ? `${fmtX(res.bonus.mult)} szorzó, de nem volt rajta tét` : 'Nem volt rajta tét'); }
     const r = cvs.getBoundingClientRect();
     pend.finish(res, { left: r.left + W / 2 - 10, top: r.top + H * .4, width: 20, height: 20 });
+    maybeBigWin(res);
     SPOTS.forEach(s => bets[s] = 0); paint();
   }
   const spark = (x, y) => ({ x, y, vx: (Math.random() - .5) * 500, vy: -200 - Math.random() * 400, life: 1, c: Object.values(COL)[Math.floor(Math.random() * 8)], r: Math.random() * TAU });
@@ -277,5 +285,5 @@ export function mount(root) {
   function rr(x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
 
   paint();
-  return () => { stopLoop(); stopFit(); ptr.stop(); };
+  return () => { dead = true; cr?.destroy(); stopLoop(); stopFit(); ptr.stop(); };
 }

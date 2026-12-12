@@ -4,9 +4,14 @@
 //  kerékzárral, egy érme és egy aranytömb. Az érmekupacot és a kipotyogó
 //  érméket itt rakjuk össze példányosítva (InstancedMesh), hogy gyors legyen.
 //  Kattintásra a kerék megpördül, az ajtó kitárul, és potyog az arany.
+//  Minden kinyitás véletlen összeget ír jóvá (casino_vault_open, 029),
+//  és kb. 1% eséllyel előkerül a titkos páncélszekrény: 6,5 milliárd coin,
+//  hátfal-nyitással és teljes képernyős ünnepléssel.
 //  Csak akkor rajzol, ha látszik; mozgáscsökkentésnél állókép.
 // =====================================================================
+import { call, setBalance, coinBurst, fmt, sfx, toast } from './core.js';
 const MODEL = 'assets/models/vault.glb?v=1';
+const COOLDOWN = 5200;   // ms – a szerver 5 mp-nél sűrűbben nem enged nyitni
 
 export function mountVault3D(host) {
   if (!host) return () => {};
@@ -83,6 +88,16 @@ async function init(host) {
   });
   rig.add(bars);
 
+  // titkos kamra a hátfal mögött – csak a ritka titkos nyitásnál látszik
+  const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,250,220,1)'); gr.addColorStop(.35, 'rgba(255,200,80,.85)'); gr.addColorStop(1, 'rgba(255,140,20,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+  const sGlow = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 4.4), new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+  sGlow.position.z = -3.3; rig.add(sGlow);
+  const sLight = new THREE.PointLight(0xffc040, 0, 10); sLight.position.set(0, .2, -1.7); rig.add(sLight);
+  const SB = [];
+  [4, 3, 2, 1].forEach((n, row) => { for (let i = 0; i < n; i++) SB.push([(i - (n - 1) / 2) * .52, -1.12 + row * .19, -2.75 + (row % 2) * .06]); });
+  const sBars = new THREE.InstancedMesh(barSrc.geometry, barSrc.material, SB.length); sBars.visible = false; rig.add(sBars);
+  const secret = { on: false, k: 0 };
+
   // kipotyogó érmék (fizika: gravitáció + pattogás a padlón)
   const N = 70, flying = new THREE.InstancedMesh(coinGeo, coinMat, N); flying.frustumCulled = false; rig.add(flying);
   const fl = Array.from({ length: N }, () => ({ on: false, p: new THREE.Vector3(), v: new THREE.Vector3(), r: new THREE.Euler(), w: new THREE.Vector3() }));
@@ -102,15 +117,48 @@ async function init(host) {
 
   // állapot: ajtó-animáció
   let visible = true, raf = 0, last = performance.now(), idleSince = 0;
-  let open = 0, target = 0, spin = 0, spinV = 0, busy = false, closeT = 0;
+  let open = 0, target = 0, spin = 0, spinV = 0, busy = false, closeT = 0, lastOpen = 0, baseZ = 7.2;
+  const got = host.querySelector('.pv-got');
+  function shut() { target = 0; secret.on = false; host.classList.remove('pv-open', 'pv-secret'); clearTimeout(closeT); kick(); }
   function toggle() {
     if (busy) return;
     if (target === 0) {
+      const wait = COOLDOWN - (Date.now() - lastOpen);
+      if (wait > 0) {
+        host.classList.remove('pv-nope'); void host.offsetWidth; host.classList.add('pv-nope'); spinV = calm ? 0 : -5; kick();
+        toast(`Kattog még a zár. Próbáld újra ${Math.ceil(wait / 1000)} mp múlva.`, '', 1800); return;
+      }
+      lastOpen = Date.now();
       busy = true; spinV = calm ? 0 : 14; host.classList.add('pv-open');
-      setTimeout(() => { target = 1; busy = false; if (!calm) setTimeout(spill, 380); }, calm ? 0 : 650);
-      clearTimeout(closeT); closeT = setTimeout(() => { target = 0; host.classList.remove('pv-open'); }, 9000);
-    } else { target = 0; host.classList.remove('pv-open'); clearTimeout(closeT); }
+      const pay = call('casino_vault_open').catch(() => null);   // a szerver sorsol
+      setTimeout(async () => {
+        target = 1; if (!calm) setTimeout(spill, 380); kick();
+        const res = await pay; busy = false;
+        if (res) payout(res);
+      }, calm ? 0 : 650);
+      clearTimeout(closeT); closeT = setTimeout(shut, 9000);
+    } else shut();
     kick();
+  }
+  // a nyitás jutalma: felszálló összeg, érmék a pénztárcába; titkos esetben a nagy show
+  const vp = new THREE.Vector3();
+  function payout(res) {
+    rig.updateMatrixWorld(true); vp.set(0, .1, -.6).applyMatrix4(rig.matrixWorld).project(camera);
+    const lab = document.createElement('div');
+    lab.className = 'pv-amt' + (res.secret ? ' secret' : '');
+    lab.style.left = ((vp.x * .5 + .5) * 100) + '%'; lab.style.top = ((-vp.y * .5 + .5) * 100) + '%';
+    lab.textContent = '+' + fmt(res.amount) + ' coin';
+    host.append(lab); setTimeout(() => lab.remove(), res.secret ? 6000 : 2600);
+    if (got) { got.hidden = false; got.innerHTML = res.secret ? `Megtaláltad a titkos páncélszekrényt: <b>+${fmt(res.amount)} coin</b>` : `Zsebre tettél: <b>+${fmt(res.amount)} coin</b>`; }
+    if (!res.secret) { sfx.win(); coinBurst(lab, res.amount); setTimeout(() => setBalance(res.balance), 650); return; }
+    // titkos páncélszekrény: hátfal le, arany fény, aztán a teljes képernyős ünneplés
+    clearTimeout(closeT); secret.on = true; host.classList.add('pv-secret'); sfx.boom(); kick();
+    setTimeout(spill, 500); setTimeout(spill, 1200);
+    setTimeout(async () => {
+      try { const { extremeWin } = await import('./bigwin3d.js'); await extremeWin({ amount: res.amount, secret: true }); } catch {}
+      coinBurst(host, res.amount); setTimeout(() => setBalance(res.balance), 650);
+      closeT = setTimeout(shut, 2500);
+    }, calm ? 0 : 1700);
   }
   canvas.addEventListener('click', toggle);
   host.querySelector('[data-pv-open]')?.addEventListener('click', toggle);
@@ -124,7 +172,7 @@ async function init(host) {
   function size() {
     const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return;
     renderer.setSize(w, h, false); camera.aspect = w / h;
-    camera.position.z = w / h < .8 ? 12.5 : w / h < 1.1 ? 9.4 : w / h < 1.6 ? 8 : 7.2;     // keskeny kijelzőn hátrébb lép
+    baseZ = camera.position.z = w / h < .8 ? 12.5 : w / h < 1.1 ? 9.4 : w / h < 1.6 ? 8 : 7.2;     // keskeny kijelzőn hátrébb lép
     rig.position.x = w > 900 ? 1.25 : 0;                                 // széles nézetben jobbra, mellette a szöveg
     rig.position.y = w / h < 1.1 ? .95 : 0;                              // keskeny nézetben feljebb, alatta a szöveg
     camera.updateProjectionMatrix(); kick();
@@ -145,6 +193,15 @@ async function init(host) {
     door.rotation.y = -open * 1.95;
     spinV *= Math.pow(.25, dt); spin += spinV * dt; wheel.rotation.z = spin + (calm ? 0 : Math.sin(now / 3000) * .05);
     inner.intensity = open * 22;
+    // titkos kamra
+    const sk0 = secret.k;
+    secret.k = secret.on ? Math.min(1, secret.k + dt / 1.5) : Math.max(0, secret.k - dt / 1.2);
+    const sk = secret.k * secret.k * (3 - 2 * secret.k);
+    back.position.y = -2.8 * sk; sGlow.material.opacity = sk * (.85 + Math.sin(now / 160) * .15); sLight.intensity = 90 * sk;
+    sBars.visible = sk > .005;
+    if (sBars.visible) { SB.forEach(([x, y, z], i) => { e.set(0, (i % 2 ? .2 : -.15) + Math.sin(now / 700 + i) * .05, 0); q.setFromEuler(e); sBars.setMatrixAt(i, m4.compose(v.set(x, y - (1 - sk) * 1.2, z), q, s1)); }); sBars.instanceMatrix.needsUpdate = true; }
+    camera.position.z = baseZ * (1 - .3 * sk);
+    if (sk > 0) rig.rotation.y *= 1 - sk;
     let moving = false;
     for (let i = 0; i < N; i++) {
       const c = fl[i]; if (!c.on) continue; moving = true;
@@ -156,7 +213,7 @@ async function init(host) {
     }
     flying.instanceMatrix.needsUpdate = true;
     renderer.render(scene, camera);
-    const settling = Math.abs(target - open) > .002 || Math.abs(spinV) > .01 || moving || Math.abs(tx - mx) > .001 || Math.abs(ty - my) > .001;
+    const settling = Math.abs(target - open) > .002 || Math.abs(spinV) > .01 || moving || Math.abs(tx - mx) > .001 || Math.abs(ty - my) > .001 || secret.on || sk0 !== secret.k;
     if (settling) idleSince = now;
     // finom tétlen lebegés 4 mp-ig a legutóbbi mozgás után, aztán leáll (nem fogyaszt)
     if (visible && !document.hidden && (settling || (!calm && now - idleSince < 4000))) raf = requestAnimationFrame(frameFn);
@@ -167,6 +224,6 @@ async function init(host) {
   return () => {
     cancelAnimationFrame(raf); ro.disconnect(); vis.disconnect(); clearTimeout(closeT);
     document.removeEventListener('visibilitychange', kick);
-    renderer.dispose(); pmrem.dispose(); scene.environment?.dispose();
+    renderer.dispose(); pmrem.dispose(); scene.environment?.dispose(); glowTex.dispose();
   };
 }
