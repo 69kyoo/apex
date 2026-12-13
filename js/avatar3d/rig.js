@@ -4,8 +4,9 @@
 //  felöltöztetve a gyári munkaruhába (tools/blender/characters.py →
 //  assets/models/char_m.glb, char_f.glb). Animációk: Quaternius „Universal
 //  Animation Library" 1+2 (CC0) → assets/models/anims.glb, közös csontváz.
-//  Kiegészítők: assets/models/avatar.glb (tools/blender/avatar.py), a
-//  csontokra rögzítve. Effektek: aurák, rakétaláng, kísérők.
+//  Kiegészítők: assets/models/gear.glb (tools/blender/gear.py) — mindkét
+//  nemre külön, a test alap pózában modellezve; a „bone" extra mondja meg,
+//  melyik csonthoz rögzítjük. Effektek: aurák, rakétaláng, kísérők.
 // =====================================================================
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -17,10 +18,12 @@ const loader = new GLTFLoader();
 const cache = {};
 const load = url => (cache[url] ||= loader.loadAsync(url));
 export function loadAvatarLib() {
-  return load('assets/models/avatar.glb?v=1').then(g => {
+  return load('assets/models/gear.glb?v=1').then(g => {
     if (g.userData.map) return g.userData.map;
     const map = {};
+    g.scene.updateMatrixWorld(true);
     for (const c of g.scene.children) map[c.name] = c;
+    g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
     g.userData.map = map; return map;
   });
 }
@@ -40,8 +43,6 @@ export function loadClips() {
 }
 export const preloadAvatar = (genders = ['m', 'f']) => Promise.all([loadClips(), loadAvatarLib(), ...genders.map(loadChar)]);
 
-// régi (alkatrészes) avatar csuklói, three-koordinátában: ehhez képest vannak a kiegészítők
-const OLD = { hips: .92, head: 1.47, shoulder: 1.41, elbow: 1.15, wrist: .88, knee: .49, armX: .255, legX: .10, headTop: 1.47 + .31 * 1.12 };
 const SKIN_REF = new THREE.Color('#eec1a1');
 const HAIRMAP = { short: 'SimpleParted', spiky: 'SimpleParted', buzz: 'Buzzed', curly: 'Buzzed', mohawk: 'Buzzed',
   long: 'Long', pony: 'Long', bob: 'Long', bun: 'Buns', bald: null };
@@ -158,7 +159,7 @@ export async function buildAvatar(av, { shadow = true } = {}) {
   const [clips, L] = await Promise.all([loadClips(), loadAvatarLib()]);
   const root = new THREE.Group(); root.name = 'avatar';
   const body = new THREE.Group(); root.add(body);
-  const rig = { root, body, av: null, mats: {}, fx: [], flames: [], parts: [], actions: {}, cur: null, oneShot: null,
+  const rig = { root, body, av: null, mats: {}, fx: [], flames: [], parts: [], wings: [], spin: [], cape: null, actions: {}, cur: null, oneShot: null,
     state: { speed: 0, air: false, vy: 0, emote: null, emoteT: 0, glide: false, hover: false, sit: false, slide: false, crouch: false, flip: false, t: 0 },
     pet: null };
 
@@ -200,26 +201,34 @@ export async function buildAvatar(av, { shadow = true } = {}) {
     for (const [n, c] of Object.entries(clips)) rig.actions[n] = rig.mixer.clipAction(c);
   }
 
-  // ---- csontra rögzített tartó: a régi avatar-koordinátákat (oldP, oldDir) a csontvázra képezi
-  const tmpM = new THREE.Matrix4(), relM = new THREE.Matrix4();
-  function restRel(bone) {          // a csont mátrixa a body-hoz képest, alap (bind) pózban
-    body.updateMatrixWorld(true);
-    return relM.copy(body.matrixWorld).invert().multiply(bone.matrixWorld);
+  // ---- kiegészítő a csontra: a gear.glb részei a karakter alap pózában, a
+  // karakter koordinátáiban állnak; a csonthoz képesti helyüket az eredeti
+  // (nem animált) betöltött jelenet csontjaiból számoljuk.
+  const restInv = {};
+  function boneRestInv(gltf, name) {
+    const key = rig.gender + name;
+    if (!restInv[key]) { gltf.scene.updateMatrixWorld(true); const b = gltf.scene.getObjectByName(name); restInv[key] = b ? b.matrixWorld.clone().invert() : null; }
+    return restInv[key];
   }
-  function holder(boneName, anchor, scale, rotQ = new THREE.Quaternion()) {
-    const bone = rig.bones[boneName]; const h = new THREE.Group(); h.userData.part = true;
-    const rel = restRel(bone).clone();
-    tmpM.compose(anchor, rotQ, new THREE.Vector3(scale, scale, scale));
-    rel.invert().multiply(tmpM).decompose(h.position, h.quaternion, h.scale);
-    bone.add(h); rig.parts.push(h); return h;
+  function attach(gltf, id) {
+    const src = L[`Acc_${id}_${rig.gender}`]; if (!src) return [];
+    const out = [];
+    for (const p of src.children) {
+      const boneName = p.userData.bone, bone = rig.bones[boneName], inv = boneName && boneRestInv(gltf, boneName);
+      if (!bone || !inv) continue;
+      const h = new THREE.Group(); inv.decompose(h.position, h.quaternion, h.scale);
+      const o = p.clone(true); h.add(o); bone.add(h); rig.parts.push(h);
+      o.userData.base = o.quaternion.clone();
+      o.traverse(n => {
+        if (n.userData.fx === 'flame') { const f = flame(id === 'rocket' ? .8 : 1.25); n.add(f); rig.fx.push(f); rig.flames.push(f); }
+        if (n.userData.spin) rig.spin.push(n);
+      });
+      if (o.userData.flap) rig.wings.push(o);
+      if (o.userData.cape) rig.cape = o;
+      out.push(o);
+    }
+    return out;
   }
-  const bpos = n => { const v = new THREE.Vector3(); restRel(rig.bones[n]); return v.setFromMatrixPosition(relM); };
-  const take = (name, parent, x = 0, y = 0, z = 0) => {
-    const src = L[name]; if (!src) return null;
-    const o = src.clone(true); o.position.set(x, y, z); o.rotation.set(0, 0, 0);
-    o.traverse(n => { if (n.isMesh) n.castShadow = true; });
-    parent.add(o); return o;
-  };
 
   rig.set = async (av2) => {
     const a = normAv(av2);
@@ -249,50 +258,22 @@ export async function buildAvatar(av, { shadow = true } = {}) {
     rig.mats.Hair?.forEach(m => m.color.copy(hc));
     rig.mats.Brow?.forEach(m => m.color.copy(hc).multiplyScalar(.7));
 
-    // ---- mérések az új csontvázon
-    const head = bpos('Head'), neck = bpos('neck_01'), pel = bpos('pelvis'), up = bpos('upperarm_l');
-    const meshTop = 1.0 * new THREE.Box3().setFromObject(rig.meshes.Body).max.y;
-    const sHead = (meshTop - head.y) / (OLD.headTop - OLD.head) * 1.05;
-    const sTorso = (up.y - pel.y) / (OLD.shoulder - OLD.hips);
-    const torsoAnchor = new THREE.Vector3(0, pel.y - (OLD.hips - OLD.hips) * sTorso, pel.z);
-    const torso = () => holder('spine_03', torsoAnchor, sTorso);
-
-    if (a.hat) take('Acc_' + a.hat, holder('Head', new THREE.Vector3(0, head.y, head.z), sHead));
-    if (a.face) take('Acc_' + a.face, holder('Head', new THREE.Vector3(0, head.y, head.z), sHead));
-    if (a.neck) take('Acc_' + a.neck, torso());
-    if (a.back === 'cape') {
-      const h = torso(); const piv = new THREE.Group(); piv.position.set(0, 1.42 - OLD.hips, -.17); h.add(piv);
-      take('Acc_cape', piv, 0, -(1.42 - OLD.hips), .17); rig.cape = piv;
-    } else rig.cape = null;
-    if (a.back && a.back !== 'cape') {
-      const h = torso(); const o = take('Acc_' + a.back, h);
-      if (a.back.startsWith('wings') && o) { rig.wings = o; o.userData.base = o.scale.clone(); } else rig.wings = null;
-      if (a.back === 'jetpack') for (const sx of [-1, 1]) { const f = flame(1.3); f.position.set(sx * .1, .895 - OLD.hips, -.245); h.add(f); rig.fx.push(f); rig.flames.push(f); }
-    } else rig.wings = null;
-    // kézben: a régi lelógó alkart (0,-1,0) az új alkar irányába forgatjuk
-    const armHolder = side => {
-      const e = bpos('lowerarm_' + side), w = bpos('hand_' + side);
-      const dir = w.clone().sub(e); const len = dir.length(); dir.normalize();
-      const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir);
-      return holder('lowerarm_' + side, e, len / (OLD.elbow - OLD.wrist), q);
-    };
-    if (a.hand) take('Acc_' + a.hand, armHolder('r'));
-    if (a.look === 'owner') take('Watch', armHolder('r'));
-    // rakétacsizma: a bakancs krómra vált, a sarkából láng csap ki
+    // ---- kiegészítők
+    rig.cape = null; rig.wings = []; rig.spin = [];
+    for (const slot of ['hat', 'face', 'neck', 'back', 'hand']) if (a[slot]) attach(gltf, a[slot]);
+    if (a.look === 'owner') attach(gltf, 'watch');
+    // rakétacsizma: krómozott bakancs + a sarkán fúvóka lánggal
     const rocket = a.feet === 'rocket';
     rig.mats.Boots?.forEach(m => {
       m.color.set(rocket ? '#cfd6e2' : '#0f0f11'); m.metalness = rocket ? .95 : 0; m.roughness = rocket ? .2 : .42;
-      m.emissive.set(rocket ? '#0a5f7a' : '#000000'); m.emissiveIntensity = rocket ? .35 : 0;
+      m.emissive.set('#000000'); m.emissiveIntensity = 0;
     });
-    if (rocket) for (const side of ['l', 'r']) {
-      const ft = bpos('foot_' + side);
-      const h = holder('foot_' + side, new THREE.Vector3(ft.x, ft.y - .03, ft.z - .07), 1);
-      const f = flame(.9); h.add(f); rig.fx.push(f); rig.flames.push(f);
-    }
+    if (rocket) attach(gltf, 'rocket');
     // effektek
     if (a.aura) { const f = makeAura(a.aura); root.add(f); rig.fx.push(f); }
     if (a.pet) {
-      rig.pet = take('Pet_' + a.pet, new THREE.Group()).parent; rig.pet.scale.setScalar(.62);
+      const src = L['Pet_' + a.pet]; rig.pet = new THREE.Group();
+      if (src) { const o = src.clone(true); o.position.set(0, 0, 0); rig.pet.add(o); o.traverse(n => { if (n.userData.spin) rig.spin.push(n); }); }
       rig.pet.userData.kind = a.pet;
       if (rig.world) { rig.world.add(rig.pet); rig.pet.position.copy(root.position).add(new THREE.Vector3(.7, 1.5, 0)); }
       else { root.add(rig.pet); rig.pet.userData.local = true; }
@@ -336,6 +317,7 @@ export async function buildAvatar(av, { shadow = true } = {}) {
     return 'Idle_Loop';
   };
   const lerp = (a, b, k) => a + (b - a) * k;
+  const _q = new THREE.Quaternion(), _up = new THREE.Vector3(0, 1, 0);
   rig.update = (dt, worldPos) => {
     const S = rig.state; S.t += dt; S.emoteT += dt; const t = S.t;
     if (!rig.mixer) return;
@@ -347,8 +329,15 @@ export async function buildAvatar(av, { shadow = true } = {}) {
     }
     rig.mixer.update(dt);
     // palást lobog, szárny csapkod, lángok
-    if (rig.cape) rig.cape.rotation.x = lerp(rig.cape.rotation.x, -(.05 + S.speed * .55 + (S.air ? .4 : 0)) + Math.sin(t * 7) * .04 * (S.speed + .2), Math.min(1, dt * 5));
-    if (rig.wings) { const b = rig.wings.userData.base, f = S.air ? 1 + Math.sin(t * (S.glide ? 4 : 12)) * .12 : 1 + Math.sin(t * 1.6) * .03; rig.wings.scale.set(b.x * f, b.y, b.z * (2 - f)); }
+    if (rig.cape) rig.cape.rotation.x = lerp(rig.cape.rotation.x, (.03 + Math.min(1.2, S.speed) * .3 + (S.air ? .22 : 0) + (S.slide ? .3 : 0)) + Math.sin(t * 7.5) * .035 * (S.speed + .25), Math.min(1, dt * 5));
+    for (const w of rig.wings) {
+      // szárnycsapás a függőleges tengely körül; levegőben nagyobb, siklásnál kiterítve
+      const amp = S.glide ? .06 : S.air ? .55 : .07, sp = S.glide ? 3 : S.air ? 11 : 1.6, open = S.glide ? .55 : S.air ? .2 : 0;
+      const ang = (open + Math.sin(t * sp) * amp) * w.userData.flap;
+      w.userData.ang = lerp(w.userData.ang || 0, ang, Math.min(1, dt * 10));
+      w.quaternion.copy(w.userData.base).premultiply(_q.setFromAxisAngle(_up, -w.userData.ang));
+    }
+    for (const n of rig.spin) n.rotation.y += dt * n.userData.spin;
     for (const f of rig.flames) { f.userData.power = lerp(f.userData.power, S.air ? (S.hover ? 1 : .7) : (S.editor ? .35 : 0), Math.min(1, dt * 6)); f.userData.tick(dt, t); }
     for (const f of rig.fx) if (!rig.flames.includes(f)) f.userData.tick?.(dt, t);
     if (rig.shadow) { const h = Math.max(0, S.height || 0); rig.shadow.position.y = .012 - h; rig.shadow.material.opacity = Math.max(.15, 1 - h * .35); }

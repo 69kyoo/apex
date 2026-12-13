@@ -10,16 +10,13 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { setupHallFX } from './hallfx.js';
 import { api, huError } from '../backend.js';
 import { buildAvatar, loadAvatarLib } from './rig.js';
 import { EMOTES, ITEMS, normAv } from './catalog.js';
 
 const $ = s => document.querySelector(s);
-const HALL = 'assets/models/hall.glb?v=1';
+const HALL = 'assets/models/hall.glb?v=3';
 const touch = matchMedia('(pointer: coarse)').matches;
 if (touch) document.body.classList.add('hg-touch');
 
@@ -43,22 +40,19 @@ const pmrem = new THREE.PMREMGenerator(renderer);
 const room = new RoomEnvironment(); scene.environment = pmrem.fromScene(room, .04).texture; room.dispose();
 scene.environmentIntensity = .6;
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, .08, 120);
-// utófeldolgozás: ragyogás (bloom) a lámpákon, neonon, effekteken — telefonon kikapcsolva
-const composer = touch ? null : new EffectComposer(renderer);
-if (composer) {
-  composer.addPass(new RenderPass(scene, camera));
-  composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .38, .5, 1.15));
-  composer.addPass(new OutputPass());
-}
-addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight, false); composer?.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+let hallFx = null;     // látvány (hallfx.js): betöltés után
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight, false); hallFx?.resize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 
-scene.add(new THREE.HemisphereLight(0xe8f0ff, 0x6a6458, .85));
-const sun = new THREE.DirectionalLight(0xfff1dc, 1.7);
+// a csarnok fényét a besütött fénytérkép adja; ezek a lámpák a szereplőket világítják
+// és a szereplők árnyékát vetik a padlóra
+scene.add(new THREE.HemisphereLight(0xfff4e6, 0x4a4640, .45));
+const sun = new THREE.DirectionalLight(0xfff1dc, 1.15);
 sun.castShadow = true; sun.shadow.mapSize.set(touch ? 1024 : 2048, touch ? 1024 : 2048);
 Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 40 }); sun.shadow.bias = -.0006;
 scene.add(sun, sun.target);
 // tánctér-fények
 const party = [0xff3cac, 0x2de0c8, 0x8f7bff].map(c => { const l = new THREE.PointLight(c, 0, 9, 1.6); l.position.set(11, 3.2, -1); scene.add(l); return l; });
+scene.fog = new THREE.Fog(0x7d7a78, 24, 72);
 
 // ---------------------------------------------------------------- textúrák (vásznon rajzolva)
 function canvasTex(w, h, draw, repeat) {
@@ -103,13 +97,14 @@ gltf.scene.traverse(o => {
   const n = o.name, mn = o.material?.name || '';
   if (n.startsWith('COL_') || o.parent?.name?.startsWith('COL_')) { COL.push(new THREE.Box3().setFromObject(o)); hide.push(o); return; }
   o.receiveShadow = true;
-  if (mn === 'Floor') { o.material = o.material.clone(); o.material.map = floorTex; o.material.color.set(0xffffff); o.material.roughness = .55; o.material.needsUpdate = true; }
+  if (mn === 'Floor') { o.material = o.material.clone(); o.material.map = floorTex; o.material.color.set(0xffffff); o.material.roughness = .3; o.material.metalness = 0; o.material.needsUpdate = true; }
   if (mn === 'Label_oven') { o.material = new THREE.MeshStandardMaterial({ map: ovenTex, roughness: .6 }); }
   if (mn === 'Label_sheet') { o.material = new THREE.MeshStandardMaterial({ map: sheetTex, roughness: .9 }); }
   if (mn === 'Screen') { o.material = new THREE.MeshBasicMaterial({ map: screenTex, toneMapped: false }); }
   if (mn === 'Dance') { o.material = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }); dance.push(o); }
 });
 hide.forEach(o => o.parent.remove(o));
+hallFx = await setupHallFX({ scene, renderer, camera, hall: gltf.scene, touch });
 bar(.8);
 
 // ---------------------------------------------------------------- saját avatar
@@ -387,7 +382,7 @@ function drawScreen(t) {
 const lerpAng = (a, b, k) => { let d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + d * Math.min(1, k); };
 function tickBubble(ent, dt) { if (ent.bubble && (ent.bubbleT -= dt) <= 0) { ent.root.remove(ent.bubble); ent.bubble = null; } }
 let lastSend = 0, lastScreen = 0;
-window.__hg = { pos, vel };   // hibakereséshez
+window.__hg = { pos, vel, scene, renderer };   // hibakereséshez
 const speedBox = $('#speedo'), speedEl = $('#speedo b'), comboEl = $('#combo'), cdBox = $('#dashCd'), cdBar = $('#dashCd i'), linesEl = $('#lines');
 const clock = new THREE.Clock();
 const camTarget = new THREE.Vector3(), camWant = new THREE.Vector3();
@@ -674,7 +669,8 @@ function frame() {
   dance.forEach((o, i) => { const v = Math.sin(t * 3 + i * 1.7) > .2; o.material.color.setHSL(((i * .13 + t * .15) % 1), .9, v ? .6 : .18); });
   party.forEach((l, i) => { l.intensity = 14; l.position.set(11 + Math.cos(t * 1.3 + i * 2.1) * 2.2, 2.6, -1 + Math.sin(t * 1.1 + i * 2.1) * 2.2); });
   if (t - lastScreen > 1) { lastScreen = t; drawScreen(t); }
-  if (composer) composer.render(); else renderer.render(scene, camera);
+  hallFx.update(dt, t, Math.hypot(vel.x, vel.z));
+  if (hallFx.render) hallFx.render(); else renderer.render(scene, camera);
 }
 
 // ---------------------------------------------------------------- indulás
