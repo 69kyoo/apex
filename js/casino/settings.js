@@ -17,6 +17,8 @@ export const DEFAULTS = {
   bgfx: true,              // animált háttér
   cursor: true,            // kurzor-fény
   sound: true, volume: 0.7,
+  music: true, musicVol: 0.35,   // aláfestő zene (voice.js)
+  voice: true, voiceVol: 0.9,    // Seszták bácsi hangja
   holdBig: true, bigBet: 50000,   // nagy tét előtt nyomva tartásos megerősítés
   chatAuto: false,         // chat nyitva induláskor
   contrast: false, bigText: false, focusRing: false,
@@ -123,7 +125,9 @@ function body(k) {
     case 'look': return `<button type="button" class="cs-themes" data-themes><span class="cs-tprev" style="background:var(--t-prev, linear-gradient(135deg,#ff4fa3,#7c5cff,#3ef0c8))"></span><span><b>Téma-galéria</b><small>${(state.discovered || []).length} / 13 téma felfedezve · most: ${esc(document.body.dataset.themeName || state.theme)}</small></span><i>→</i></button>
       ${sw('compact', 'Tömör lobbi', 'Kisebb hézagok, több fér a képernyőre.')}`;
     case 'anim': return `<p class="cs-l">Animációk mértéke</p>${seg('motion', [['full', 'Teljes'], ['calm', 'Visszafogott'], ['off', 'Kikapcsolva']])}<p class="cs-hint">Visszafogott: rövidebb, lágyabb mozgás. Kikapcsolva: nincs háttér-animáció és részecske.</p>`;
-    case 'sound': return `${sw('sound', 'Hangeffektek')}<label class="cs-range"><span>Hangerő</span><input type="range" name="volume" min="0" max="1" step="0.05" value="${state.volume}"></label><button type="button" class="cs-mini" data-test-sound>▶ Próbahang</button>`;
+    case 'sound': return `${sw('sound', 'Hangeffektek')}<label class="cs-range"><span>Hangerő</span><input type="range" name="volume" min="0" max="1" step="0.05" value="${state.volume}"></label><button type="button" class="cs-mini" data-test-sound>▶ Próbahang</button>
+      ${sw('music', 'Aláfestő zene', 'Lounge-jazz a villában, az első kattintás után indul.')}<label class="cs-range"><span>Zene</span><input type="range" name="musicVol" min="0" max="1" step="0.05" value="${state.musicVol}"></label>
+      ${sw('voice', 'Seszták bácsi hangja', 'A házigazda hangosan is beszól.')}<label class="cs-range"><span>Bácsi</span><input type="range" name="voiceVol" min="0" max="1" step="0.05" value="${state.voiceVol}"></label>`;
     case 'vfx': return `<p class="cs-l">Részecskék</p>${seg('fx', [[0, 'Ki'], [1, 'Kevés'], [2, 'Sok']])}${sw('bgfx', 'Animált téma-háttér', 'Gyengébb gépen kapcsold ki.')}${sw('cursor', 'Kurzor-fény', 'Egérrel a kurzor körül lágy fény.')}`;
     case 'play': return `${sw('holdBig', 'Nagy tét megerősítése', 'A beállított összeg feletti tét előtt nyomva kell tartani a gombot.')}<label class="cs-range"><span>Határ</span><select name="bigBet">${[10000, 50000, 100000, 500000, 1000000].map(v => `<option value="${v}" ${state.bigBet === v ? 'selected' : ''}>${v.toLocaleString('hu-HU')} coin</option>`).join('')}</select></label>${sw('chatAuto', 'Chat nyitva induláskor')}`;
     case 'a11y': return `${sw('contrast', 'Nagy kontraszt')}${sw('bigText', 'Nagyobb betűk')}${sw('focusRing', 'Erős fókuszkeret', 'Billentyűzetes navigációhoz.')}<p class="cs-hint">A rendszer „csökkentett mozgás” beállítását mindig figyelembe vesszük.</p>`;

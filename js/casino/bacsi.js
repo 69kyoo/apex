@@ -3,7 +3,12 @@
 //  Hangulatok: idle · smug (kezét dörzsöli) · shock (elsápad, izzad) ·
 //  sleep (elbóbiskol) · cheer (ugrál). Reagál a nyerésre/vesztésre
 //  (window 'cz:result'), a játékváltásra, a tétlenségre és a bökésre.
+//  A figura 3D (bacsi3d.js, Blenderben modellezve); WebGL nélkül vagy
+//  csökkentett mozgásnál marad ez a 2D-s rajz. Hangosan is beszél
+//  (voice.js, ElevenLabs-hangsorok), a szája a hangra mozog.
 // =====================================================================
+import * as voice from './voice.js?v=1';
+import { mountBacsi3D } from './bacsi3d.js?v=1';
 const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.body.dataset.motion === 'off';
 let uid = 0;
 
@@ -165,6 +170,14 @@ const CSS = `
 .bc-svg.still *{animation:none!important}
 .bacsi{position:fixed;left:14px;bottom:14px;z-index:60;display:flex;align-items:flex-end;gap:6px;pointer-events:none}
 .bacsi[hidden]{display:none}
+.bc-3dbox{display:none;position:relative;width:118px;height:150px;margin:-14px -10px -6px}
+.bc-3dbox canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.has3d .bc-3dbox{display:block}
+.has3d .bc-svg{display:none}
+.bacsi.has3d .bc-btn{filter:drop-shadow(0 10px 12px rgba(0,0,0,.5))}
+body:not(.in-lobby) .bacsi .bc-3dbox{width:106px;height:136px}
+.bc-bub.talk::before{animation:bcTalk .18s ease-in-out infinite alternate}
+@keyframes bcTalk{to{transform:translateY(-1px)}}
 .bacsi .bc-btn{pointer-events:auto;border:0;background:none;padding:0;cursor:pointer;filter:drop-shadow(0 8px 14px rgba(0,0,0,.55));transition:transform .2s cubic-bezier(.2,.9,.3,1.3)}
 .bacsi .bc-btn:hover{transform:scale(1.06) rotate(-2deg)}
 .bacsi .bc-btn:active{transform:scale(.94)}
@@ -178,7 +191,7 @@ const CSS = `
 .bc-bub.big::after{border-right-color:#ffe27a}
 body:not(.in-lobby) .bacsi .bc-svg{width:74px;height:85px}
 body:not(.in-lobby) .bc-bub{margin-bottom:44px}
-@media (max-width:700px){.bacsi{left:6px;bottom:6px}.bacsi .bc-svg{width:64px!important;height:74px!important}.bc-bub{max-width:200px;margin-bottom:40px;font-size:12.5px;padding:8px 11px}.bc-bub.big{font-size:16px}}
+@media (max-width:700px){.bacsi{left:6px;bottom:6px}.bacsi .bc-svg{width:64px!important;height:74px!important}.bacsi .bc-3dbox{width:80px!important;height:102px!important}.bc-bub{max-width:200px;margin-bottom:40px;font-size:12.5px;padding:8px 11px}.bc-bub.big{font-size:16px}}
 `;
 function injectCss() { if (document.getElementById('bcCss')) return; const s = document.createElement('style'); s.id = 'bcCss'; s.textContent = CSS; document.head.append(s); }
 
@@ -212,33 +225,54 @@ export function mountBacsi({ getGame = () => null } = {}) {
   injectCss();
   const el = document.createElement('div');
   el.className = 'bacsi'; el.dataset.mood = 'idle';
-  el.innerHTML = `<button type="button" class="bc-btn" title="Seszták bácsi" aria-label="Seszták bácsi – bökd meg">${bacsiSvg(92)}</button><div class="bc-bub" role="status" aria-live="polite"></div>`;
+  el.innerHTML = `<button type="button" class="bc-btn" title="Seszták bácsi" aria-label="Seszták bácsi – bökd meg">${bacsiSvg(92)}<span class="bc-3dbox"></span></button><div class="bc-bub" role="status" aria-live="polite"></div>`;
   document.body.append(el);
   const svg = el.querySelector('svg'), bub = el.querySelector('.bc-bub');
   const stopAnim = animateBacsi(svg);
-  let lastQuip = 0, moodT = 0, hideT = 0, idleT = 0, asleep = false;
+  let lastQuip = 0, moodT = 0, hideT = 0, idleT = 0, asleep = false, talkUntil = 0, dead = false, fig3d = null;
+  mountBacsi3D(el.querySelector('.bc-3dbox'), { getMood: () => el.dataset.mood, isTalking: () => Date.now() < talkUntil && !voice.speaking() })
+    .then(f => { if (!f) return; if (dead) { f.destroy(); return; } fig3d = f; el.classList.add('has3d'); });
   const mood = (m, ms = 0) => { el.dataset.mood = m; clearTimeout(moodT); if (ms) moodT = setTimeout(() => { el.dataset.mood = asleep ? 'sleep' : 'idle'; }, ms); };
-  function say(text, m = 'idle', ms = 4200, { big = false, force = false } = {}) {
+  // a kategóriához tartozó beszólás: ha szól a hang, többnyire a felvett mondatok közül
+  const visible = () => !!el.offsetParent && !el.hidden;
+  function line(cat, list, pk = cat) {
+    const keys = voice.VOICED[cat];
+    if (keys && voice.isUnlocked() && visible() && Math.random() < .7) { const k = pick('v' + pk, keys); return { text: voice.LINES[k], key: k }; }
+    return { text: pick(pk, list), key: null };
+  }
+  function say(text, m = 'idle', ms = 4200, { big = false, force = false, key = null } = {}) {
     const now = Date.now();
     if (!force && now - lastQuip < 9000) { if (m !== 'idle') mood(m, 2200); return false; }
     lastQuip = now;
     bub.textContent = text; bub.classList.toggle('big', big);
     bub.classList.remove('on'); void bub.offsetWidth; bub.classList.add('on');
+    talkUntil = now + Math.min(3500, 300 + text.length * 55);
     mood(m, ms);
     clearTimeout(hideT); hideT = setTimeout(() => bub.classList.remove('on'), ms);
+    if (key && visible()) voice.speak(key).then(d => {
+      if (!d) return;
+      const keep = d * 1000 + 700;
+      if (keep > ms) { clearTimeout(hideT); hideT = setTimeout(() => bub.classList.remove('on'), keep); mood(m, keep); }
+    });
+    fig3d?.poke?.();
     return true;
   }
   function react(ev, opt = {}) {
     if (asleep && ev !== 'idle') wake();
     const g = opt.game || getGame() || 'lobby';
-    if (ev === 'win') return say(pick('win', QUIPS.win), 'shock', 3800);
-    if (ev === 'lose') return say(pick('lose', QUIPS.lose), 'smug', 3800);
-    if (ev === 'bigwin') return say(pick('big', QUIPS.bigwin), 'shock', 5200, { big: true, force: true });
-    if (ev === 'poke') return say(pick('poke', QUIPS.poke), 'cheer', 3200, { force: true });
-    if (ev === 'enter') { const l = QUIPS.enter[g] || QUIPS.enter.lobby; return say(pick('e' + g, l), g === 'lobby' ? 'cheer' : 'smug', 4600, { force: true }); }
-    if (ev === 'idle') { asleep = true; mood('sleep'); say(pick('idle', QUIPS.idle), 'sleep', 5000, { force: true }); el.dataset.mood = 'sleep'; }
+    const L = (cat, list, pk) => line(cat, list, pk);
+    if (ev === 'win') { const q = L('win', QUIPS.win); return say(q.text, 'shock', 3800, { key: q.key }); }
+    if (ev === 'lose') { const q = L('lose', QUIPS.lose); return say(q.text, 'smug', 3800, { key: q.key }); }
+    if (ev === 'bigwin') { const q = L('bigwin', QUIPS.bigwin, 'big'); return say(q.text, 'shock', 5200, { big: true, force: true, key: q.key }); }
+    if (ev === 'poke') { const q = L('poke', QUIPS.poke); return say(q.text, 'cheer', 3200, { force: true, key: q.key }); }
+    if (ev === 'enter') {
+      const l = QUIPS.enter[g] || QUIPS.enter.lobby;
+      const q = g === 'lobby' ? L('enter', l, 'elobby') : { text: pick('e' + g, l), key: null };
+      return say(q.text, g === 'lobby' ? 'cheer' : 'smug', 4600, { force: true, key: q.key });
+    }
+    if (ev === 'idle') { asleep = true; mood('sleep'); const q = L('idle', QUIPS.idle); say(q.text, 'sleep', 5000, { force: true, key: q.key }); el.dataset.mood = 'sleep'; }
   }
-  function wake() { asleep = false; mood('cheer', 1400); if (Date.now() - lastQuip > 9000) say(pick('wake', QUIPS.wake), 'cheer', 3000, { force: true }); }
+  function wake() { asleep = false; mood('cheer', 1400); if (Date.now() - lastQuip > 9000) { const q = line('wake', QUIPS.wake); say(q.text, 'cheer', 3000, { force: true, key: q.key }); } }
   const activity = () => { clearTimeout(idleT); if (asleep) wake(); idleT = setTimeout(() => react('idle'), 90000); };
   const onRes = e => { const d = e.detail || {}; react(d.big && d.win ? 'bigwin' : d.win ? 'win' : 'lose'); };
   el.querySelector('.bc-btn').addEventListener('click', () => react('poke'));
@@ -247,7 +281,7 @@ export function mountBacsi({ getGame = () => null } = {}) {
   activity();
   return {
     el, react, say: (t, m, ms) => say(t, m, ms, { force: true }),
-    destroy() { stopAnim(); clearTimeout(moodT); clearTimeout(hideT); clearTimeout(idleT); removeEventListener('cz:result', onRes); ['pointerdown', 'keydown', 'wheel'].forEach(t => removeEventListener(t, activity)); el.remove(); },
+    destroy() { dead = true; fig3d?.destroy(); stopAnim(); clearTimeout(moodT); clearTimeout(hideT); clearTimeout(idleT); removeEventListener('cz:result', onRes); ['pointerdown', 'keydown', 'wheel'].forEach(t => removeEventListener(t, activity)); el.remove(); },
   };
 }
 export { injectCss as bacsiCss };

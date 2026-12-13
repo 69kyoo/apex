@@ -17,7 +17,9 @@ import { mountClaudeMonitor } from './claudemonitor.js';
 import { mountNotifications, heartbeat, errorReporter } from '../notify.js';
 import { openCompare } from '../stats.js';
 import { getFxLevel, burst } from '../ui/fx.js';
-import { mountBacsi, bacsiSvg, animateBacsi, QUIPS as BQ } from './bacsi.js?v=3';
+import { mountBacsi, bacsiSvg, animateBacsi, QUIPS as BQ } from './bacsi.js?v=4';
+import { mountBacsi3D, preload as preloadBacsi3D } from './bacsi3d.js?v=1';
+import * as voice from './voice.js?v=1';
 
 const GAMES = {
   battle:    { title: 'Case Battle',     sub: 'Nyiss ládákat a többiek ellen — aki a legtöbbet nyitja, mindent visz!', load: () => import('./games/battle.js') },
@@ -82,6 +84,8 @@ heartbeat(api, 'casino');
 errorReporter(api, 'casino');
 S.onOpenThemes(() => openThemeGallery());
 $('#tgOpen').addEventListener('click', () => { sfx.tick(); openThemeGallery(); });
+voice.mountAudioButton($('#tgOpen'));
+preloadBacsi3D();
 $('#csOpen').addEventListener('click', () => { sfx.tick(); S.openSettings(); });
 document.querySelector('[data-cmp]')?.addEventListener('click', e => { e.preventDefault(); openCompare({ api, me, toast, skin: 'casino' }); });
 document.querySelector('[data-mini]')?.addEventListener('click', e => { e.preventDefault(); openMini(); });
@@ -278,20 +282,36 @@ const words = (txt, from = 0) => txt.split(' ').map((w, i) => `<span class="w" s
 
 let stopClaude = null, stopVault3d = null, stopHost = null;
 // a lobbi nagy bácsija: pislog, követi a kurzort, időnként új beszólás; bökésre reagál
+// 3D-ben (bacsi3d.js), ha lehet; hangosan beszél (voice.js) bökésre, eredményre és az első kattintás után köszön
 function mountHeroHost() {
   stopHost?.(); stopHost = null;
   const fig = $('#vhFig'), bub = $('#vhBub'); if (!fig) return;
   const host = fig.closest('.vh-host'), svg = fig.querySelector('svg');
   const stopAnim = animateBacsi(svg);
   const pool = [...BQ.enter.lobby, ...BQ.poke];
-  let i = 0, moodT = 0;
-  const say = (txt, mood = 'smug') => { bub.textContent = txt; bub.classList.remove('pop'); void bub.offsetWidth; bub.classList.add('pop'); host.dataset.mood = mood; clearTimeout(moodT); moodT = setTimeout(() => { host.dataset.mood = 'idle'; }, 2600); };
-  const t = setInterval(() => { if (!fig.isConnected) { clearInterval(t); return; } say(pool[++i % pool.length], ['smug', 'cheer', 'idle'][i % 3]); }, 8000);
-  fig.addEventListener('click', () => { sfx.tick(); say(BQ.poke[Math.floor(Math.random() * BQ.poke.length)], 'cheer'); });
-  const onRes = e => say(e.detail?.win ? BQ.win[0] : BQ.lose[0], e.detail?.win ? 'shock' : 'smug');
+  let i = 0, moodT = 0, talkUntil = 0, holdT = 0, fig3d = null, dead = false;
+  mountBacsi3D(fig.querySelector('.vh-3d'), { framing: 'full', getMood: () => host.dataset.mood, isTalking: () => Date.now() < talkUntil && !voice.speaking() })
+    .then(f => { if (!f) return; if (dead) { f.destroy(); return; } fig3d = f; host.classList.add('has3d'); });
+  const say = (txt, mood = 'smug', key = null) => {
+    bub.textContent = txt; bub.classList.remove('pop'); void bub.offsetWidth; bub.classList.add('pop');
+    host.dataset.mood = mood; talkUntil = Date.now() + Math.min(3500, 300 + txt.length * 55); fig3d?.poke();
+    clearTimeout(moodT); moodT = setTimeout(() => { host.dataset.mood = 'idle'; }, 2600);
+    if (key) voice.speak(key).then(d => { if (d > 2.4) { clearTimeout(moodT); moodT = setTimeout(() => { host.dataset.mood = 'idle'; }, d * 1000 + 400); } });
+  };
+  const rnd = a => a[Math.floor(Math.random() * a.length)];
+  const voiced = cat => { const k = rnd(voice.VOICED[cat]); return [voice.LINES[k], k]; };
+  // időnként magától is mond valamit (hang nélkül, csak buborék), de ne vágjon a hangos szövegbe
+  const t = setInterval(() => { if (!fig.isConnected) { clearInterval(t); return; } if (voice.speaking() || Date.now() < holdT) return; say(pool[++i % pool.length], ['smug', 'cheer', 'idle'][i % 3]); }, 8000);
+  fig.addEventListener('click', () => { sfx.tick(); holdT = Date.now() + 6000; const [txt, k] = voiced('poke'); say(txt, 'cheer', k); });
+  const onRes = e => { const d = e.detail || {}; const [txt, k] = voiced(d.big && d.win ? 'bigwin' : d.win ? 'win' : 'lose'); holdT = Date.now() + 6000; say(txt, d.win ? 'shock' : 'smug', k); };
   addEventListener('cz:result', onRes);
+  // az első kattintás után (amikor a böngésző már enged hangot) a lobbiban köszön
+  if (!voice.isUnlocked()) voice.onUnlock(() => setTimeout(() => {
+    if (dead || !fig.isConnected || location.hash.slice(1)) return;
+    holdT = Date.now() + 8000; const [txt, k] = voiced('enter'); say(txt, 'cheer', k);
+  }, 350));
   setTimeout(() => { host.dataset.mood = 'idle'; }, 2400);
-  stopHost = () => { stopAnim(); clearInterval(t); clearTimeout(moodT); removeEventListener('cz:result', onRes); };
+  stopHost = () => { dead = true; fig3d?.destroy(); stopAnim(); clearInterval(t); clearTimeout(moodT); removeEventListener('cz:result', onRes); };
 }
 // ---------------------------------------------------------------- Seszták bácsi (lent balra)
 let bacsi = null;
@@ -311,7 +331,7 @@ async function renderLobby() {
       <div class="vh-stage">
         <div class="vh-host" data-mood="cheer">
           <div class="vh-bub" id="vhBub">${esc(BQ.enter.lobby[0])}</div>
-          <button type="button" class="vh-fig" id="vhFig" aria-label="Seszták bácsi – bökd meg">${bacsiSvg(250)}</button>
+          <button type="button" class="vh-fig" id="vhFig" aria-label="Seszták bácsi – bökd meg">${bacsiSvg(250)}<span class="vh-3d"></span></button>
           <div class="vh-podium"><span>A HÁZIGAZDA</span></div>
         </div>
         <div class="vh-copy">
