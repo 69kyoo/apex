@@ -15,7 +15,7 @@ import { api, huError } from '../backend.js';
 import { buildAvatar, loadAvatarLib } from './rig.js';
 import { EMOTES, ITEMS, ACTION_NAMES, RARITY_COLOR, normAv } from './catalog.js';
 import { cfg, onCfg, keyName, drawCross, openSettings, closeSettings, settingsOpen, QUALITY_PRESET } from './settings.js?v=2';
-import { setupArena, weaponPreview, ARENA } from './weapons.js?v=7';
+import { setupArena, weaponPreview, ARENA } from './weapons.js?v=8';
 import { WEAPON_ITEMS } from './arsenal.js';
 
 const $ = s => document.querySelector(s);
@@ -760,10 +760,15 @@ const camTarget = new THREE.Vector3(), camWant = new THREE.Vector3(), lookAtV = 
 // a „kívánt sebesség" 30 egységre (0,76 m/s) korlátozva → csak strafe-fel lehet gyorsulni.
 // Ugrás 301,99 egység/s, gravitáció 800 egység/s². Landoláskor, ha azonnal ugrasz,
 // abban a tickben nincs súrlódás → bunnyhop. Nincs dupla ugrás, dash, falugrás.
+// Finomhangolás: kicsit gyorsabb elindulás (6), lágyabb megállás (súrlódás 4,8, stop 75),
+// a levegőben a strafe-gyorsulás változatlan (bunnyhop ugyanúgy működik).
+// Simítás: a 128 tickes állapotok között a képkocka interpolál (nincs „rezgés" 60/144 Hz-en),
+// a landolás rugós szemmagasság-süllyedés, lépcsőn a kamera finoman követ.
 const U = .0254;
-const M = { run: 250 * U, walk: 250 * .52 * U, duck: 250 * .34 * U, accel: 5.5, airAccel: 12, airCap: 30 * U, friction: 5.2, stop: 80 * U, jump: 301.99 * U, grav: 800 * U, maxV: 3500 * U };
+const M = { run: 250 * U, walk: 250 * .52 * U, duck: 250 * .34 * U, accel: 6, airAccel: 12, airCap: 30 * U, friction: 4.8, stop: 75 * U, jump: 301.99 * U, grav: 800 * U, maxV: 3500 * U };
 const TICK = 1 / 128;
-const P = { grounded: true, groundT: 1, duck: 0, ducking: false, combo: 0, landPunch: 0, bob: 0, peakY: 0 };
+const P = { grounded: true, groundT: 1, duck: 0, ducking: false, combo: 0, landPunch: 0, landVel: 0, stepOff: 0, bob: 0, peakY: 0 };
+const rpos = new THREE.Vector3().copy(pos), ppos = new THREE.Vector3().copy(pos);   // megjelenítési (interpolált) helyzet
 window.__hg = { pos, vel, scene, renderer, P, M, cam: (y, p) => { camYaw = y; if (p !== undefined) camPitch = p; }, view: v => setView(v), COL, get arena() { return arena; } };
 const wish = new THREE.Vector3(), side = new THREE.Vector3();
 
@@ -798,6 +803,7 @@ function physics(dt, wishDir, wishSpeed, duckKey) {
     const hs = Math.hypot(vel.x, vel.z);
     if (P.groundT < .03 && hs > M.run * .9) { P.combo++; if (P.combo >= 2) { comboPop(); } } else P.combo = 0;
     player.once('Jump_Start', { speed: 2.4, fade: .05 });
+    P.landVel *= .3;   // bunnyhopnál a landolási süllyedés szinte eltűnik
   }
   if (P.grounded) {
     if (!jumped) friction(dt);
@@ -818,11 +824,11 @@ function physics(dt, wishDir, wishSpeed, duckKey) {
     pos.y = g; vel.y = 0; P.grounded = true;
     if (wasAir) {
       P.groundT = 0;
-      if (impact > 7.5) { player.once('Jump_Land', { speed: 2, fade: .05 }); P.landPunch = Math.min(.09, impact * .007); }
-      else P.landPunch = Math.min(.05, impact * .005);
+      if (impact > 8.5) player.once('Jump_Land', { speed: 2, fade: .05 });
+      P.landVel += Math.min(1.6, impact * .14);   // rugós szemmagasság-süllyedés (lásd step)
     }
   } else if (pos.y > g + .05) P.grounded = false;
-  else if (P.grounded) pos.y = g;
+  else if (P.grounded) { const dy = g - pos.y; if (Math.abs(dy) < STEP + .05) P.stepOff -= dy; pos.y = g; }
   if (P.grounded) P.groundT += dt;
   if (P.grounded && P.groundT > .25 && P.combo) { if (P.combo >= 5) net.send({ t: 'bhop', n: P.combo }); if (P.combo >= 5) feed(`🐰 <b>${esc(meName)}</b> bunnyhop ×${P.combo}`, 'bhop me'); P.combo = 0; }
   if (pos.y < -6) { pos.copy(SPAWN); vel.set(0, 0, 0); }
@@ -853,7 +859,9 @@ function step(dt) {
 
   // ---- fizika fix 128 Hz-en (mint egy 128 tickes CS-szerver)
   acc = Math.min(acc + dt, .1);
-  while (acc >= TICK) { physics(TICK, wish, speedCap * mag, duckKey); acc -= TICK; }
+  while (acc >= TICK) { ppos.copy(pos); physics(TICK, wish, speedCap * mag, duckKey); acc -= TICK; }
+  if (ppos.distanceToSquared(pos) > 1) ppos.copy(pos);   // teleport (újraéledés): nincs átúszás
+  rpos.lerpVectors(ppos, pos, acc / TICK);
   const hs = Math.hypot(vel.x, vel.z);
 
   // ---- test iránya: belső nézetben mindig a nézés iránya
@@ -863,7 +871,7 @@ function step(dt) {
   else if (!emoteCam() && hs < .1) yaw = lerpAng(yaw, lookYaw, dt * 2);
 
   // ---- avatar állapot
-  player.root.position.copy(pos); player.root.rotation.y = yaw;
+  player.root.position.copy(rpos); player.root.rotation.y = yaw;
   const S = player.state;
   S.speed = P.grounded ? Math.min(1.25, hs / 8.2) : hs / 8.2;
   S.air = !P.grounded; S.vy = vel.y; S.glide = false; S.hover = false; S.sit = sitting && P.grounded; S.slide = false; S.flip = false;
@@ -884,11 +892,13 @@ function step(dt) {
   document.body.classList.toggle('hud-fp', fp && !emoteCam() && !dead);
 
   // ---- kamera
-  P.landPunch = Math.max(0, P.landPunch - dt * .35);
+  // landolás: kritikusan csillapított rugó (lefelé süllyed, puhán visszajön)
+  { const k = 130, c = 2 * Math.sqrt(k) * .85; P.landVel += (-k * P.landPunch - c * P.landVel) * dt; P.landPunch = Math.max(-.01, P.landPunch + P.landVel * dt); }
+  P.stepOff *= Math.exp(-dt * 14); if (Math.abs(P.stepOff) < 1e-4) P.stepOff = 0;
   P.duck += ((P.ducking ? 1 : 0) - P.duck) * Math.min(1, dt * 14);
   const eye = 1.64 - (1.64 - 1.17) * P.duck;
   const tp = !fp || emoteCam();
-  camera.layers[tp ? 'enable' : 'disable'](FP_LAYER);
+  camera.layers[tp || dead ? 'enable' : 'disable'](FP_LAYER);   // halálkor a saját ragdollt is látod
   if (self.tag) self.tag.visible = false;     // a saját nevedet nem kell látnod (GTA-ban sem)
   const fov = arena?.zoomFov() && !tp ? arena.zoomFov() : cfg.fov + (tp ? -8 : 0);
   if (Math.abs(camera.fov - fov) > .05) { camera.fov += (fov - camera.fov) * Math.min(1, arena?.zoomFov() ? 1 : dt * 8); camera.updateProjectionMatrix(); }
@@ -897,15 +907,16 @@ function step(dt) {
   else if (!tp) {
     // belső nézet: szemmagasság, landoláskor enyhe „view punch"
     P.bob += hs * dt * (P.grounded ? 1 : 0);
-    camera.position.set(pos.x, pos.y + eye - P.landPunch + Math.sin(P.bob * 1.7) * Math.min(.012, hs * .002), pos.z);
+    const ey = rpos.y + eye - P.landPunch + P.stepOff + Math.sin(P.bob * 1.7) * Math.min(.012, hs * .002);
+    camera.position.set(rpos.x, ey, rpos.z);
     const cp = Math.cos(camPitch);
-    lookAtV.set(pos.x + fx * cp, pos.y + eye - P.landPunch - Math.sin(camPitch), pos.z + fz * cp);
+    lookAtV.set(rpos.x + fx * cp, ey - Math.sin(camPitch), rpos.z + fz * cp);
     camera.lookAt(lookAtV);
     camera.rotateZ(Math.max(-.02, Math.min(.02, -sway * .4)));
     if (arena?.state.kick) camera.rotateX(arena.state.kick * (arena.slot === 'awp' ? .035 : .018));
   } else {
     const pitch = Math.max(-.45, Math.min(1.2, fp ? camPitch * .6 + .15 : camPitch));
-    camTarget.set(pos.x, pos.y + 1.5 - .4 * P.duck, pos.z);
+    camTarget.set(rpos.x, rpos.y + 1.5 - .4 * P.duck + P.stepOff - P.landPunch * .5, rpos.z);
     camWant.set(Math.sin(camYaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(camYaw) * Math.cos(pitch)).multiplyScalar(camDist).add(camTarget);
     const d = camClip(camTarget, camWant);
     camWant.sub(camTarget).setLength(d).add(camTarget);

@@ -157,10 +157,10 @@
 .ar-d-snow i{position:absolute;top:-10px;width:calc(8px * var(--s));height:calc(8px * var(--s));border-radius:50%;background:#fff;opacity:.7;filter:blur(.5px);animation:arSnow var(--d) var(--dl) linear infinite}
 @keyframes arSnow{to{transform:translate(40px,110vh)}}
 .ar-d-card{position:relative;pointer-events:auto;display:grid;justify-items:center;gap:12px;width:min(460px,92vw);padding:26px 26px 22px;border-radius:24px;
-  background:linear-gradient(170deg,rgba(40,10,22,.88),rgba(14,8,26,.92));box-shadow:inset 0 0 0 1.5px rgba(255,90,110,.45),0 30px 90px rgba(0,0,0,.7);animation:arCard .7s .55s cubic-bezier(.2,1.3,.4,1) both}
+  background:linear-gradient(170deg,rgba(40,10,22,.88),rgba(14,8,26,.92));box-shadow:inset 0 0 0 1.5px rgba(255,90,110,.45),0 30px 90px rgba(0,0,0,.7);animation:arCard .7s 1.5s cubic-bezier(.2,1.3,.4,1) both}
 @keyframes arCard{from{opacity:0;transform:translateY(30px) scale(.92)}}
 .ar-d-card::before{content:"🎄";position:absolute;top:-22px;font-size:36px;filter:drop-shadow(0 4px 10px rgba(0,0,0,.6))}
-.ar-d-title{position:relative;font:900 clamp(46px,8vw,76px)/1 'Outfit';letter-spacing:.08em;color:#ff4f6d;text-shadow:0 0 30px rgba(255,40,70,.7);animation:arTitle .9s .3s cubic-bezier(.2,1.5,.4,1) both}
+.ar-d-title{position:relative;font:900 clamp(46px,8vw,76px)/1 'Outfit';letter-spacing:.08em;color:#ff4f6d;text-shadow:0 0 30px rgba(255,40,70,.7);animation:arTitle .9s 1.25s cubic-bezier(.2,1.5,.4,1) both}
 .ar-d-title::before,.ar-d-title::after{content:attr(data-t);position:absolute;inset:0;mix-blend-mode:screen;animation:arGlitch 2.2s 1.2s infinite steps(1)}
 .ar-d-title::before{color:#3ef0c8;transform:translate(-3px,0);clip-path:inset(0 0 55% 0)}
 .ar-d-title::after{color:#ffc93c;transform:translate(3px,0);clip-path:inset(55% 0 0 0)}

@@ -11,12 +11,14 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { normAv } from './catalog.js';
 import { captureRef, buildAllMoves, IDLE_MOVES } from './moves.js';
+import { createRagdoll } from './ragdoll.js';
 const moveCache = {};   // nemenként: saját mozdulatok (moves.js) klipjei
 
-const V = 'v=2';
-const loader = new GLTFLoader();
+const V = 'v=3';   // char_*.glb: tools/blender/detail.py utómenet (simítás, redők, meshopt)
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const cache = {};
 const load = url => (cache[url] ||= loader.loadAsync(url));
 export function loadAvatarLib() {
@@ -407,9 +409,11 @@ export async function buildAvatar(av, { shadow = true } = {}) {
     }
     const sp = S.speed;
     if (S.crouch) return sp > .05 ? 'Crouch_Fwd_Loop' : 'Crouch_Idle_Loop';
-    if (sp > .8) return 'Sprint_Loop';
-    if (sp > .42) return 'Jog_Fwd_Loop';
-    if (sp > .04) return 'Walk_Loop';
+    // hiszterézis: a küszöb körül nem villog a két járásmód között
+    const cn = rig.curName, h = (n, up, down) => sp > (cn === n ? down : up);
+    if (h('Sprint_Loop', .8, .74)) return 'Sprint_Loop';
+    if (h('Jog_Fwd_Loop', .42, .37)) return 'Jog_Fwd_Loop';
+    if (h('Walk_Loop', .04, .025)) return 'Walk_Loop';
     if (S.emote) { const e = EMO[S.emote] || 'Mv_' + S.emote; if (rig.actions[e]) return e; }
     return 'Idle_Loop';
   };
@@ -418,6 +422,7 @@ export async function buildAvatar(av, { shadow = true } = {}) {
   rig.update = (dt, worldPos) => {
     const S = rig.state; S.t += dt; S.emoteT += dt; const t = S.t;
     if (!rig.mixer) return;
+    if (rig.rag) { rig.rag.step(dt); finishUpdate(dt, worldPos); return; }
     if (!rig.oneShot) {
       const want = rig.pick(); const sp = S.speed;
       const ts = want === 'Walk_Loop' ? Math.max(.6, sp / .3) : want === 'Jog_Fwd_Loop' ? Math.max(.8, sp / .62) : want === 'Sprint_Loop' ? Math.max(.85, sp / .95) : 1;
@@ -427,13 +432,47 @@ export async function buildAvatar(av, { shadow = true } = {}) {
         if (S.idleT > S.idleNext) { S.idleT = 0; S.idleNext = 9 + Math.random() * 9; const mv = 'Mv_' + IDLE_MOVES[Math.floor(Math.random() * IDLE_MOVES.length)]; if (rig.actions[mv]) { rig.once(mv, { fade: .45 }); rig.mixer.update(dt); return finishUpdate(dt, worldPos); } }
       } else S.idleT = 0;
       if (rig.curName !== want) rig.play(want, want === 'Jump_Loop' || want === 'Slide_Loop' ? .12 : want.startsWith('Mv_') || rig.curName?.startsWith('Mv_') ? .3 : .22);
-      if (rig.cur) rig.cur.timeScale = ts;
+      // a lépés üteme a valódi sebességhez igazodik, simítva (nincs ugrás az ütemben)
+      rig._ts = rig.curName === want && rig._ts ? lerp(rig._ts, ts, Math.min(1, dt * 8)) : ts;
+      if (rig.cur) rig.cur.timeScale = rig._ts;
     }
     rig.mixer.update(dt);
     finishUpdate(dt, worldPos);
   };
+  // testdőlés: kanyarban befelé (centripetális gyorsulás), gyorsításkor előre, fékezéskor hátra
+  let lastYaw = null, yawRate = 0, lastSp = 0, accF = 0;
+  function lean(dt) {
+    const S = rig.state, k = Math.min(1, dt * 7);
+    if (rig.rag || dt <= 0) return;
+    const y = root.rotation.y;
+    if (lastYaw !== null) { const d = ((y - lastYaw + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; yawRate = lerp(yawRate, d / dt, Math.min(1, dt * 10)); }
+    lastYaw = y;
+    const v = Math.min(1.3, S.speed || 0) * 8.2;
+    accF = lerp(accF, ((S.speed || 0) - lastSp) * 8.2 / dt, Math.min(1, dt * 6)); lastSp = S.speed || 0;
+    const ground = !S.air && !S.sit && !S.emote;
+    const roll = ground ? Math.max(-.22, Math.min(.22, -Math.atan(v * yawRate / 9.8) * .45)) : 0;
+    const pitch = ground ? Math.max(-.08, Math.min(.12, accF * .012 + v * .006)) : 0;
+    body.rotation.z = lerp(body.rotation.z, roll, k);
+    body.rotation.x = lerp(body.rotation.x, pitch, k);
+  }
+  // ragdoll: halálkor a csontváz összeesik (ragdoll.js), újraéledéskor visszaáll az animáció
+  rig.ragdoll = (opts = {}) => {
+    if (!rig.model || rig.rag) return;
+    rig.oneShot = null;
+    body.rotation.set(0, 0, 0); rig.model.updateMatrixWorld(true);
+    rig.rag = createRagdoll(rig, opts);
+    if (rig.__wm) rig.__wm.visible = false;
+  };
+  rig.ragdollStop = () => {
+    if (!rig.rag) return;
+    rig.rag = null; rig.cur = null; rig.curName = null; rig._ts = 0;
+    rig.mixer?.stopAllAction();
+    if (rig.__wm) rig.__wm.visible = true;
+    rig.play(rig.pick(), 0); rig.mixer?.update(0);
+  };
   function finishUpdate(dt, worldPos) {
     const S = rig.state, t = S.t;
+    lean(dt);
     // palást lobog, szárny csapkod, lángok
     if (rig.cape) rig.cape.rotation.x = lerp(rig.cape.rotation.x, (.03 + Math.min(1.2, S.speed) * .3 + (S.air ? .22 : 0) + (S.slide ? .3 : 0)) + Math.sin(t * 7.5) * .035 * (S.speed + .25), Math.min(1, dt * 5));
     for (const w of rig.wings) {

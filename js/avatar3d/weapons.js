@@ -392,7 +392,11 @@ export function setupArena(ctx) {
     A.dmgDealt.set(tg.id, (A.dmgDealt.get(tg.id) || 0) + dmg);
     if (tg.local) {
       bot.hp -= dmg; bot.flinch = .25;
-      if (bot.hp <= 0) { bot.dead = true; bot.respawnAt = now() + 3.5; bot.ent.root.visible = false; gotKill(bot.name, hs); killfeed(ctx.meName, bot.name, A.slot, hs, true); botGib(); }
+      if (bot.hp <= 0) {
+        bot.dead = true; bot.respawnAt = now() + 3.5; bot.ent.root.position.y = bot.pos.y;
+        bot.ent.rig.ragdoll({ ground: bot.pos.y, boxes: COL, dir: fwd(), power: RAG_POWER[A.slot] || 3, part: hs ? 'head' : 'chest' });
+        gotKill(bot.name, hs); killfeed(ctx.meName, bot.name, A.slot, hs, true); botGib();
+      }
       return;
     }
     ctx.net.send({ t: 'hit', to: tg.id, d: dmg, w: A.slot, k: ctx.getAv()[A.slot] || null, hs: !!hs, b: !!back, f: [ctx.pos.x, ctx.pos.z].map(v => +v.toFixed(2)) });
@@ -460,14 +464,20 @@ export function setupArena(ctx) {
     A.dmgTaken.push({ from: from.id, name: from.name, dmg, w, hs });
     if (fromXZ) { const ang = Math.atan2(fromXZ[0] - ctx.pos.x, fromXZ[1] - ctx.pos.z); const camAng = Math.atan2(fwd().x, fwd().z); const el = document.createElement('i'); el.style.setProperty('--a', (camAng - ang) + 'rad'); dmgRing.append(el); setTimeout(() => el.remove(), 1200); }
     A.kick += .4;
-    if (A.hp <= 0) die(from, w, k, hs, back);
+    if (A.hp <= 0) die(from, w, k, hs, back, fromXZ);
     updHud();
   }
   const QUIPS = ['Ez most a szaloncukor-pult mögül jött…', 'A Mikulás látta. Jövőre virgács.', 'Forralt bort neki, mert megérdemelte.', 'Legközelebb guggolj a láda mögött!', 'Hó, hó, hó… helyett jaj, jaj, jaj.', 'A rénszarvasok is tapsoltak.'];
-  function die(from, w, k, hs, back) {
+  function die(from, w, k, hs, back, fromXZ) {
     A.dead = true; A.deathT = 0; A.deaths++; A.streak = 0; A.killer = from; A.hp = 0; setZoom(0);
     const kPos = from.id === bot.id ? bot.pos.clone() : ctx.peers.get(from.id)?.root.position.clone() || null;
     A.killerPos = kPos; A.deathYaw = Math.atan2(fwd().x, fwd().z);
+    A.deathEye = null;
+    // a saját test ragdollként esik össze, a lövés irányába lökve
+    const src = fromXZ ? new THREE.Vector3(fromXZ[0], ctx.pos.y, fromXZ[1]) : kPos;
+    const dir = src ? ctx.pos.clone().sub(src).setY(0) : fwd().negate().setY(0);
+    if (dir.lengthSq() < 1e-6) dir.set(0, 0, 1);
+    ctx.selfRig?.ragdoll({ ground: ctx.pos.y, boxes: COL, dir: dir.normalize(), power: RAG_POWER[w] || 3, part: hs ? 'head' : 'chest' });
     vmRoot.visible = false; snd('die');
     if (from.id !== bot.id) ctx.net.send({ t: 'kill', by: from.id, w, k, hs: !!hs });
     killfeed(from.name, ctx.meName, w, hs, true);
@@ -492,6 +502,7 @@ export function setupArena(ctx) {
   function respawn() {
     if (!A.dead || A.deathT < 2) return;
     A.dead = false; A.hp = 100; A.spawnProt = 2; A.killer = null;
+    ctx.selfRig?.ragdollStop();
     A.ammo.pistol = { mag: GUNS.pistol.mag, res: GUNS.pistol.ammo }; A.ammo.awp = { mag: GUNS.awp.mag, res: GUNS.awp.ammo };
     death.hidden = true; document.body.classList.remove('ar-dead');
     // a legtávolabbi kezdőpont a gyilkostól
@@ -509,10 +520,15 @@ export function setupArena(ctx) {
       holdTP(rig, 'pistol', 'snowcamo'); ctx.tag?.(bot.ent, '🦌 ' + bot.name, '#ffc93c');
     }
     const sp = SPAWNS.map(q => ({ q, d: Math.hypot(q[0] - ctx.pos.x, q[1] - ctx.pos.z) })).sort((a, b) => b.d - a.d)[Math.floor(Math.random() * 2)].q;
+    bot.ent.rig.ragdollStop();
     bot.pos.set(sp[0], 0, sp[1]); bot.hp = 100; bot.dead = false; bot.ent.root.visible = true; bot.goal = null; bot.seeT = 0; bot.nextShot = 0;
   }
   function tickBot(dt) {
-    if (bot.dead) { if (bot.respawnAt && now() > bot.respawnAt && A.inside) { bot.respawnAt = 0; spawnBot(); } return; }
+    if (bot.dead) {
+      if (bot.ent?.rig.rag) bot.ent.rig.update(dt, bot.pos);   // a ragdoll tovább esik
+      if (bot.respawnAt && now() > bot.respawnAt && A.inside) { bot.respawnAt = 0; spawnBot(); }
+      return;
+    }
     if (!bot.ent) return;
     const S = bot.ent.rig.state, me = ctx.pos;
     const myEye = new THREE.Vector3(me.x, me.y + 1.5, me.z), bEye = bot.pos.clone().add(new THREE.Vector3(0, 1.5, 0));
@@ -539,6 +555,7 @@ export function setupArena(ctx) {
     }
     if (bot.flinch > 0) { bot.flinch -= dt; bot.ent.root.position.y = Math.sin(bot.flinch * 40) * .02; }
   }
+  const RAG_POWER = { awp: 7, pistol: 3.6, knife: 2.4 };
   const lerpA = (a, b, k) => { const d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + d * Math.min(1, k); };
 
   // ---- üzenetek a többiektől
@@ -559,7 +576,14 @@ export function setupArena(ctx) {
     }
     if (m.t === 'kill') {
       const killerName = m.by === ctx.me.id ? ctx.meName : ctx.peers.get(m.by)?.name || 'valaki';
-      if (ent) { ent.dead = true; ent.root.visible = false; setTimeout(() => { ent.dead = false; ent.root.visible = true; }, 3000); }
+      if (ent) {
+        ent.dead = true;
+        const kp = m.by === ctx.me.id ? ctx.pos : ctx.peers.get(m.by)?.root.position;
+        const dir = kp ? ent.root.position.clone().sub(kp).setY(0) : new THREE.Vector3(0, 0, 1);
+        if (dir.lengthSq() < 1e-6) dir.set(0, 0, 1);
+        ent.rig.ragdoll?.({ ground: ent.root.position.y, boxes: COL, dir: dir.normalize(), power: RAG_POWER[m.w] || 3, part: m.hs ? 'head' : 'chest' });
+        clearTimeout(ent.ragT); ent.ragT = setTimeout(() => { ent.dead = false; ent.rig.ragdollStop?.(); }, 3200);
+      }
       if (m.by === ctx.me.id) gotKill(ent?.name || 'valaki', !!m.hs);
       killfeed(killerName, ent?.name || 'valaki', m.w, !!m.hs, m.by === ctx.me.id);
       return true;
@@ -642,19 +666,26 @@ export function setupArena(ctx) {
     }
     // saját fegyver külső nézetben
     ctx.selfRig && holdTP(ctx.selfRig, A.slot, A.slot && ctx.getAv()[A.slot]);
-    if (ctx.selfRig?.__wm) ctx.selfRig.__wm.visible = !fp;
+    if (ctx.selfRig?.__wm) ctx.selfRig.__wm.visible = !fp && !A.dead;
     updDeathFx(dt);
   }
-  // halál: a kamera a földre zuhan, oldalra billen, a gyilkos felé fordul
+  // halál: a kamera a szemből kihátrál, és kívülről mutatja a ragdollként összeeső testet,
+  // aztán lassan a gyilkos felé fordul (a test az előtérben marad)
   function deathCam(cam, pos) {
     if (!A.dead) return false;
-    const t = Math.min(1, A.deathT / .9), e = 1 - Math.pow(1 - t, 3), bounce = t >= 1 ? 0 : Math.sin(t * Math.PI * 3) * (1 - t) * .05;
-    const eyeY = pos.y + 1.6 - e * 1.35 + bounce;
-    cam.position.set(pos.x, eyeY, pos.z);
-    let yaw = A.deathYaw; if (A.killerPos && A.deathT > .8) { const want = Math.atan2(A.killerPos.x - pos.x, A.killerPos.z - pos.z); yaw = lerpA(A.deathYaw, want, Math.min(1, (A.deathT - .8) / 1.2)); }
-    const kd = A.killerPos ? Math.max(1, A.killerPos.distanceTo(pos)) : 4;
-    const look = new THREE.Vector3(pos.x + Math.sin(yaw), eyeY + (A.killerPos && A.deathT > .8 ? (pos.y + 1.1 - eyeY) / kd : -.1), pos.z + Math.cos(yaw));
-    cam.lookAt(look); cam.rotateZ(e * .5);
+    const t = Math.min(1, A.deathT / 1.1), e = t * t * (3 - 2 * t);
+    const c = (ctx.selfRig?.rag?.center() || pos.clone().setY(pos.y + .3)).clone();
+    A.deathEye ||= new THREE.Vector3(pos.x, pos.y + 1.6, pos.z);
+    let yaw = A.deathYaw;
+    if (A.killerPos && A.deathT > 1) { const want = Math.atan2(A.killerPos.x - c.x, A.killerPos.z - c.z); yaw = lerpA(A.deathYaw, want, Math.min(1, (A.deathT - 1) / 1.6)); }
+    const back = new THREE.Vector3(c.x - Math.sin(yaw) * 2.4, c.y + 1.45, c.z - Math.cos(yaw) * 2.4);
+    // ne menjen falba: ha a kamera felé fal van, közelebb jön
+    const to = back.clone().sub(c), L = to.length(); to.normalize();
+    const free = wallDist(c, to, L); if (free < L) back.copy(c).addScaledVector(to, Math.max(.6, free - .2));
+    cam.position.copy(A.deathEye).lerp(back, e);
+    const lookFwd = new THREE.Vector3(A.deathEye.x + Math.sin(A.deathYaw) * 3, A.deathEye.y - .2, A.deathEye.z + Math.cos(A.deathYaw) * 3);
+    cam.lookAt(lookFwd.lerp(c, e));
+    cam.rotateZ(Math.sin(t * Math.PI) * .12);
     return true;
   }
   function updDeathFx() { /* a szürkítés/vignetta CSS-ből jön (body.ar-dead) */ }
