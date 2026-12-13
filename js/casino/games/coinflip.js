@@ -288,6 +288,7 @@ export function mount(root, { me }) {
     await stage.toss(f.result);
     root.querySelector('.cf-hero').classList.remove('tossing');
     const iWon = f.winner === me.id, pot = vsHouse ? f.a_value + Math.floor(f.b_value * .95) : f.a_value + f.b_value;
+    if (f.a === me.id || f.b === me.id) dispatchEvent(new CustomEvent('cz:result', { detail: { win: iWon, big: iWon && pot >= 200000 } }));
     res.hidden = false; res.className = 'cf-result ' + (iWon ? 'win' : 'lose');
     res.innerHTML = `<b>${SIDE[f.result]}!</b><span>${iWon ? `Nyertél: +${fmt(pot)} coin értékben 🎉` : f.winner ? `${esc(f.winner === f.a ? f.a_name : f.b_name)} nyert.` : 'A ház nyert — legközelebb!'}</span>`;
     if (iWon) { stage.burst(0xffe27a); sfx.big(); coinBurst(res, pot); } else { stage.burst(0x8f7bff); sfx.lose(); }

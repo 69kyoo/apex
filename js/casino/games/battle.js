@@ -225,6 +225,7 @@ export function mount(root, { me }) {
       <button type="button" class="bt-btn gold" data-again>🔁 Ugyanez még egyszer</button>`;
     $('#btEnd [data-again]').onclick = async () => { try { const r = await rpc('battle_create', { p_cases: b.cases, p_slots: b.slots }); setBalance(r.balance); openBattle(r); poll(); } catch { /* toast */ } };
     if (iWon && view.mode !== 'replay') { sfx.big(); coinBurst($('#btEnd'), sum); confetti(box); } else if (view.mode !== 'replay') sfx.lose();
+    if (view.mode !== 'replay' && b.seats.some(x => x.uid === me.id)) dispatchEvent(new CustomEvent('cz:result', { detail: { win: iWon, big: iWon && sum >= b.cost * 4 } }));
   }
   function refreshHead() {
     if (!view) return; const box = $('#btModal .bt-box'), b = view.b;
@@ -273,6 +274,7 @@ export function mount(root, { me }) {
     res.innerHTML = `${itemCard(item, 'hit')}<b>${big ? 'Szép húzás! 🎉' : 'Megvan!'}</b><span>${esc(item.name)} · ${RAR[item.rarity]} · ${fmt(item.value)} coin — a leltáradba került</span>
       <div class="bt-hacts"><button type="button" class="bt-go" data-again>Még egy (${fmt(c.price)})</button></div>`;
     if (big) { sfx.big(); confetti(box); } else sfx.win();
+    dispatchEvent(new CustomEvent('cz:result', { detail: { win: big, big: item.value >= c.price * 5 } }));
     res.querySelector('[data-again]').onclick = async () => { if (busy) return; busy = true; try { const r = await rpc('case_open', { p_case: c.id, p_idem: uuid() }); await spinCase(c, r.item); setBalance(r.balance); } catch { /* toast */ } finally { busy = false; } };
   }
 

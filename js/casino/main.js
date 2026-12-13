@@ -17,6 +17,7 @@ import { mountClaudeMonitor } from './claudemonitor.js';
 import { mountNotifications, heartbeat, errorReporter } from '../notify.js';
 import { openCompare } from '../stats.js';
 import { getFxLevel, burst } from '../ui/fx.js';
+import { mountBacsi, bacsiSvg, animateBacsi, QUIPS as BQ } from './bacsi.js?v=3';
 
 const GAMES = {
   battle:    { title: 'Case Battle',     sub: 'Nyiss ládákat a többiek ellen — aki a legtöbbet nyitja, mindent visz!', load: () => import('./games/battle.js') },
@@ -275,11 +276,56 @@ async function loadDaily() {
 }
 const words = (txt, from = 0) => txt.split(' ').map((w, i) => `<span class="w" style="--i:${from + i}">${w}</span>`).join(' ');
 
-let stopClaude = null, stopVault3d = null;
+let stopClaude = null, stopVault3d = null, stopHost = null;
+// a lobbi nagy bácsija: pislog, követi a kurzort, időnként új beszólás; bökésre reagál
+function mountHeroHost() {
+  stopHost?.(); stopHost = null;
+  const fig = $('#vhFig'), bub = $('#vhBub'); if (!fig) return;
+  const host = fig.closest('.vh-host'), svg = fig.querySelector('svg');
+  const stopAnim = animateBacsi(svg);
+  const pool = [...BQ.enter.lobby, ...BQ.poke];
+  let i = 0, moodT = 0;
+  const say = (txt, mood = 'smug') => { bub.textContent = txt; bub.classList.remove('pop'); void bub.offsetWidth; bub.classList.add('pop'); host.dataset.mood = mood; clearTimeout(moodT); moodT = setTimeout(() => { host.dataset.mood = 'idle'; }, 2600); };
+  const t = setInterval(() => { if (!fig.isConnected) { clearInterval(t); return; } say(pool[++i % pool.length], ['smug', 'cheer', 'idle'][i % 3]); }, 8000);
+  fig.addEventListener('click', () => { sfx.tick(); say(BQ.poke[Math.floor(Math.random() * BQ.poke.length)], 'cheer'); });
+  const onRes = e => say(e.detail?.win ? BQ.win[0] : BQ.lose[0], e.detail?.win ? 'shock' : 'smug');
+  addEventListener('cz:result', onRes);
+  setTimeout(() => { host.dataset.mood = 'idle'; }, 2400);
+  stopHost = () => { stopAnim(); clearInterval(t); clearTimeout(moodT); removeEventListener('cz:result', onRes); };
+}
+// ---------------------------------------------------------------- Seszták bácsi (lent balra)
+let bacsi = null;
+function syncBacsi() {
+  const want = S.get('bacsi') !== false;
+  if (want && !bacsi) bacsi = mountBacsi({ getGame: () => location.hash.slice(1) || 'lobby' });
+  if (!want && bacsi) { bacsi.destroy(); bacsi = null; }
+}
+syncBacsi();
+S.on((s, prev) => { if (s.bacsi !== prev.bacsi) syncBacsi(); });
 async function renderLobby() {
   const streak = state?.streak || 0, ready = state?.daily_ready;
   const ls = lv.state, pr = ls ? lvProgress(ls.xp) : null, tier = pr ? lvTier(pr.level) : null;
   view.innerHTML = `
+    <section class="vhero" aria-label="Seszták bácsi kaszinója">
+      <div class="vh-sign"><span class="vh-bulbs" aria-hidden="true"></span><b>Seszták bácsi</b><span>Kaszinója &amp; Jachtklubja</span><small>alapítva: amikor a jacht még csak 30 méteres volt</small></div>
+      <div class="vh-stage">
+        <div class="vh-host" data-mood="cheer">
+          <div class="vh-bub" id="vhBub">${esc(BQ.enter.lobby[0])}</div>
+          <button type="button" class="vh-fig" id="vhFig" aria-label="Seszták bácsi – bökd meg">${bacsiSvg(250)}</button>
+          <div class="vh-podium"><span>A HÁZIGAZDA</span></div>
+        </div>
+        <div class="vh-copy">
+          <span class="vh-kicker">${pr ? `${tier.icon} ${tier.name} rang · ${pr.level}. szint` : '🎩 Nyitva éjjel-nappal · a bácsi ritkán alszik'}</span>
+          <h1 class="vh-h1">Pörgesd el<br><em>a vagyonát!</em></h1>
+          <p class="vh-lead">Seszták bácsi meghívott a villájába. A pezsgő hideg, a csillár arany, a kassza tele. <b>Te csak ne nyúlj semmihez</b> – kivéve a játékokat.</p>
+          <div class="vh-cta">
+            <a class="vbtn gold" href="#" data-jump2="jatekok">🎰 Beszállok a közösbe</a>
+            <a class="vbtn" href="#" data-shop2>🎩 Kiöltözöm (avatar bolt)</a>
+          </div>
+          <p class="vh-fine">Paródia · csak virtuális coin, valódi pénz nincs a dologban · 18+ · A bácsi sértődékeny, de nem harap.</p>
+        </div>
+      </div>
+    </section>
     <section class="hero">
       <div>
         <span class="live"><i></i>${pr ? `${tier.icon} ${tier.name} rang · ${pr.level}. szint` : 'Seszták bácsi már ideges'}</span>
@@ -335,6 +381,7 @@ async function renderLobby() {
     ${S.get('claude') ? '<h2 class="sec-h" id="claude">Claude használat <small>Élő adat a hivatalos Anthropic Admin API-ból – ha nem elérhető, azt is megmondjuk.</small></h2><section class="cm-wrap" id="cmSec" aria-label="Claude használat-monitor"></section>' : ''}
     <p class="foot">Paródia · Csak virtuális coin, valódi pénz nincs a dologban · 18+</p>`;
   stopClaude?.(); stopClaude = mountClaudeMonitor($('#cmSec'));
+  mountHeroHost();
   stopVault3d?.(); stopVault3d = mountVault3D($('#pv3d'));
   view.querySelector('[data-open-themes]')?.addEventListener('click', () => openThemeGallery());
   view.querySelector('[data-cmp2]')?.addEventListener('click', () => openCompare({ api, me, toast, skin: 'casino' }));
@@ -398,13 +445,16 @@ async function renderLobby() {
 
 // ---------------------------------------------------------------- útválasztás
 async function route() {
-  unmount?.(); unmount = null; stopClaude?.(); stopClaude = null; stopVault3d?.(); stopVault3d = null;
+  unmount?.(); unmount = null; stopClaude?.(); stopClaude = null; stopVault3d?.(); stopVault3d = null; stopHost?.(); stopHost = null;
   const id = location.hash.slice(1), g = GAMES[id];
+  document.body.classList.toggle('in-lobby', !g);
+  if (g) setTimeout(() => bacsi?.react('enter', { game: id }), 700);
   room.retrack({ game: g?.title || null });
   scrollTo({ top: 0 });
   if (!g) { await refresh(); renderLobby(); document.title = 'Közös Kaszi · Sesztákkal'; return; }
   document.title = `${g.title} · Közös Kaszi`;
-  view.innerHTML = `<section class="game"><header class="game-head"><h1>${g.title}</h1><p>${g.sub}</p></header></section>`;
+  const gq = BQ.enter[id] || [];
+  view.innerHTML = `<section class="game"><header class="game-head"><h1>${g.title}</h1><p>${g.sub}</p>${gq.length ? `<p class="gh-quip"><i aria-hidden="true">🎩</i>„${esc(gq[Math.floor(Math.random() * gq.length)])}” <span>– Seszták bácsi</span></p>` : ''}</header></section>`;
   const mod = await g.load();
   if (location.hash.slice(1) !== id) return;
   unmount = mod.mount(view.querySelector('.game'), { me, refresh });

@@ -12,6 +12,7 @@ const TAU = Math.PI * 2, R = Math.random;
 const rnd = (a, b) => a + R() * (b - a);
 
 export const THEMES = [
+  { id: 'villa', name: 'Seszták-villa', tag: 'Az új ház', desc: 'Vörös bársony, arany stukkó, kristálycsillár, hulló bankjegyek – és a házigazda mindent lát.', fx: ['#f2c14e', '#b8862b', '#fff4dc', '#c2263d'], prev: 'linear-gradient(135deg,#5a0f1e,#2a0710 60%,#f2c14e 150%)' },
   { id: 'classic', name: 'Seszták Neon', tag: 'Az eredeti', desc: 'Lila éjszaka, lebegő kártyajelek és coinok. A ház klasszikusa.', fx: ['#ff4fa3', '#ffc93c', '#3ef0c8', '#7c5cff', '#4fc3ff'], prev: 'linear-gradient(135deg,#2a1d5c,#140f33 55%,#ff4fa3 140%)' },
   { id: 'void', name: 'Dark Void', tag: 'Mélyfekete csend', desc: 'Szinte teljes sötét, egyetlen hideg fényforrás, lassan sodródó porszemek. Elegáns, prémium, halk.', fx: ['#e5e7eb', '#9ca3af', '#ffffff'], prev: 'radial-gradient(circle at 30% 30%,#2a2a33,#050506 60%)' },
   { id: 'light', name: 'Light Luxury', tag: 'Fehér márvány', desc: 'Tiszta fehér felületek, puha árnyékok, aranyozott élek és finom üveghatás. Mint egy monacói szalon délelőtt.', fx: ['#c9a227', '#e8d7a5', '#ffffff', '#b08d57'], prev: 'linear-gradient(135deg,#ffffff,#f1ece2 55%,#d9c08a)' },
@@ -29,6 +30,69 @@ export const byId = id => THEMES.find(t => t.id === id) || THEMES[0];
 
 // ---------------------------------------------------------------- jelenetek
 const SCENES = {
+  // Seszták-villa: damaszt tapéta, bársonyfüggöny, lengő csillárfények, aranypor, hulló bankjegyek
+  villa(g, W, H, d, q) {
+    const tile = document.createElement('canvas'), ts = Math.round(120 * d); tile.width = tile.height = ts;
+    const tg = tile.getContext('2d');
+    tg.fillStyle = '#3a0913'; tg.fillRect(0, 0, ts, ts);
+    tg.strokeStyle = 'rgba(242,193,78,.10)'; tg.fillStyle = 'rgba(242,193,78,.06)'; tg.lineWidth = 1.4 * d;
+    const fleur = (cx, cy, k) => { tg.save(); tg.translate(cx, cy); tg.scale(k, k);
+      tg.beginPath(); tg.moveTo(0, -30); tg.bezierCurveTo(14, -20, 14, -4, 0, 6); tg.bezierCurveTo(-14, -4, -14, -20, 0, -30); tg.fill(); tg.stroke();
+      tg.beginPath(); tg.moveTo(0, 6); tg.bezierCurveTo(22, 0, 30, 18, 16, 26); tg.moveTo(0, 6); tg.bezierCurveTo(-22, 0, -30, 18, -16, 26); tg.moveTo(-10, 18); tg.lineTo(10, 18); tg.stroke(); tg.restore(); };
+    fleur(ts / 2, ts / 2, d); fleur(0, 0, d * .7); fleur(ts, 0, d * .7); fleur(0, ts, d * .7); fleur(ts, ts, d * .7);
+    const pat = g.createPattern(tile, 'repeat');
+    const dust = Array.from({ length: Math.round(W * H / (14000 * d * d) * q) }, () => ({ x: R() * W, y: R() * H, z: .3 + R(), s: rnd(.8, 2.2) * d, vy: rnd(.04, .16) * d, ph: R() * TAU }));
+    const lamps = [.22, .5, .78].map((x, i) => ({ x, ph: i * 1.7, r: rnd(.28, .36) }));
+    const notes = []; let nextNote = 2000;
+    const curtain = (side, t) => {
+      const cw = Math.min(W * .11, 180 * d), x0 = side < 0 ? 0 : W - cw;
+      for (let i = 0; i < 6; i++) {
+        const fx = x0 + cw * i / 6, sway = Math.sin(t / 2300 + i + side) * 4 * d;
+        const gr = g.createLinearGradient(fx, 0, fx + cw / 6, 0);
+        gr.addColorStop(0, '#2a0510'); gr.addColorStop(.5, i % 2 ? '#8e1426' : '#a61c30'); gr.addColorStop(1, '#2a0510');
+        g.fillStyle = gr; g.beginPath(); g.moveTo(fx, 0); g.lineTo(fx + cw / 6, 0);
+        g.quadraticCurveTo(fx + cw / 6 + sway, H * .6, fx + cw / 6 + sway * 2, H); g.lineTo(fx + sway * 2, H); g.quadraticCurveTo(fx + sway, H * .6, fx, 0); g.fill();
+      }
+      const tx = side < 0 ? cw * .92 : W - cw * .92, ty = H * .48;
+      g.strokeStyle = '#f2c14e'; g.lineWidth = 3 * d; g.beginPath(); g.moveTo(side < 0 ? 0 : W, ty - 30 * d); g.quadraticCurveTo(tx, ty, tx, ty + 10 * d); g.stroke();
+      g.fillStyle = '#f2c14e'; g.beginPath(); g.ellipse(tx, ty + 22 * d, 7 * d, 14 * d, 0, 0, TAU); g.fill();
+      // aranyrojt a tetején
+      g.fillStyle = '#b8862b'; g.fillRect(x0, 0, cw, 10 * d);
+      for (let k = 0; k < cw; k += 8 * d) { g.beginPath(); g.moveTo(x0 + k, 10 * d); g.lineTo(x0 + k + 4 * d, 20 * d); g.lineTo(x0 + k + 8 * d, 10 * d); g.fill(); }
+    };
+    return { draw(t, dt, p) {
+      g.fillStyle = pat; g.save(); g.translate(-p.tx * .02 * d, -p.ty * .02 * d); g.fillRect(-ts, -ts, W + ts * 2, H + ts * 2); g.restore();
+      const v = g.createRadialGradient(W / 2, H * .4, Math.min(W, H) * .2, W / 2, H * .5, Math.max(W, H) * .8);
+      v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(10,0,4,.78)'); g.fillStyle = v; g.fillRect(0, 0, W, H);
+      g.globalCompositeOperation = 'lighter';
+      for (const l of lamps) {
+        const lx = W * l.x + Math.sin(t / 1900 + l.ph) * 26 * d, ly = 40 * d, R2 = Math.max(W, H) * l.r;
+        const gr = g.createRadialGradient(lx, ly, 0, lx, ly, R2);
+        gr.addColorStop(0, 'rgba(255,214,140,.30)'); gr.addColorStop(.35, 'rgba(242,170,80,.10)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = gr; g.fillRect(lx - R2, 0, R2 * 2, R2 * 1.2);
+        for (let k = 0; k < 7; k++) { const a = k / 7 * TAU + t / 3000, sx = lx + Math.cos(a) * 22 * d, sy = ly + 10 * d + Math.sin(a) * 6 * d;
+          g.globalAlpha = .5 + .5 * Math.sin(t / 300 + k * 2 + l.ph); g.fillStyle = '#fff4dc'; g.beginPath(); g.arc(sx, sy, 2 * d, 0, TAU); g.fill(); }
+        g.globalAlpha = 1;
+      }
+      for (const s of dust) {
+        s.y += s.vy * s.z * dt; s.x += Math.sin(t / 1600 + s.ph) * .12 * d * dt; if (s.y > H + 4) { s.y = -4; s.x = R() * W; }
+        g.globalAlpha = (.25 + .35 * s.z) * (.5 + .5 * Math.sin(t / 700 + s.ph)); g.fillStyle = '#f2c14e'; g.fillRect(s.x, s.y, s.s, s.s);
+      }
+      g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+      nextNote -= dt * 16.67;
+      if (nextNote <= 0 && q > .3) { nextNote = rnd(6000, 12000); notes.push({ x: rnd(.15, .85) * W, y: -40 * d, a: R() * TAU, va: rnd(-.03, .03), vy: rnd(.6, 1) * d, ph: R() * TAU, v: [1000, 5000, 10000, 20000][Math.floor(R() * 4)] }); }
+      for (let i = notes.length - 1; i >= 0; i--) {
+        const n = notes[i]; n.y += n.vy * dt; n.a += n.va * dt; const fl = Math.sin(t / 260 + n.ph);
+        g.save(); g.translate(n.x + Math.sin(t / 900 + n.ph) * 40 * d, n.y); g.rotate(n.a); g.scale(1, .55 + .45 * Math.abs(fl));
+        g.globalAlpha = .55; g.fillStyle = n.v >= 10000 ? '#7a5c2e' : '#3d6b4a'; g.fillRect(-36 * d, -17 * d, 72 * d, 34 * d);
+        g.strokeStyle = 'rgba(255,244,220,.6)'; g.lineWidth = 1.5 * d; g.strokeRect(-32 * d, -13 * d, 64 * d, 26 * d);
+        g.fillStyle = '#fff4dc'; g.font = `900 ${12 * d}px Outfit, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(n.v.toLocaleString('hu-HU') + ' Ft', 0, 0);
+        g.restore(); if (n.y > H + 60 * d) notes.splice(i, 1);
+      }
+      g.globalAlpha = 1;
+      curtain(-1, t); curtain(1, t);
+    } };
+  },
   classic(g, W, H, d, q) {
     const COLS = ['#ff4fa3', '#ffc93c', '#3ef0c8', '#7c5cff', '#4fc3ff', '#ff8a3d'], GL = ['♠', '♥', '♦', '♣', '7', '★'];
     const items = Array.from({ length: Math.round(W * H / (26000 * d * d) * q) }, (_, i) => {

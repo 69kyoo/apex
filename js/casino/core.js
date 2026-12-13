@@ -112,6 +112,9 @@ export function banner(stage, win, title, sub = '') {
   b.innerHTML = `<b>${title}</b>${sub ? `<span>${sub}</span>` : ''}`;
   requestAnimationFrame(() => b.classList.add('show'));
   clearTimeout(b._t); b._t = setTimeout(() => b.classList.remove('show'), 2200);
+  // Seszták bácsi (és bárki más) innen tudja meg, mi lett a kör vége
+  const mx = [...String(title + ' ' + sub).matchAll(/(\d+(?:[.,]\d+)?)\s*×/g)].map(m => parseFloat(m[1].replace(',', '.')));
+  dispatchEvent(new CustomEvent('cz:result', { detail: { win: !!win, big: !!win && (mx.some(x => x >= 10) || /NAGY/.test(title)) } }));
 }
 
 // ---------------------------------------------------------------- tét-vezérlő

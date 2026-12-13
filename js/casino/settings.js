@@ -9,7 +9,9 @@ import { api } from '../backend.js';
 import { setFxLevel, elastic, holdToConfirm, burst, esc } from '../ui/fx.js';
 
 export const DEFAULTS = {
-  theme: 'classic', discovered: ['classic'],
+  theme: 'villa', discovered: ['villa', 'classic'],
+  bacsi: true,             // Seszták bácsi, a házigazda (lent balra)
+  villaIntro: false,       // egyszeri átállás az új Seszták-villa témára
   motion: 'full',          // full | calm | off
   fx: 2,                   // 0 ki, 1 visszafogott, 2 teljes (részecskék)
   bgfx: true,              // animált háttér
@@ -45,7 +47,15 @@ export async function sync() {
     const s = await api.rpc('settings_get');
     if (s?.casino && Object.keys(s.casino).length) set({ ...s.casino, discovered: [...new Set([...(state.discovered || []), ...(s.casino.discovered || [])])] }, { persist: false });
     else set({}, { persist: true });   // első alkalom: feltöltjük a helyit
+    // a szerveren tárolt régi beállítás még nem látta a villát: ott is átállunk egyszer
+    if (s?.casino && !s.casino.villaIntro) migrateVilla(true);
   } catch { serverOk = false; }
+  migrateVilla();
+}
+// egyszer mindenki megkapja az új Seszták-villa témát (utána szabadon választhat)
+function migrateVilla(force = false) {
+  if (state.villaIntro && !force) return;
+  set({ theme: 'villa', villaIntro: true, discovered: [...new Set(['villa', ...(state.discovered || [])])] });
 }
 addEventListener('storage', e => { if (e.key === LS && e.newValue) { try { const prev = state; state = { ...DEFAULTS, ...JSON.parse(e.newValue) }; apply(prev); subs.forEach(f => f(state, prev)); } catch {} } });
 
@@ -65,6 +75,7 @@ export function apply(prev = {}) {
   window.__czVolume = state.sound ? Number(state.volume) : 0;
 }
 apply();
+migrateVilla();
 
 // ---------------------------------------------------------------- beállítások panel
 const CATS = [
@@ -109,14 +120,14 @@ const seg = (k, opts) => `<div class="cs-seg">${opts.map(([v, t]) => `<button ty
 const sw = (k, t, d = '') => `<label class="cs-sw"><input type="checkbox" name="${k}" ${state[k] ? 'checked' : ''}><i aria-hidden="true"></i><span>${t}${d ? `<small>${d}</small>` : ''}</span></label>`;
 function body(k) {
   switch (k) {
-    case 'look': return `<button type="button" class="cs-themes" data-themes><span class="cs-tprev" style="background:var(--t-prev, linear-gradient(135deg,#ff4fa3,#7c5cff,#3ef0c8))"></span><span><b>Téma-galéria</b><small>${(state.discovered || []).length} / 11 téma felfedezve · most: ${esc(document.body.dataset.themeName || state.theme)}</small></span><i>→</i></button>
+    case 'look': return `<button type="button" class="cs-themes" data-themes><span class="cs-tprev" style="background:var(--t-prev, linear-gradient(135deg,#ff4fa3,#7c5cff,#3ef0c8))"></span><span><b>Téma-galéria</b><small>${(state.discovered || []).length} / 13 téma felfedezve · most: ${esc(document.body.dataset.themeName || state.theme)}</small></span><i>→</i></button>
       ${sw('compact', 'Tömör lobbi', 'Kisebb hézagok, több fér a képernyőre.')}`;
     case 'anim': return `<p class="cs-l">Animációk mértéke</p>${seg('motion', [['full', 'Teljes'], ['calm', 'Visszafogott'], ['off', 'Kikapcsolva']])}<p class="cs-hint">Visszafogott: rövidebb, lágyabb mozgás. Kikapcsolva: nincs háttér-animáció és részecske.</p>`;
     case 'sound': return `${sw('sound', 'Hangeffektek')}<label class="cs-range"><span>Hangerő</span><input type="range" name="volume" min="0" max="1" step="0.05" value="${state.volume}"></label><button type="button" class="cs-mini" data-test-sound>▶ Próbahang</button>`;
     case 'vfx': return `<p class="cs-l">Részecskék</p>${seg('fx', [[0, 'Ki'], [1, 'Kevés'], [2, 'Sok']])}${sw('bgfx', 'Animált téma-háttér', 'Gyengébb gépen kapcsold ki.')}${sw('cursor', 'Kurzor-fény', 'Egérrel a kurzor körül lágy fény.')}`;
     case 'play': return `${sw('holdBig', 'Nagy tét megerősítése', 'A beállított összeg feletti tét előtt nyomva kell tartani a gombot.')}<label class="cs-range"><span>Határ</span><select name="bigBet">${[10000, 50000, 100000, 500000, 1000000].map(v => `<option value="${v}" ${state.bigBet === v ? 'selected' : ''}>${v.toLocaleString('hu-HU')} coin</option>`).join('')}</select></label>${sw('chatAuto', 'Chat nyitva induláskor')}`;
     case 'a11y': return `${sw('contrast', 'Nagy kontraszt')}${sw('bigText', 'Nagyobb betűk')}${sw('focusRing', 'Erős fókuszkeret', 'Billentyűzetes navigációhoz.')}<p class="cs-hint">A rendszer „csökkentett mozgás” beállítását mindig figyelembe vesszük.</p>`;
-    case 'me': return `${sw('claude', 'Claude használat-monitor a lobbiban')}`;
+    case 'me': return `${sw('bacsi', 'Seszták bácsi beszól', 'A házigazda lent balra figyel, és megjegyzéseket tesz a játékodra.')}${sw('claude', 'Claude használat-monitor a lobbiban')}`;
   }
   return '';
 }
