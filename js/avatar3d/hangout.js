@@ -9,6 +9,7 @@
 // =====================================================================
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { setupHallFX } from './hallfx.js';
 import { api, huError } from '../backend.js';
@@ -19,7 +20,7 @@ import { setupArena, weaponPreview, ARENA } from './weapons.js?v=8';
 import { WEAPON_ITEMS } from './arsenal.js';
 
 const $ = s => document.querySelector(s);
-const HALL = 'assets/models/hall.glb?v=3';
+const HALL = 'assets/models/hall.glb?v=4';   // meshopt-tömörített (tools/blender/hall_bake.py)
 const touch = matchMedia('(pointer: coarse)').matches;
 if (touch) document.body.classList.add('hg-touch');
 
@@ -90,7 +91,7 @@ const screenTex = canvasTex(1024, 552, () => {});
 // ---------------------------------------------------------------- pálya betöltése
 const COL = [];                       // ütközők: THREE.Box3 (világkoordináta)
 const dance = [];
-const gltf = await new GLTFLoader().loadAsync(HALL, e => e.total && bar(.1 + .55 * e.loaded / e.total));
+const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(HALL, e => e.total && bar(.1 + .55 * e.loaded / e.total));
 bar(.7);
 scene.add(gltf.scene);
 gltf.scene.updateMatrixWorld(true);

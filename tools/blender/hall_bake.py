@@ -127,5 +127,6 @@ for m, n in added: m.node_tree.nodes.remove(n)
 for o in list(bpy.data.objects):
     if o.type == 'LIGHT': bpy.data.objects.remove(o, do_unlink=True)
 for o in bake: o.data.uv_layers.active = o.data.uv_layers[0]
-bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_yup=True, export_extras=True, export_texcoords=True)
+bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_yup=True, export_extras=True, export_texcoords=True,
+                          export_meshopt_compression_enable=True, export_meshopt_extension='EXT_meshopt_compression')   # hangout.js: MeshoptDecoder
 print('EXPORTED', OUT)

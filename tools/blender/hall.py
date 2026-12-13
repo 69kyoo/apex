@@ -24,8 +24,8 @@ reset('Csarnok')
 
 HX, HY, HZ = 22.0, 15.0, 8.5          # fél-szélesség, fél-mélység, magasság
 FLOOR = mat('Floor', '#d9d6cf', rough=.55)
-WALL = mat('Wall', '#d7dade', rough=.9)
-WALLD = mat('WallLow', '#9aa1a8', rough=.85)
+WALL = mat('Wall', '#f2ebe1', rough=.9)
+WALLD = mat('WallLow', '#8fd3bf', rough=.85)
 CEIL = mat('Ceiling', '#c9c4bd', rough=.95)
 REDB = mat('RedBeam', '#b3262b', rough=.6, metal=.3)
 GALV = mat('Galv', '#c4c8cc', metal=.9, rough=.35)
@@ -246,8 +246,8 @@ def pallet(x, y, z=0):
     add(box('pl', (1.2, 1.0, .14), (x, y, z + .07), WOOD, bev=.01)); col(x, y, z, z + .14, 1.2, 1.0, 'pallet')
 # parkour: raklap → láda → ládatorony → kemence teteje (2.2 m) → polc teteje
 pallet(-2.4, -6.6); crate(-2.4, -6.6, .14, .7)
-crate(-3.6, -6.9, 0, .9); crate(-3.6, -6.9, .9, .9)
-crate(-4.6, -7.5, 0, .9); crate(-4.6, -7.5, .9, .9)
+crate(-3.6, -6.9, 0, .9, mat('CratePink', '#ff9fbf', rough=.7)); crate(-3.6, -6.9, .9, .9, mat('CrateMint', '#9fe3c4', rough=.7))
+crate(-4.6, -7.5, 0, .9, mat('CrateSky', '#9fcfff', rough=.7)); crate(-4.6, -7.5, .9, .9, mat('CrateLemon', '#ffe68a', rough=.7))
 pallet(-8, 4.5); crate(-8, 4.5, .14, 1.0); pallet(-9.4, 4.5); pallet(-9.4, 4.5, .14)
 
 # ---------------------------------------------------------------- pihenősarok (hangout)
@@ -299,9 +299,179 @@ for sx in (-1, 1):
 add(ico('disco', .45, (11, 1, 4.3), mat('Mirror', '#e8ecf4', metal=1, rough=.05), sub=2))
 add(cyl('dw', .01, HZ - 4.7, (11, 1, (HZ + 4.7) / 2), GALV, seg=4))
 
+
+# ---------------------------------------------------------------- CUKI DÍSZLET
+# (pasztell színek, szivárvány-falfestmény, zászlófüzérek, lufik, izzósor,
+#  lampionok, babzsákok, plüssmaci, gumilabda-automata, játékgép, gömbbokrok)
+# Szabadon marad: kezdőhely (6.5, 9), aréna (x 4.6–21.4, y -6.2…-14.6),
+# fenyőfa (2.2, 10.6), tánctér (11, 1), a lámpák alatti fénysugarak.
+PASTEL = ['#ff8fab', '#ffc46b', '#fff07a', '#8fe3a8', '#7cc7ff', '#b79cff']
+PM = [mat('Pastel%d' % i, c, rough=.55) for i, c in enumerate(PASTEL)]
+GLOSS = [mat('Balloon%d' % i, c, rough=.18) for i, c in enumerate(PASTEL)]
+BULB = [mat('Bulb%d' % i, c, emit=c, strength=4) for i, c in enumerate(('#ffd27a', '#ff8fb8', '#8fd8ff', '#b6ff9a'))]
+STRING = mat('String', '#f7f3ee', rough=.8)
+FUR = mat('Fur', '#c98d5a', rough=1)
+FURL = mat('FurLight', '#f1d2b0', rough=1)
+NOSE = mat('BearNose', '#3a2418', rough=.4)
+CLOUD = mat('Cloud', '#ffffff', rough=.9)
+def sag(a, b, t, d):
+    a, b = Vector(a), Vector(b)
+    p = a.lerp(b, t); p.z -= d * 4 * t * (1 - t); return p
+def rope(a, b, d, r=.012, n=14, m=STRING):
+    pts = [sag(a, b, k / n, d) for k in range(n + 1)]
+    for p, q in zip(pts, pts[1:]):
+        dd = q - p; c = cyl('rope', r, dd.length + .01, (0, 0, 0), m, seg=5)
+        c.data.transform(dd.to_track_quat('Z', 'Y').to_matrix().to_4x4()); c.data.transform(Matrix.Translation((p + q) / 2)); add(c)
+def bunting(a, b, d=.7, n=None):
+    """zászlófüzér: zsinór + lefelé lógó háromszögek, szivárványsorrendben"""
+    rope(a, b, d)
+    L = (Vector(b) - Vector(a)).length; n = n or int(L / .55)
+    ang = math.atan2(b[1] - a[1], b[0] - a[0])
+    for k in range(1, n):
+        p = sag(a, b, k / n, d)
+        t = poly('flag', [(-.17, 0), (.17, 0), (0, -.36)], .012, material=PM[k % 6], plane='XZ')
+        xform(t, rot=(0, 0, ang)); xform(t, loc=p); add(t)
+def balloon(x, y, z, m, s=1):
+    b = ico('balloon', .26 * s, (x, y, z), m, sub=3, scale=(1, 1, 1.18)); add(b)
+    add(cyl('knot', .035 * s, .06, (x, y, z - .3 * s), m, seg=6, r2=.01))
+    return Vector((x, y, z - .33 * s))
+def balloons(x, y, z0=1.0, seed=0):
+    rnd = random.Random(seed)
+    for k in range(5):
+        a = k / 5 * 2 * math.pi + rnd.random()
+        top = Vector((x + math.cos(a) * .42, y + math.sin(a) * .42, 2.5 + rnd.random() * .7))
+        bot = balloon(top.x, top.y, top.z, GLOSS[(k + seed) % 6], .9 + rnd.random() * .25)
+        dd = bot - Vector((x, y, z0)); c = cyl('str', .005, dd.length, (0, 0, 0), STRING, seg=4)
+        c.data.transform(dd.to_track_quat('Z', 'Y').to_matrix().to_4x4()); c.data.transform(Matrix.Translation((bot + Vector((x, y, z0))) / 2)); add(c)
+def fairy(a, b, d=.35, n=None):
+    rope(a, b, d, r=.008, m=DARK2)
+    L = (Vector(b) - Vector(a)).length; n = n or int(L / .45)
+    for k in range(1, n):
+        p = sag(a, b, k / n, d)
+        add(ico('bulb', .045, (p.x, p.y, p.z - .06), BULB[k % 4], sub=1, scale=(1, 1, 1.3)))
+def blob(name, r, loc, m, scale=(1, 1, 1)):
+    return add(ico(name, r, loc, m, sub=2, scale=scale))
+
+# zászlófüzérek: az oszlopsorok mentén és keresztben a tánctér fölött
+for y in (-10.5, 10.5):
+    for x0, x1 in ((-14, -7), (-7, 0), (0, 7), (7, 14)):
+        bunting((x0, y, 4.3), (x1, y, 4.3), .9)
+for a, b in (((7, 10.5, 4.3), (14, -10.5, 4.3)), ((14, 10.5, 4.3), (7, -10.5, 4.3)), ((-HX + .2, 0, 4.0), (-14, 10.5, 4.3))):
+    bunting(a, b, 1.2)
+# lufifürtök az oszlopok tövénél (nem az aréna-oldal oszlopain a lövöldözés miatt is jól látszanak)
+for i, (x, y) in enumerate(((x, y) for x in (-14, -7, 0, 7, 14) for y in (-10.5, 10.5))):
+    balloons(x + .3, y + (.3 if y > 0 else -.3), 1.0, i)
+# színes izzósor a falak mentén
+for x0 in range(-21, 21, 6):
+    for y in (HY - .25, -HY + .25):
+        fairy((x0, y, 3.4), (x0 + 6, y, 3.4))
+for y0 in range(-14, 14, 7):
+    for x in (HX - .25, -HX + .25):
+        if -8.6 < y0 + 3.5 < -3.4: continue      # a kapu fölött nem
+        fairy((x, y0, 3.4), (x, y0 + 7, 3.4))
+# lampionok a tánctér fölött
+for i, (x, y) in enumerate(((8.6, -1.4), (13.4, -1.4), (8.6, 3.4), (13.4, 3.4), (11, -1.8), (11, 3.8))):
+    z = 3.7 + (i % 3) * .2
+    m = mat('Lantern%d' % i, PASTEL[i % 6], emit=PASTEL[i % 6], strength=1.6)
+    add(ico('lant', .32, (x, y, z), m, sub=2, scale=(1, 1, .85)))
+    for zz in (z - .27, z + .27): add(cyl('lr', .14, .05, (x, y, zz), DARK2, seg=12))
+    add(cyl('lw', .006, HZ - z - .3, (x, y, (HZ + z + .3) / 2), STRING, seg=4))
+# szivárvány-falfestmény az északi falon, felhőkkel
+RX, RY, RZ = -3.0, HY - .02, 1.6
+for k, c in enumerate(PASTEL[::-1]):
+    R = 1.4 + k * .26
+    t = torus('rain', R, .13, (0, 0, 0), mat('Rain%d' % k, c, rough=.7), seg=40, rot=(math.pi / 2, 0, 0))
+    bm_ = t.data
+    # alsó fele le: csak a felső félkör marad
+    import bmesh as _bm
+    b2 = _bm.new(); b2.from_mesh(bm_)
+    _bm.ops.delete(b2, geom=[v for v in b2.verts if v.co.z < -.02], context='VERTS')
+    b2.to_mesh(bm_); b2.free()
+    xform(t, scale=(1, .25, 1)); xform(t, loc=(RX, RY - .05, RZ)); add(t)
+for sx in (-1, 1):
+    for dx, dz, r in ((0, 0, .42), (.4, -.08, .32), (-.38, -.1, .3), (.15, .25, .3)):
+        blob('cloud', r, (RX + sx * 2.25 + dx, RY - .12, RZ + .05 + dz), CLOUD, scale=(1, .35, .85))
+# csillagok és szívek a déli falon
+for i in range(14):
+    x = -19 + i * 2.9; z = 3.2 + (i % 3) * .9
+    if i % 2:
+        pts = [(math.cos(math.pi / 2 + k * math.pi / 5) * (.45 if k % 2 == 0 else .2), math.sin(math.pi / 2 + k * math.pi / 5) * (.45 if k % 2 == 0 else .2)) for k in range(10)]
+    else:
+        pts = [((16 * math.sin(t) ** 3) / 40, (13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t)) / 40) for t in (k / 24 * 2 * math.pi for k in range(24))]
+    o = poly('wallart', [(x + u, z + w) for u, w in pts], .03, material=PM[i % 6], plane='XZ', offset=-HY + .03); add(o)
+
+# kerek, csíkos szőnyeg a pihenőben
+for k, (r, c) in enumerate(((2.3, '#ffd8e4'), (1.8, '#ffeab0'), (1.3, '#c8f0d8'), (.8, '#d6e6ff'))):
+    add(cyl('rrug', r, .012, (HXZ + .4, 9.6, .012 + k * .002), mat('RugRing%d' % k, c, rough=1), seg=40))
+# babzsákok
+for i, (x, y) in enumerate(((19.2, 6.9), (9.4, 6.9), (17.6, 13.9))):
+    bm_ = mat('Bean%d' % i, PASTEL[(i * 2 + 1) % 6], rough=.8)
+    blob('bean', .55, (x, y, .32), bm_, scale=(1, 1, .6))
+    blob('beanTop', .36, (x + .1, y + .12, .58), bm_, scale=(1, 1, .55))
+    col(x, y, 0, .55, .95, .95, 'bean')
+# nagy plüssmaci a sarokban (ül)
+def bear(x, y, s=1.0, rot=0):
+    g = [ico('b', .55 * s, (0, 0, .55 * s), FUR, sub=2, scale=(1, .9, 1.05)),
+         ico('b', .2 * s * 1.4, (0, -.42 * s, .5 * s), FURL, sub=2, scale=(1, .45, 1.1)),
+         ico('b', .42 * s, (0, 0, 1.38 * s), FUR, sub=2),
+         ico('b', .18 * s, (0, -.34 * s, 1.3 * s), FURL, sub=2, scale=(1.1, .8, .85)),
+         ico('b', .055 * s, (0, -.5 * s, 1.36 * s), NOSE, sub=1, scale=(1.3, 1, 1)),
+         ico('b', .045 * s, (.15 * s, -.37 * s, 1.5 * s), NOSE, sub=1),
+         ico('b', .045 * s, (-.15 * s, -.37 * s, 1.5 * s), NOSE, sub=1),
+         ico('b', .07 * s, (.24 * s, -.32 * s, 1.32 * s), mat('BearBlush', '#ff9fb4', rough=1), sub=1, scale=(1, .5, .7)),
+         ico('b', .07 * s, (-.24 * s, -.32 * s, 1.32 * s), mat('BearBlush', '#ff9fb4', rough=1), sub=1, scale=(1, .5, .7))]
+    for sx in (-1, 1):
+        g.append(ico('b', .16 * s, (sx * .3 * s, 0, 1.72 * s), FUR, sub=2, scale=(1, .6, 1)))
+        g.append(ico('b', .09 * s, (sx * .3 * s, -.07 * s, 1.72 * s), FURL, sub=1, scale=(1, .5, 1)))
+        g.append(ico('b', .19 * s, (sx * .52 * s, -.15 * s, .78 * s), FUR, sub=2, scale=(.8, .8, 1.5)))
+        g.append(ico('b', .22 * s, (sx * .3 * s, -.55 * s, .2 * s), FUR, sub=2, scale=(.9, 1.4, .8)))
+        g.append(ico('b', .12 * s, (sx * .3 * s, -.83 * s, .22 * s), FURL, sub=1, scale=(1, .3, 1)))
+    g.append(poly('bow', [(-.22 * s, .0), (0, .06 * s), (.22 * s, 0), (.22 * s, .2 * s), (0, .12 * s), (-.22 * s, .2 * s)], .06 * s, material=PM[0], plane='XZ', offset=-.42 * s))
+    xform(g[-1], loc=(0, 0, .95 * s))
+    for o in g: xform(o, rot=(0, 0, rot)); xform(o, loc=(x, y, 0)); add(o)
+    col(x, y, 0, 1.0 * s, 1.1 * s, 1.1 * s, 'bear')
+bear(20.6, 9.4, 1.0, math.pi / 2)
+bear(-20.6, 13.6, .7, -math.pi / 2 - .4)
+# gumilabda-automata a pult mellett
+GX, GY = 9.4, 14.25
+add(cyl('gb', .2, .8, (GX, GY, .4), PM[0], seg=16, r2=.16))
+add(cyl('gbt', .24, .08, (GX, GY, .84), mat('Chrome', '#e6e9ef', metal=1, rough=.12), seg=16))
+add(ico('gbg', .34, (GX, GY, 1.2), mat('GumGlass', '#e8f6ff', rough=.05, alpha=.35), sub=2))
+rnd = random.Random(7)
+for k in range(26):
+    a = rnd.random() * 6.283; r = rnd.random() * .22; z = .95 + rnd.random() * .4
+    if (Vector((math.cos(a) * r, math.sin(a) * r, z - 1.2))).length < .27:
+        add(ico('gum', .06, (GX + math.cos(a) * r, GY + math.sin(a) * r, z), GLOSS[k % 6], sub=1))
+add(ico('gbl', .08, (GX, GY, 1.56), PM[0], sub=1))
+col(GX, GY, 0, 1.55, .5, .5, 'gumball')
+# játékgép (árkád)
+AX, AY = 19.4, 14.35
+add(box('arc', (.9, .8, 1.9), (AX, AY, .95), PM[5], bev=.05))
+add(box('arcs', (.7, .05, .5), (AX, AY - .41, 1.45), mat('ArcadeScreen', '#5be3ff', emit='#7fe9ff', strength=2.2), bev=.01))
+add(box('arcp', (.86, .35, .1), (AX, AY - .52, 1.0), DARK2, bev=.03, rot=(.35, 0, 0)))
+add(cyl('joy', .02, .14, (AX - .2, AY - .55, 1.1), DARK2, seg=6)); add(ico('joyb', .045, (AX - .2, AY - .55, 1.18), PM[0], sub=1))
+for k, m in enumerate((PM[1], PM[3], PM[4])): add(cyl('ab', .035, .03, (AX + .05 + k * .1, AY - .57, 1.07), m, seg=10))
+add(box('arcm', (.9, .1, .22), (AX, AY - .36, 1.83), mat('ArcadeTop', '#ffe066', emit='#ffd94a', strength=1.5), bev=.02))
+col(AX, AY, 0, 1.9, .9, .8, 'arcade')
+# gömbbokrok cserépben (a gyártósorok végén, a falak mentén)
+for i, (x, y) in enumerate(((-21.2, 7.2), (-21.2, -13.8), (-12.5, 14.2), (3.8, 14.2), (21.2, -1.5), (3.8, -14.2))):
+    add(cyl('tpot', .3, .5, (x, y, .25), PM[i % 6], seg=14, r2=.24))
+    add(cyl('ttr', .05, .5, (x, y, .7), mat('Trunk', '#7a5234', rough=.9), seg=6))
+    blob('bush', .45, (x, y, 1.25), PLANT)
+    for k in range(5):
+        a = k / 5 * 6.283 + i
+        add(ico('flower', .06, (x + math.cos(a) * .36, y + math.sin(a) * .36, 1.28 + math.sin(a * 2) * .15), GLOSS[(k + i) % 6], sub=1))
+    col(x, y, 0, 1.7, .6, .6, 'bush')
+# a parkour-ládák egy része pasztell
+
 # ---------------------------------------------------------------- összevonás és export
 # a sima geometriát anyagonként egy objektumba vonjuk össze (kevesebb rajzolási hívás)
 hall = join(OBJS, 'Hall')
+# a gömbölyű díszek (lufi, lampion, maci, felhő, babzsák, bokor) simított árnyalást kapnak
+SMOOTH = ('Balloon', 'Lantern', 'Fur', 'Bear', 'Cloud', 'Bean', 'Plant', 'Gum', 'Bulb')
+for p_ in hall.data.polygons:
+    m_ = hall.data.materials[p_.material_index]
+    if m_ and m_.name.startswith(SMOOTH): p_.use_smooth = True
 for o in COLS: o.display_type = 'WIRE'
 if PREV:
     sc = lib.SCN

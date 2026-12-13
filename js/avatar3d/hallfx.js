@@ -12,8 +12,8 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-const LM_URL = 'assets/models/hall_lm.jpg?v=2';
-export const LM_SCALE = 9.40;                 // lm_encode.py kiírja
+const LM_URL = 'assets/models/hall_lm.jpg?v=3';
+export const LM_SCALE = 11.24;                 // lm_encode.py kiírja
 const LM_GAIN = .13;
 // lámpák (Blender: x, y, z=4.95) → three: (x, 4.95, -y)
 const LAMPS = []; for (const y of [-9, -3, 3, 9]) for (let x = -18; x <= 18; x += 6) LAMPS.push(new THREE.Vector3(x, 4.95, -y));

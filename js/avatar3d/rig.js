@@ -17,7 +17,10 @@ import { captureRef, buildAllMoves, IDLE_MOVES } from './moves.js';
 import { createRagdoll } from './ragdoll.js';
 const moveCache = {};   // nemenként: saját mozdulatok (moves.js) klipjei
 
-const V = 'v=3';   // char_*.glb: tools/blender/detail.py utómenet (simítás, redők, meshopt)
+const V = 'v=4';   // char_*.glb: tools/blender/detail.py + cute.py utómenet (cuki arányok, meshopt)
+// a cute.py ugyanezekkel a szorzókkal nagyította a testrészeket a csukló körül → a kiegészítők is így kerülnek fel
+const CHIBI = { Head: [1.58, 1.58, 1.58], hand_l: [1.12, 1.12, 1.12], hand_r: [1.12, 1.12, 1.12], foot_l: [1.16, 1, 1.16], foot_r: [1.16, 1, 1.16] };
+const _m1 = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _p = new THREE.Vector3();
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const cache = {};
 const load = url => (cache[url] ||= loader.loadAsync(url));
@@ -287,6 +290,8 @@ export async function buildAvatar(av, { shadow = true } = {}) {
     const f = new THREE.Vector3(), b = new THREE.Vector3();
     rig.bones.foot_l.getWorldPosition(f); rig.bones.ball_l.getWorldPosition(b);
     model.rotation.y = b.z < f.z ? Math.PI : 0;
+    // az animációk medence-magassága kb. 6 cm-rel a padló alá vinné a cipőt (a vastag talp eltűnne)
+    model.position.y = .055;
     body.add(model);
     rig.mixer = new THREE.AnimationMixer(model);
     rig.actions = {}; rig.cur = null;
@@ -317,7 +322,13 @@ export async function buildAvatar(av, { shadow = true } = {}) {
       const boneName = p.userData.bone, bone = rig.bones[boneName], inv = boneName && boneRestInv(gltf, boneName);
       if (!bone || !inv) continue;
       const h = new THREE.Group(); inv.decompose(h.position, h.quaternion, h.scale);
-      const o = p.clone(true); h.add(o); bone.add(h); rig.parts.push(h);
+      const o = p.clone(true);
+      const sc = CHIBI[boneName];
+      if (sc) {   // a csukló (a csont nyugalmi helye) körül nagyítjuk, mint a testet
+        _p.setFromMatrixPosition(_m1.copy(inv).invert());
+        o.applyMatrix4(_m1.makeTranslation(_p.x, _p.y, _p.z).multiply(_m2.makeScale(...sc)).multiply(_m2.clone().makeTranslation(-_p.x, -_p.y, -_p.z)));
+      }
+      h.add(o); bone.add(h); rig.parts.push(h);
       o.userData.base = o.quaternion.clone();
       o.traverse(n => {
         if (n.userData.fx === 'flame') { const f = flame(id === 'rocket' ? .8 : 1.25); n.add(f); rig.fx.push(f); rig.flames.push(f); }
