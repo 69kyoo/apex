@@ -14,6 +14,9 @@ import { setupHallFX } from './hallfx.js';
 import { api, huError } from '../backend.js';
 import { buildAvatar, loadAvatarLib } from './rig.js';
 import { EMOTES, ITEMS, ACTION_NAMES, RARITY_COLOR, normAv } from './catalog.js';
+import { cfg, onCfg, keyName, drawCross, openSettings, closeSettings, settingsOpen, QUALITY_PRESET } from './settings.js?v=2';
+import { setupArena, weaponPreview, ARENA } from './weapons.js?v=7';
+import { WEAPON_ITEMS } from './arsenal.js';
 
 const $ = s => document.querySelector(s);
 const HALL = 'assets/models/hall.glb?v=3';
@@ -260,13 +263,14 @@ function buildTree() {
 const tree = buildTree();
 // halk hóesés a csarnokban (a kamera körül, mintha a tetőablakon szállingózna)
 const SNOW_N = touch ? 260 : 600;
-const snowGeo = new THREE.BufferGeometry(), snowArr = new Float32Array(SNOW_N * 3);
-for (let i = 0; i < SNOW_N; i++) snowArr.set([(Math.random() - .5) * 24, Math.random() * 7.5, (Math.random() - .5) * 24], i * 3);
+const SNOW_MAX = SNOW_N * 2; let snowCount = SNOW_N;
+const snowGeo = new THREE.BufferGeometry(), snowArr = new Float32Array(SNOW_MAX * 3);
+for (let i = 0; i < SNOW_MAX; i++) snowArr.set([(Math.random() - .5) * 24, Math.random() * 7.5, (Math.random() - .5) * 24], i * 3);
 snowGeo.setAttribute('position', new THREE.BufferAttribute(snowArr, 3));
 const snow = new THREE.Points(snowGeo, new THREE.PointsMaterial({ map: flakeTex, size: .07, transparent: true, opacity: .8, depthWrite: false }));
 snow.frustumCulled = false; scene.add(snow);
 function tickSnow(dt, t) {
-  for (let i = 0; i < SNOW_N; i++) {
+  for (let i = 0; i < snowCount; i++) {
     let x = snowArr[i * 3], y = snowArr[i * 3 + 1] - dt * (.45 + (i % 7) * .06), z = snowArr[i * 3 + 2];
     x += Math.sin(t * .7 + i) * dt * .15;
     if (y < 0) { y = 7.5; x = pos.x + (Math.random() - .5) * 24; z = pos.z + (Math.random() - .5) * 24; }
@@ -286,42 +290,54 @@ const keys = new Set();
 let emote = null, sitting = false, chatOpen = false, walkToggle = false, duckTouch = false, uiOpen = false;
 let jumpBuf = 0;
 player.root.rotation.y = yaw;
-const typing = () => chatOpen || uiOpen;
+const typing = () => chatOpen || uiOpen || settingsOpen();
+const actOf = code => Object.keys(cfg.keys).find(a => cfg.keys[a] === code);
+let arena = null;            // harcrendszer (weapons.js), a betöltés végén jön létre
 
-addEventListener('keydown', e => {
-  if (chatOpen) return;
-  if (e.code === 'Tab') { e.preventDefault(); if (!uiOpen) showBoard(true); return; }
-  if (uiOpen) { if (e.code === 'Escape') closeTrade(true); return; }
-  if (e.code === 'KeyT' || e.code === 'Enter') { e.preventDefault(); openChat(); return; }
-  if (e.code === 'KeyH') { $('#help').classList.toggle('min'); return; }
-  if (e.code === 'KeyV' && !e.repeat) { setView(!fp); return; }
-  if (e.code === 'KeyE' && !e.repeat) { useKey(); return; }
-  if (e.code === 'KeyB' && !e.repeat) { openWheel(); return; }
-  const em = EMOTES.find(x => x[3] === e.key); if (em) { doEmote(em[0]); return; }
-  if (['Space', 'ArrowUp', 'ArrowDown', 'AltLeft', 'AltRight', 'ControlLeft'].includes(e.code)) e.preventDefault();
-  if (e.code === 'Space' && !e.repeat) jumpBuf = .05;
-  keys.add(e.code);
-});
-addEventListener('keyup', e => {
-  keys.delete(e.code);
-  if (e.code === 'Tab') showBoard(false);
-  if (e.code === 'KeyB') closeWheel(true);
-});
-addEventListener('blur', () => { keys.clear(); showBoard(false); closeWheel(false); });
+function press(code, e) {
+  const a = actOf(code), rep = e?.repeat;
+  if (a === 'board') { e?.preventDefault(); if (!uiOpen) showBoard(true); return; }
+  if (uiOpen) { if (code === 'Escape') closeTrade(true); return; }
+  if (a === 'settings' && !rep) { openSet(); return; }
+  if (a === 'chat' || code === 'Enter') { e?.preventDefault(); openChat(); return; }
+  if (a === 'help') { $('#help').classList.toggle('min'); return; }
+  if (a === 'view' && !rep) { setView(!fp); return; }
+  if (a === 'use' && !rep) { useKey(); return; }
+  if (a === 'wheel' && !rep) { openWheel(); return; }
+  if (a && !rep && arena?.action(a, true)) { e?.preventDefault(); keys.add(code); return; }
+  const em = e && EMOTES.find(x => x[3] === e.key); if (em && !arena?.inside) { doEmote(em[0]); return; }
+  if (['Space', 'ArrowUp', 'ArrowDown', 'AltLeft', 'AltRight', 'ControlLeft', 'Tab'].includes(code) || a) e?.preventDefault();
+  if (a === 'jump' && !rep) jumpBuf = .05;
+  keys.add(code);
+}
+function unpress(code) {
+  keys.delete(code); const a = actOf(code);
+  if (a === 'board') showBoard(false);
+  if (a === 'wheel') closeWheel(true);
+  if (a) arena?.release(a);
+}
+addEventListener('keydown', e => { if (chatOpen || settingsOpen()) return; press(e.code, e); });
+addEventListener('keyup', e => unpress(e.code));
+// egérgombok is köthetők (Mouse0 = bal, Mouse2 = jobb …), de csak befogott egérnél
+canvas.addEventListener('mousedown', e => { if (document.pointerLockElement !== canvas || typing()) return; e.preventDefault(); press('Mouse' + e.button, e); });
+addEventListener('mouseup', e => { if (keys.has('Mouse' + e.button)) unpress('Mouse' + e.button); });
+addEventListener('blur', () => { keys.clear(); showBoard(false); closeWheel(false); arena?.release('fire'); });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 
 // egér: pointer lock (kattintásra), különben húzással forgat
 function lockPointer() { try { const r = canvas.requestPointerLock?.(); r?.catch?.(() => {}); } catch { /* beágyazott nézetben nem engedélyezett: marad a húzás */ } }
 canvas.addEventListener('click', () => { if (!touch && !typing() && document.pointerLockElement !== canvas) lockPointer(); });
+$('#hgSet')?.addEventListener('click', () => openSet());
 document.addEventListener('pointerlockchange', () => document.body.classList.toggle('hg-locked', document.pointerLockElement === canvas));
 let drag = null;
 canvas.addEventListener('pointerdown', e => { if (touch && e.pointerType === 'touch' && e.clientX < innerWidth * .45) return; if (e.button === 2) return; drag = { x: e.clientX, y: e.clientY, id: e.pointerId }; });
 addEventListener('pointerup', e => { if (drag?.id === e.pointerId) drag = null; });
 let lookDX = 0, sway = 0;
-const SENS = Number(localStorage.getItem('apex-hg-sens')) || .0019;
+// érzékenység: CS-skála (1,9 → 0,0019 rad/px); távcsőben a nagyítással arányosan lassabb
+const sensK = () => cfg.sens / 1000 * (arena?.zoomFov() ? arena.zoomFov() / cfg.fov * cfg.zoomSens : 1);
 addEventListener('pointermove', e => {
   if (wheel.open) { wheelMove(e.movementX, e.movementY, e); return; }
-  if (document.pointerLockElement === canvas) { look(e.movementX, e.movementY, SENS); return; }
+  if (document.pointerLockElement === canvas) { look(e.movementX, e.movementY * (cfg.invertY ? -1 : 1), sensK()); return; }
   if (drag && drag.id === e.pointerId) { look(e.clientX - drag.x, e.clientY - drag.y, touch ? .006 : .004); drag.x = e.clientX; drag.y = e.clientY; }
 });
 function look(dx, dy, k) {
@@ -331,6 +347,7 @@ function look(dx, dy, k) {
 // görgő: belső nézetben UGRÁS (mint CS-ben), külső nézetben zoom
 canvas.addEventListener('wheel', e => {
   e.preventDefault();
+  if (arena?.dead) return;
   if (fp && !emoteCam()) { jumpBuf = .05; return; }
   camDist = Math.max(1.8, Math.min(9, camDist * (e.deltaY > 0 ? 1.1 : .9)));
 }, { passive: false });
@@ -500,10 +517,13 @@ function onMsg(m) {
   if (!peers.has(m.id)) { ensurePeer(m.id); if (m.t !== 'st') return; }
   const ent = peers.get(m.id); if (!ent) return;
   ent.last = performance.now();
+  if (arena?.onMsg(m, ent)) return;
   if (m.t === 'st' && Array.isArray(m.p)) {
     ent.target.set(+m.p[0] || 0, +m.p[1] || 0, +m.p[2] || 0); ent.yaw = +m.r || 0;
     ent.st = { s: Math.min(1.3, +m.s || 0), a: !!m.a, sit: !!m.sit, c: !!m.c, e: typeof m.e === 'string' ? m.e.slice(0, 20) : null };
     if (!ent.placed) { ent.root.position.copy(ent.target); ent.placed = true; }
+    const w = ['knife', 'pistol', 'awp'].includes(m.w) ? m.w : null;
+    if (w !== (ent.wslot ?? null)) { ent.wslot = w; arena?.holdTP(ent.rig, w, ent.av?.[w]); }
   }
   if (m.t === 'say' && typeof m.m === 'string') say(ent, m.m.slice(0, 140));
   if (m.t === 'emo' && typeof m.e === 'string') { ent.rig.state.emoteT = 0; }
@@ -705,21 +725,25 @@ function drawRadar() {
   radar.clearRect(0, 0, W, W);
   radar.save(); radar.beginPath(); radar.arc(c, c, c - 2, 0, Math.PI * 2); radar.clip();
   radar.fillStyle = 'rgba(12,20,16,.72)'; radar.fillRect(0, 0, W, W);
-  radar.translate(c, c); radar.rotate(camYaw); radar.translate(-pos.x * s, -pos.z * s);
+  const ry = cfg.radarRotate ? camYaw : Math.PI;
+  radar.translate(c, c); radar.rotate(ry); radar.translate(-pos.x * s, -pos.z * s);
+  radar.fillStyle = 'rgba(232,52,78,.16)'; radar.strokeStyle = 'rgba(255,90,110,.75)'; radar.lineWidth = 2;
+  radar.fillRect(ARENA.x0 * s, ARENA.z0 * s, (ARENA.x1 - ARENA.x0) * s, (ARENA.z1 - ARENA.z0) * s); radar.strokeRect(ARENA.x0 * s, ARENA.z0 * s, (ARENA.x1 - ARENA.x0) * s, (ARENA.z1 - ARENA.z0) * s);
   radar.fillStyle = 'rgba(190,230,210,.28)'; radar.strokeStyle = 'rgba(220,255,240,.45)'; radar.lineWidth = 1;
   for (const b of walls) { if (Math.abs(b.min.x - pos.x) > 30 && Math.abs(b.max.x - pos.x) > 30) continue; radar.fillRect(b.min.x * s, b.min.z * s, (b.max.x - b.min.x) * s, (b.max.z - b.min.z) * s); }
   // fenyőfa
   radar.fillStyle = '#3ef08a'; radar.font = '14px sans-serif'; radar.textAlign = 'center'; radar.textBaseline = 'middle';
-  radar.save(); radar.translate(TREE.x * s, TREE.z * s); radar.rotate(-camYaw); radar.fillText('🎄', 0, 0); radar.restore();
+  radar.save(); radar.translate(TREE.x * s, TREE.z * s); radar.rotate(-ry); radar.fillText('🎄', 0, 0); radar.restore();
   const dot = (p, col, big) => { radar.beginPath(); radar.arc(p.x * s, p.z * s, big ? 5 : 4, 0, Math.PI * 2); radar.fillStyle = col; radar.fill(); radar.strokeStyle = 'rgba(0,0,0,.6)'; radar.lineWidth = 1.5; radar.stroke(); };
   for (const p of peers.values()) dot(p.root.position, '#4fc3ff');
   for (const b of bots) dot(b.root.position, trade.with === b.id ? '#3ef0c8' : '#ffc93c');
+  if (arena && !arena.bot.dead && arena.bot.ent && arena.inside) dot(arena.bot.pos, '#ff4f6d');
   radar.restore();
   // én: nyíl középen
-  radar.save(); radar.translate(c, c); radar.fillStyle = '#fff'; radar.beginPath(); radar.moveTo(0, -8); radar.lineTo(6, 6); radar.lineTo(0, 3); radar.lineTo(-6, 6); radar.closePath(); radar.fill();
+  radar.save(); radar.translate(c, c); if (!cfg.radarRotate) radar.rotate(Math.PI - camYaw); radar.fillStyle = '#fff'; radar.beginPath(); radar.moveTo(0, -8); radar.lineTo(6, 6); radar.lineTo(0, 3); radar.lineTo(-6, 6); radar.closePath(); radar.fill();
   radar.strokeStyle = 'rgba(255,255,255,.18)'; radar.beginPath(); radar.moveTo(0, 0); radar.lineTo(-60, -90); radar.moveTo(0, 0); radar.lineTo(60, -90); radar.stroke(); radar.restore();
   radar.strokeStyle = 'rgba(255,201,60,.65)'; radar.lineWidth = 3; radar.beginPath(); radar.arc(c, c, c - 2, 0, Math.PI * 2); radar.stroke();
-  $('.hud-radar .n').style.transform = `translate(-50%,-50%) rotate(${camYaw}rad) translateY(-86px) rotate(${-camYaw}rad)`;
+  $('.hud-radar .n').style.transform = `translate(-50%,-50%) rotate(${ry}rad) translateY(-86px) rotate(${-ry}rad)`;
 }
 
 // ---------------------------------------------------------------- fő ciklus
@@ -740,7 +764,7 @@ const U = .0254;
 const M = { run: 250 * U, walk: 250 * .52 * U, duck: 250 * .34 * U, accel: 5.5, airAccel: 12, airCap: 30 * U, friction: 5.2, stop: 80 * U, jump: 301.99 * U, grav: 800 * U, maxV: 3500 * U };
 const TICK = 1 / 128;
 const P = { grounded: true, groundT: 1, duck: 0, ducking: false, combo: 0, landPunch: 0, bob: 0, peakY: 0 };
-window.__hg = { pos, vel, scene, renderer, P, M, cam: y => { camYaw = y; }, view: v => setView(v), COL };
+window.__hg = { pos, vel, scene, renderer, P, M, cam: (y, p) => { camYaw = y; if (p !== undefined) camPitch = p; }, view: v => setView(v), COL, get arena() { return arena; } };
 const wish = new THREE.Vector3(), side = new THREE.Vector3();
 
 function accelerate(dir, wishSpeed, accel, dt) {
@@ -809,21 +833,23 @@ function step(dt) {
   const now = performance.now();
   // ---- bemenet → irány a nézéshez képest
   let ix = 0, iz = 0;
-  if (!typing()) {
-    if (keys.has('KeyW') || keys.has('ArrowUp')) iz += 1;
-    if (keys.has('KeyS') || keys.has('ArrowDown')) iz -= 1;
-    if (keys.has('KeyA') || keys.has('ArrowLeft')) ix -= 1;
-    if (keys.has('KeyD') || keys.has('ArrowRight')) ix += 1;
+  const K = cfg.keys, dead = !!arena?.dead;
+  if (!typing() && !dead) {
+    if (keys.has(K.fwd) || keys.has('ArrowUp')) iz += 1;
+    if (keys.has(K.back) || keys.has('ArrowDown')) iz -= 1;
+    if (keys.has(K.left) || keys.has('ArrowLeft')) ix -= 1;
+    if (keys.has(K.right) || keys.has('ArrowRight')) ix += 1;
   }
+  if (dead) jumpBuf = 0;
   if (stick.id !== null) { ix = stick.x; iz = -stick.y; }
   const mag = Math.min(1, Math.hypot(ix, iz));
   const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw);
   wish.set(fx * iz - fz * ix, 0, fz * iz + fx * ix);
   if (wish.lengthSq() > 0) wish.normalize();
-  const walkKey = !typing() && (keys.has('ShiftLeft') || keys.has('ShiftRight')) || walkToggle || (stick.id !== null && mag < .45);
-  const duckKey = !typing() && (keys.has('ControlLeft') || keys.has('ControlRight') || keys.has('KeyC')) || duckTouch;
+  const walkKey = !typing() && (keys.has(K.walk) || keys.has('ShiftRight')) || walkToggle || (stick.id !== null && mag < .45);
+  const duckKey = !typing() && (keys.has(K.duck) || keys.has('ControlRight') || (K.duck === 'ControlLeft' && keys.has('KeyC'))) || duckTouch || (dead && P.grounded);
   if (mag > .05 || jumpBuf > 0) { if (sitting || emote) { sitting = false; emote = null; } }
-  const speedCap = P.ducking ? M.duck : walkKey ? M.walk : M.run;
+  const speedCap = (P.ducking ? M.duck : walkKey ? M.walk : M.run) * (arena ? arena.speedMul() : 1);
 
   // ---- fizika fix 128 Hz-en (mint egy 128 tickes CS-szerver)
   acc = Math.min(acc + dt, .1);
@@ -851,10 +877,11 @@ function step(dt) {
   const ups = Math.round(hs / U);
   velEl.textContent = ups; velBox.classList.toggle('fast', ups > 255); velBox.classList.toggle('hot', ups > 320); velBox.classList.toggle('insane', ups > 420);
   if (!P.combo) comboEl.textContent = '';
-  const spread = 4 + Math.min(26, hs * 2.2) + (P.grounded ? 0 : 10) + (P.ducking ? -2 : 0);
-  crossEl.style.setProperty('--g', spread.toFixed(1) + 'px');
-  $('#hudState').textContent = emote ? 'Mozdulat' : sitting ? 'Ülsz' : !P.grounded ? (P.combo >= 2 ? `Bunnyhop ×${P.combo}` : 'Levegőben') : P.ducking ? 'Guggolsz' : hs > 4 ? 'Futsz' : hs > .3 ? 'Sétálsz' : 'Állsz';
-  document.body.classList.toggle('hud-fp', fp && !emoteCam());
+  // célkereszt: fegyverrel a valódi szórás, anélkül a mozgás nyitja (dinamikus stílusnál)
+  const xs = cfg.xh.style === 'static' ? 0 : arena?.slot && arena.slot !== 'knife' ? arena.spreadPx() : (Math.min(26, hs * 2.2) + (P.grounded ? 0 : 10) + (P.ducking ? -2 : 0)) * (cfg.xh.style === 'dynamic' || cfg.xh.style === 'classic' ? 1 : cfg.xh.follow ? .5 : 0);
+  drawCross(crossEl, cfg.xh, Math.max(0, xs));
+  $('#hudState').textContent = dead ? '💀 Kiestél' : arena?.inside ? `⚔️ Aréna · ${Math.max(0, Math.round(arena.state.hp))} HP` : emote ? 'Mozdulat' : sitting ? 'Ülsz' : !P.grounded ? (P.combo >= 2 ? `Bunnyhop ×${P.combo}` : 'Levegőben') : P.ducking ? 'Guggolsz' : hs > 4 ? 'Futsz' : hs > .3 ? 'Sétálsz' : 'Állsz';
+  document.body.classList.toggle('hud-fp', fp && !emoteCam() && !dead);
 
   // ---- kamera
   P.landPunch = Math.max(0, P.landPunch - dt * .35);
@@ -863,9 +890,11 @@ function step(dt) {
   const tp = !fp || emoteCam();
   camera.layers[tp ? 'enable' : 'disable'](FP_LAYER);
   if (self.tag) self.tag.visible = false;     // a saját nevedet nem kell látnod (GTA-ban sem)
-  const fov = 74 + (tp ? -8 : 0);
-  if (Math.abs(camera.fov - fov) > .05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 8); camera.updateProjectionMatrix(); }
-  if (!tp) {
+  const fov = arena?.zoomFov() && !tp ? arena.zoomFov() : cfg.fov + (tp ? -8 : 0);
+  if (Math.abs(camera.fov - fov) > .05) { camera.fov += (fov - camera.fov) * Math.min(1, arena?.zoomFov() ? 1 : dt * 8); camera.updateProjectionMatrix(); }
+  arena?.tick(dt, { yaw: camYaw, pitch: camPitch, fp: !tp });
+  if (dead && arena.deathCam(camera, pos)) { /* halál-kamera */ }
+  else if (!tp) {
     // belső nézet: szemmagasság, landoláskor enyhe „view punch"
     P.bob += hs * dt * (P.grounded ? 1 : 0);
     camera.position.set(pos.x, pos.y + eye - P.landPunch + Math.sin(P.bob * 1.7) * Math.min(.012, hs * .002), pos.z);
@@ -873,6 +902,7 @@ function step(dt) {
     lookAtV.set(pos.x + fx * cp, pos.y + eye - P.landPunch - Math.sin(camPitch), pos.z + fz * cp);
     camera.lookAt(lookAtV);
     camera.rotateZ(Math.max(-.02, Math.min(.02, -sway * .4)));
+    if (arena?.state.kick) camera.rotateX(arena.state.kick * (arena.slot === 'awp' ? .035 : .018));
   } else {
     const pitch = Math.max(-.45, Math.min(1.2, fp ? camPitch * .6 + .15 : camPitch));
     camTarget.set(pos.x, pos.y + 1.5 - .4 * P.duck, pos.z);
@@ -904,7 +934,7 @@ function step(dt) {
   const moving = hs > .05 || !P.grounded;
   if (now - lastSend > (moving ? 80 : 1000)) {
     lastSend = now;
-    net.send({ t: 'st', p: [+pos.x.toFixed(2), +pos.y.toFixed(2), +pos.z.toFixed(2)], r: +yaw.toFixed(2), s: +S.speed.toFixed(2), a: S.air, sit: S.sit, c: S.crouch, e: S.emote });
+    net.send({ t: 'st', p: [+pos.x.toFixed(2), +pos.y.toFixed(2), +pos.z.toFixed(2)], r: +yaw.toFixed(2), s: +S.speed.toFixed(2), a: S.air, sit: S.sit, c: S.crouch, e: S.emote, w: arena?.slot || '' });
   }
 }
 
@@ -915,12 +945,67 @@ function frame() {
   // tánctér + partifények
   dance.forEach((o, i) => { const v = Math.sin(t * 3 + i * 1.7) > .2; o.material.color.setHSL(((i * .13 + t * .15) % 1), .9, v ? .6 : .18); });
   party.forEach((l, i) => { l.intensity = 14; l.position.set(11 + Math.cos(t * 1.3 + i * 2.1) * 2.2, 2.6, -1 + Math.sin(t * 1.1 + i * 2.1) * 2.2); });
-  tree.tick(t); tickSnow(dt, t);
+  tree.tick(t); tickSnow(dt, t); snow.visible = snowCount > 0 && !arena?.dead;
   if (t - lastScreen > 1) { lastScreen = t; drawScreen(t); }
   if ((radarT += dt) > 1 / 30) { radarT = 0; drawRadar(); }
   hallFx.update(dt, t, Math.hypot(vel.x, vel.z));
-  if (hallFx.render) hallFx.render(); else renderer.render(scene, camera);
+  arena?.poseHeld();
+  if (hallFx.render && cfg.post) hallFx.render(); else renderer.render(scene, camera);
+  arena?.render();
+  if (cfg.fpsShow) { fpsN++; if (t - fpsT >= .5) { $('#fps').textContent = Math.round(fpsN / (t - fpsT)) + ' FPS'; fpsN = 0; fpsT = t; } }
 }
+let fpsN = 0, fpsT = 0;
+
+// ---------------------------------------------------------------- beállítások alkalmazása
+const SHADOW = { off: 0, low: 1024, high: 2048, ultra: 4096 };
+function applyCfg(c, changed) {
+  const all = !changed || changed === '*';
+  if (all || ['scale', 'quality'].includes(changed)) { renderer.setPixelRatio(Math.min(devicePixelRatio || 1, touch ? 1.5 : 1.75) * c.scale / 100); renderer.setSize(innerWidth, innerHeight, false); hallFx?.resize(innerWidth, innerHeight); }
+  if (all || ['shadows', 'quality'].includes(changed)) {
+    const sz = SHADOW[c.shadows] ?? 2048; renderer.shadowMap.enabled = sz > 0; sun.castShadow = sz > 0;
+    if (sz && sun.shadow.mapSize.x !== (touch ? Math.min(sz, 1024) : sz)) { sun.shadow.mapSize.set(touch ? Math.min(sz, 1024) : sz, touch ? Math.min(sz, 1024) : sz); sun.shadow.map?.dispose(); sun.shadow.map = null; }
+    scene.traverse(o => { if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach(m => { m.needsUpdate = true; }); } });
+  }
+  if (all || ['snow', 'quality'].includes(changed)) { snowCount = Math.round(SNOW_N * c.snow / 100); snowGeo.setDrawRange(0, snowCount); snow.visible = snowCount > 0; }
+  const b = document.body.style;
+  b.setProperty('--hud-k', c.hudScale / 100); b.setProperty('--hud-c', c.hudColor); b.setProperty('--hud-a', c.hudAlpha / 100); b.setProperty('--radar-k', c.radarScale / 100);
+  document.body.classList.toggle('hud-noradar', !c.radar); document.body.classList.toggle('hud-nospeedo', !c.speedo);
+  document.body.classList.toggle('hud-nofeed', !c.killfeed); $('#fps').hidden = !c.fpsShow;
+  renderHelp();
+}
+function renderHelp() {
+  const K = cfg.keys, k = a => `<kbd>${esc(keyName(K[a]))}</kbd>`;
+  $('#help').innerHTML = `<h3>🎄 Irányítás</h3>
+  <p>${k('fwd')}${k('left')}${k('back')}${k('right')} mozgás · ${k('walk')} séta · ${k('duck')} guggolás</p>
+  <p>${k('jump')} vagy <b>görgő</b> ugrás · ugrás közben guggolj: <b>magasabbra érsz</b></p>
+  <p><b>Bunnyhop:</b> landoláskor azonnal ugorj újra, levegőben csak oldalra + egérfordulás = gyorsulás</p>
+  <p>${k('view')} nézet · ${k('wheel')} emote-kerék · <kbd>1</kbd>–<kbd>7</kbd> gyors mozdulatok (az arénán kívül)</p>
+  <p>${k('use')} csere · ${k('chat')} chat · ${k('board')} játékosok · ${k('settings')} <b>beállítások</b></p>
+  <p>⚔️ <b>ARÉNA</b> (hátul jobbra): ${k('awp')} AWP · ${k('pistol')} pisztoly · ${k('knife')} kés · ${k('fire')} lövés · ${k('alt')} távcső · ${k('reload')} újratöltés · ${k('inspect')} vizsgálat</p>
+  <p>🖱️ Kattints a képre: egérrel nézel (<kbd>Esc</kbd> elenged) · <button type="button" class="hud-btn" data-intro>📖 Bemutató</button></p>`;
+}
+$('#help').addEventListener('click', e => { if (e.target.closest('[data-intro]')) { if (document.pointerLockElement) document.exitPointerLock?.(); window.apexIntro?.(); } });
+// fegyver-loadout a beállításokban (a skint a szerver menti: av3d_save)
+function openSet() {
+  if (document.pointerLockElement) document.exitPointerLock?.();
+  keys.clear(); arena?.release('fire');
+  const items = inv.items.map(r => r.item_id || r.item || r).filter(id => /^(knife|pistol|awp):/.test(id));
+  const uniq = [...new Set(items)].map(id => { const w = WEAPON_ITEMS.find(x => x.id === id); return w && { slot: w.slot, key: id.split(':')[1], name: w.name, color: RARITY_COLOR[w.rarity] }; }).filter(Boolean);
+  openSettings({
+    loadout: {
+      items: uniq, equipped: { knife: myAv.knife || null, pistol: myAv.pistol || null, awp: myAv.awp || null },
+      save: async (slot, key) => { const saved = normAv(await api.rpc('av3d_save', { p_av: { ...myAv, [slot]: key } })); Object.assign(myAv, saved); myAv[slot] = saved[slot] ?? key; arena?.select(arena.slot); },
+    },
+    preview: (slot, key, cv) => weaponPreview(slot, key, cv),
+    onClose: () => { if (!touch && $('#load').classList.contains('done')) lockPointer(); },
+  });
+}
+onCfg(applyCfg);
+arena = setupArena({
+  scene, camera, renderer, COL, pos, vel, P, me, meName, net: { send: m => net.send(m) }, feed, peers,
+  buildAvatar, normAv, getAv: () => myAv, selfRig: player, hitFx, tag: (ent, name, col) => setTag(ent, name, col, false),
+  respawn: (p) => { pos.copy(p); vel.set(0, 0, 0); const cx = (ARENA.x0 + ARENA.x1) / 2 - p.x, cz = (ARENA.z0 + ARENA.z1) / 2 - p.z; camYaw = Math.atan2(-cx, -cz); camPitch = 0; },
+});
 
 // ---------------------------------------------------------------- indulás
 drawScreen(0);
@@ -932,7 +1017,7 @@ loadInv(true);
 $('#start').addEventListener('click', async () => {
   $('#load').classList.add('done');
   if (!touch) lockPointer();
-  sysLine('🎄 Üdv a karácsonyi csarnokban! <b>E</b> csere · <b>B</b> emote-kerék · <b>V</b> nézet · <b>T</b> chat · görgő = ugrás');
+  sysLine(`🎄 Üdv a karácsonyi csarnokban! <b>${esc(keyName(cfg.keys.settings))}</b> beállítások · <b>E</b> csere · <b>B</b> emote-kerék · hátul jobbra: ⚔️ <b>ARÉNA</b>`);
   feed('🎄 Boldog karácsonyt!', 'sys');
   setTimeout(() => $('#help').classList.add('min'), 25000);
   try {

@@ -128,9 +128,10 @@ umenu.addEventListener('click', async e => {
   if (act === 'scores') showScores();
   if (act === 'keys') showKeys();
   if (act === 'night') toggleNight();
-  if (act === 'casino') location.href = 'casino.html';
+  const nav = u => (window.apexGo ? window.apexGo(u) : (location.href = u));
+  if (act === 'casino') nav('casino.html');
   if (act === 'avatar3d') location.href = 'avatar.html';
-  if (act === 'hangout') location.href = 'hangout.html';
+  if (act === 'hangout') nav('hangout.html');
   if (act === 'mini') openMini();
   if (act === 'compare') openCompare({ api, me, toast: (h, k) => toast(h, 3200, k || ''), skin: 'app', onProfile: showCard });
   if (act === 'vault') location.href = 'vault.html';

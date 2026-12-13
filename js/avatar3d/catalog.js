@@ -3,6 +3,8 @@
 //  Az árak és a tulajdonjog a SZERVEREN dőlnek el (030_avatar3d.sql);
 //  itt csak a megjelenítéshez kellő szöveg és ikon van.
 // =====================================================================
+import { WEAPON_ITEMS, WEAPON_ICON } from './arsenal.js';
+
 export const DEFAULT_AV = { gender: 'm', skin: '#e2ad8a', hair: 'short', hairColor: '#6b4a2f', facial: 'none',
   hat: null, face: null, neck: null, back: null, hand: null, feet: null, aura: null, pet: null, look: null };
 
@@ -76,6 +78,9 @@ export const ITEMS = {
 
 export const RARITY = { common: 'Gyakori', rare: 'Ritka', epic: 'Epikus', legendary: 'Legendás', mythic: 'Mitikus' };
 // ingyenes mozdulatok (mindenkinek); a megvett emote-ok és táncok ezek mellé jönnek
+// fegyver-skinek (032): kés, pisztoly, AWP — a csarnokban (aréna) használhatók
+for (const w of WEAPON_ITEMS) ITEMS[w.id] = { icon: WEAPON_ICON[w.slot], desc: { knife: 'Kés-skin a csarnok arénájába. Belső nézetben a kezedben látszik, F: megvizsgálás.', pistol: 'Pisztoly-skin az arénába. Pontos, gyors, fejlövés ×4.', awp: 'Mesterlövész-puska skin. Jobb klikk: távcső, egy lövés = egy találat.' }[w.slot], weapon: w.slot };
+
 export const EMOTES = [['dance', '🕺', 'Tánc', '1'], ['yes', '👍', 'Igen', '2'], ['no', '🙅', 'Nem', '3'], ['arms', '💪', 'Karba tett kéz', '4'],
   ['talk', '🗣️', 'Magyarázás', '5'], ['punch', '👊', 'Ütés', '6'], ['sit', '🪑', 'Leülés', '7']];
 // a megvehető mozdulatok neve az emote-kerékhez

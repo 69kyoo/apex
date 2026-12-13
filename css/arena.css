@@ -1,0 +1,190 @@
+/* =====================================================================
+   CSARNOK — beállítások (CS2-stílus), ARÉNA HUD, távcső, kill feed,
+   halálképernyő. A HUD méretét / színét a beállítások változói adják.
+   ===================================================================== */
+:root{--hud-k:1;--hud-c:#3ef0c8;--hud-a:1;--radar-k:1}
+.hud-tl,.hud-tr,.hud-bottom,.ar-hud,.ar-killfeed{zoom:var(--hud-k);opacity:var(--hud-a)}
+.hud-radar{zoom:var(--radar-k)}
+.hud-noradar .hud-radar,.hud-nospeedo .hud-vel,.hud-nofeed .hud-feed,.hud-nofeed .ar-killfeed{display:none!important}
+.hud-tl .hud-btn{border:0;cursor:pointer;font-family:'Outfit'}
+.hud-online i,.hud-vel b{color:var(--hud-c)}
+
+/* célkereszt (vászon) */
+.hud-cross{position:fixed;left:50%;top:50%;width:160px;height:160px;margin:-80px 0 0 -80px;z-index:5;pointer-events:none;opacity:0;transition:opacity .15s}
+.hud-fp .hud-cross{opacity:1}
+.ar-zoomed .hud-cross,.ar-dead .hud-cross{opacity:0!important}
+.hud-fps{position:fixed;right:18px;bottom:14px;z-index:7;font:700 12px 'Chakra Petch',monospace;color:var(--hud-c);background:rgba(0,0,0,.45);padding:3px 8px;border-radius:6px;pointer-events:none}
+
+/* ------------------------------------------------------------ beállítások panel */
+.hgs{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:18px;background:rgba(4,3,12,.62);backdrop-filter:blur(8px);animation:hgsIn .2s ease-out;font-family:'Plus Jakarta Sans',sans-serif;color:#f4f1ff}
+.hgs[hidden]{display:none}
+@keyframes hgsIn{from{opacity:0}}
+.hgs-box{display:grid;grid-template-columns:220px minmax(0,1fr);width:min(1080px,100%);height:min(720px,100%);border-radius:22px;overflow:hidden;
+  background:linear-gradient(160deg,rgba(26,18,48,.97),rgba(12,9,26,.98));box-shadow:inset 0 0 0 1px rgba(255,201,60,.3),0 40px 100px rgba(0,0,0,.7);animation:hgsPop .3s cubic-bezier(.2,1.3,.4,1)}
+@keyframes hgsPop{from{transform:scale(.95);opacity:0}}
+.hgs-nav{display:flex;flex-direction:column;gap:3px;padding:18px 12px;background:rgba(0,0,0,.28);border-right:1px solid rgba(255,255,255,.07)}
+.hgs-nav h2{font:800 17px 'Outfit';padding:4px 10px 14px;color:#ffc93c}
+.hgs-nav button{display:flex;align-items:center;gap:10px;height:42px;padding:0 12px;border:0;border-radius:12px;background:none;color:#c9c3ea;font:700 14px 'Plus Jakarta Sans';cursor:pointer;text-align:left;transition:.15s}
+.hgs-nav button span{width:22px;text-align:center}
+.hgs-nav button:hover{background:rgba(255,255,255,.06);color:#fff}
+.hgs-nav button[aria-current="true"]{background:linear-gradient(90deg,rgba(232,52,78,.85),rgba(232,52,78,.35));color:#fff;box-shadow:inset 3px 0 0 #ffc93c}
+.hgs-reset{margin-top:auto;justify-content:center;font-size:12px!important;color:#ff9fae!important;box-shadow:inset 0 0 0 1px rgba(255,90,110,.35)}
+.hgs-main{display:flex;flex-direction:column;min-width:0;min-height:0}
+.hgs-main header{display:flex;align-items:center;justify-content:space-between;padding:18px 22px 10px}
+.hgs-main h3{font:800 22px 'Outfit'}
+.hgs-x{width:38px;height:38px;border:0;border-radius:12px;background:rgba(255,255,255,.08);color:#fff;font-size:22px;cursor:pointer}
+.hgs-body{flex:1;overflow:auto;padding:4px 22px 24px;scrollbar-width:thin}
+.hgs-body h4{font:800 12px 'Outfit';letter-spacing:.14em;text-transform:uppercase;color:#ffc93c;margin:18px 0 6px}
+.hgs-tip{color:#a9a3cc;font-size:13px;margin:4px 0 10px;line-height:1.45}
+.hgs-row{display:grid;grid-template-columns:minmax(180px,1fr) minmax(220px,1.2fr);align-items:center;gap:16px;padding:9px 12px;border-radius:12px}
+.hgs-row:hover{background:rgba(255,255,255,.04)}
+.hgs-row>span b{display:block;font:700 14px 'Plus Jakarta Sans'}.hgs-row>span small{color:#8f89b5;font-size:12px}
+.hgs-row>div{display:flex;align-items:center;gap:10px;justify-content:flex-end}
+.hgs-row input[type=range]{flex:1;accent-color:#e8344e;max-width:260px}
+.hgs-row output{min-width:56px;text-align:right;font:700 13px 'Chakra Petch';color:#ffe27a}
+.hgs-tg{position:relative;width:50px;height:28px;border:0;border-radius:99px;background:rgba(255,255,255,.14);cursor:pointer;transition:.2s}
+.hgs-tg i{position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:.2s}
+.hgs-tg[aria-checked="true"]{background:#1fa463}.hgs-tg[aria-checked="true"] i{left:25px}
+.hgs-seg{display:flex;gap:4px;padding:3px;border-radius:12px;background:rgba(0,0,0,.3);flex-wrap:wrap;justify-content:flex-end}
+.hgs-seg button{height:32px;padding:0 12px;border:0;border-radius:9px;background:none;color:#c9c3ea;font:700 12.5px 'Plus Jakarta Sans';cursor:pointer}
+.hgs-seg button[aria-pressed="true"]{background:#e8344e;color:#fff}
+.hgs-cols{display:flex;gap:6px;align-items:center}
+.hgs-cols button{width:26px;height:26px;border-radius:8px;border:0;background:var(--c);cursor:pointer;box-shadow:inset 0 0 0 1px rgba(0,0,0,.4)}
+.hgs-cols button[aria-pressed="true"]{outline:2px solid #fff;outline-offset:2px}
+.hgs-cols input[type=color]{width:34px;height:28px;border:0;background:none;cursor:pointer;padding:0}
+.hgs-keys{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px}
+.hgs-key{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 12px;border-radius:10px;background:rgba(255,255,255,.03)}
+.hgs-key span{font-size:13.5px}
+.hgs-cap{min-width:120px;height:32px;padding:0 10px;border:0;border-radius:9px;background:rgba(255,255,255,.08);color:#fff;font:700 12.5px 'Chakra Petch';cursor:pointer;box-shadow:inset 0 -2px 0 rgba(0,0,0,.4)}
+.hgs-cap:hover{background:rgba(255,201,60,.18)}
+.hgs-cap.wait{background:#e8344e;animation:hgsBlink .8s infinite}
+@keyframes hgsBlink{50%{opacity:.6}}
+.hgs-xhprev{--bg:#4a5568;position:relative;height:170px;border-radius:16px;margin-bottom:8px;overflow:hidden;
+  background:linear-gradient(180deg,rgba(255,255,255,.08),transparent 60%),repeating-linear-gradient(90deg,rgba(0,0,0,.12) 0 40px,transparent 40px 80px),var(--bg)}
+.hgs-xhprev canvas{position:absolute;inset:0;width:100%;height:100%}
+.hgs-bgs{position:absolute;right:10px;bottom:10px;display:flex;gap:6px}
+.hgs-bgs button{width:22px;height:22px;border-radius:6px;border:2px solid rgba(255,255,255,.6);background:var(--c);cursor:pointer}
+.hgs-code{display:flex;gap:8px}
+.hgs-code input{flex:1;min-width:0;height:38px;padding:0 12px;border:0;border-radius:10px;background:rgba(0,0,0,.35);color:#ffe27a;font:700 14px 'Chakra Petch'}
+.hgs-code button{height:38px;padding:0 14px;border:0;border-radius:10px;background:rgba(255,255,255,.1);color:#fff;font:700 13px 'Plus Jakarta Sans';cursor:pointer}
+.hgs-load{display:grid;gap:12px}
+.hgs-slot{padding:12px;border-radius:16px;background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.hgs-slot header{display:flex!important;align-items:center;gap:8px;padding:0 0 8px!important}
+.hgs-slot header b{font:800 15px 'Outfit'}.hgs-slot header em{margin-left:auto;font-style:normal;color:#ffe27a;font-size:13px}
+.hgs-skins{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.hgs-skins button{flex:none;display:grid;justify-items:center;gap:3px;width:104px;padding:10px 6px 8px;border:0;border-radius:12px;cursor:pointer;color:#fff;
+  background:radial-gradient(120% 90% at 50% 0%,color-mix(in srgb,var(--rc) 35%,transparent),rgba(255,255,255,.04) 70%);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--rc) 50%,transparent),inset 0 -3px 0 var(--rc)}
+.hgs-skins button i{font-style:normal;font-size:22px}.hgs-skins button small{font:700 11px/1.2 'Plus Jakarta Sans';text-align:center}
+.hgs-skins button[aria-pressed="true"]{outline:2.5px solid #ffc93c;outline-offset:1px}
+.hgs-3d{position:relative;margin-top:12px;height:220px;border-radius:16px;background:radial-gradient(60% 80% at 50% 60%,rgba(255,201,60,.16),transparent 70%),rgba(0,0,0,.3)}
+.hgs-3d canvas{width:100%;height:100%;display:block}
+.hgs-3d small{position:absolute;left:14px;bottom:10px;font:800 14px 'Outfit';color:#ffe27a}
+@media (max-width:760px){.hgs-box{grid-template-columns:1fr;grid-template-rows:auto 1fr}.hgs-nav{flex-direction:row;overflow-x:auto}.hgs-nav h2,.hgs-reset{display:none}.hgs-row{grid-template-columns:1fr}.hgs-keys{grid-template-columns:1fr}}
+
+/* ------------------------------------------------------------ ARÉNA HUD */
+.ar-hud{position:fixed;inset:auto 0 18px 0;z-index:6;pointer-events:none;font-family:'Chakra Petch',sans-serif}
+.ar-hud[hidden]{display:none}
+.ar-hp{position:fixed;left:22px;bottom:20px;display:flex;align-items:center;gap:10px;padding:8px 16px 8px 12px;border-radius:12px;background:rgba(8,6,18,.6);backdrop-filter:blur(6px);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}
+.ar-hp i{font-style:normal;font-size:22px;color:var(--hud-c)}
+.ar-hp b{font:700 34px/1 'Chakra Petch';color:#fff;min-width:2.2ch}
+.ar-hp span{width:120px;height:8px;border-radius:9px;background:rgba(255,255,255,.12);overflow:hidden}
+.ar-hp em{display:block;height:100%;background:var(--hud-c);transition:width .25s}
+.ar-hud[data-hp="num"] .ar-hp span,.ar-hud[data-hp="bar"] .ar-hp b{display:none}
+.ar-hud.low .ar-hp{animation:arLow 1s infinite}.ar-hud.low .ar-hp i,.ar-hud.low .ar-hp b{color:#ff4f6d}.ar-hud.low .ar-hp em{background:#ff4f6d}
+@keyframes arLow{50%{box-shadow:inset 0 0 0 2px #ff4f6d,0 0 30px rgba(255,79,109,.5)}}
+.ar-ammo{position:fixed;right:24px;bottom:20px;display:grid;justify-items:end;padding:8px 16px;border-radius:12px;background:rgba(8,6,18,.6);backdrop-filter:blur(6px);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}
+.ar-ammo small{font:600 12px 'Plus Jakarta Sans';color:#cfc9ee}
+.ar-ammo b{font:700 38px/1 'Chakra Petch';color:#fff}
+.ar-ammo span{font:600 15px 'Chakra Petch';color:var(--hud-c);margin-top:-4px}
+.ar-slots{position:fixed;right:24px;bottom:120px;list-style:none;display:grid;gap:4px;justify-items:end}
+.ar-slots li{padding:5px 12px;border-radius:9px;background:rgba(8,6,18,.45);font:700 13px 'Plus Jakarta Sans';color:#a9a3cc;transition:.2s}
+.ar-slots li kbd{font:700 11px 'Chakra Petch';margin-right:6px;padding:1px 5px;border-radius:4px;background:rgba(255,255,255,.12)}
+.ar-slots li.on{color:#fff;background:rgba(232,52,78,.55);transform:translateX(-6px);box-shadow:inset 0 0 0 1px rgba(255,201,60,.5)}
+.ar-kd{position:fixed;left:50%;top:14px;transform:translateX(-50%);padding:5px 14px;border-radius:99px;background:rgba(8,6,18,.6);font:600 13px 'Plus Jakarta Sans';color:#cfc9ee}
+.ar-kd b{color:#ffe27a;font-family:'Chakra Petch'}
+.ar-hud:not([hidden])~.hud-bottom .hud-vel{opacity:.5}
+.ar-prot #world{filter:drop-shadow(0 0 0 transparent)}
+.ar-prot .ar-hp{box-shadow:inset 0 0 0 2px #4fa3ff,0 0 24px rgba(79,163,255,.6)}
+
+/* találatjelző */
+.ar-hitm{position:fixed;left:50%;top:50%;width:0;height:0;z-index:6;pointer-events:none;opacity:0}
+.ar-hitm i{position:absolute;width:10px;height:2px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.5);left:-5px;top:-1px}
+.ar-hitm i:nth-child(1){transform:rotate(45deg) translateX(-12px)}.ar-hitm i:nth-child(2){transform:rotate(135deg) translateX(-12px)}
+.ar-hitm i:nth-child(3){transform:rotate(225deg) translateX(-12px)}.ar-hitm i:nth-child(4){transform:rotate(315deg) translateX(-12px)}
+.ar-hitm.on{animation:arHit .22s ease-out}
+.ar-hitm.hs i{background:#ff4f6d}.ar-hitm.big i{width:14px}
+@keyframes arHit{0%{opacity:1;transform:scale(1.4)}100%{opacity:0;transform:scale(1)}}
+/* sebzés iránya */
+.ar-dmgring{position:fixed;left:50%;top:50%;z-index:6;pointer-events:none}
+.ar-dmgring i{position:absolute;left:-60px;top:-130px;width:120px;height:46px;transform-origin:60px 130px;transform:rotate(var(--a));
+  background:radial-gradient(60% 100% at 50% 100%,rgba(255,40,60,.85),transparent 70%);clip-path:polygon(0 100%,50% 0,100% 100%);animation:arDmg 1.2s ease-out forwards}
+@keyframes arDmg{to{opacity:0}}
+/* távcső */
+.ar-scope{position:fixed;inset:0;z-index:5;pointer-events:none;background:radial-gradient(circle at 50% 50%,transparent 0,transparent 42vmin,#000 42.4vmin)}
+.ar-scope[hidden]{display:none}
+.ar-scope::before,.ar-scope::after{content:"";position:absolute;background:#000}
+.ar-scope::before{left:0;right:0;top:50%;height:1.5px;margin-top:-.75px}
+.ar-scope::after{top:0;bottom:0;left:50%;width:1.5px;margin-left:-.75px}
+.ar-scope-c{position:absolute;left:50%;top:50%;width:84vmin;height:84vmin;transform:translate(-50%,-50%);border-radius:50%;box-shadow:inset 0 0 40px 10px rgba(0,0,0,.65),inset 0 0 0 3px rgba(0,0,0,.9)}
+/* kill feed (CS-szerű, jobb fent) */
+.ar-killfeed{position:fixed;right:18px;top:150px;z-index:7;list-style:none;display:grid;gap:5px;justify-items:end;pointer-events:none}
+.ar-killfeed li{display:flex;align-items:center;gap:8px;padding:5px 12px;border-radius:6px;background:rgba(8,6,18,.75);font:700 13px 'Plus Jakarta Sans';color:#fff;animation:arKf .35s cubic-bezier(.2,1.2,.4,1);transition:.5s}
+.ar-killfeed li.me{box-shadow:inset 0 0 0 2px #e8344e;background:rgba(70,8,20,.8)}
+.ar-killfeed li b{color:#9fd3ff}.ar-killfeed li b.you{color:#ffe27a}
+.ar-killfeed li .w{font-size:16px}.ar-killfeed li .hs{font-size:14px}
+.ar-killfeed li.out{opacity:0;transform:translateX(30px)}
+@keyframes arKf{from{opacity:0;transform:translateX(40px)}}
+/* felirat (belépés / ölés / újraéledés) */
+.ar-banner{position:fixed;left:50%;top:22%;z-index:8;transform:translateX(-50%);display:grid;justify-items:center;gap:4px;pointer-events:none;opacity:0;text-align:center}
+.ar-banner b{font:900 clamp(26px,4.4vw,48px)/1 'Outfit';color:#fff;letter-spacing:.04em;text-shadow:0 4px 20px rgba(0,0,0,.6)}
+.ar-banner span{font:700 14px 'Plus Jakarta Sans';color:#ffe27a;text-shadow:0 2px 8px #000;padding:4px 12px;border-radius:99px;background:rgba(0,0,0,.35)}
+.ar-banner.on{animation:arBan 2.6s ease-out}
+.ar-banner.in b{background:linear-gradient(90deg,#ff4f6d,#ffc93c);-webkit-background-clip:text;background-clip:text;color:transparent}
+.ar-banner.kill b{color:#ffe27a}
+.ar-banner.out b{color:#7dffcf}
+@keyframes arBan{0%{opacity:0;transform:translate(-50%,10px) scale(.85)}10%{opacity:1;transform:translate(-50%,0) scale(1.04)}18%{transform:translate(-50%,0) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-8px)}}
+
+/* ------------------------------------------------------------ HALÁLKÉPERNYŐ */
+#world{transition:filter .9s ease}
+.ar-dead #world{filter:saturate(.12) contrast(1.15) brightness(.78) blur(.6px)}
+.ar-dead .hud-tl,.ar-dead .hud-bottom,.ar-dead .ar-hud{opacity:.25;transition:opacity .6s}
+.ar-death{position:fixed;inset:0;z-index:20;pointer-events:none;display:grid;place-items:center;font-family:'Plus Jakarta Sans',sans-serif}
+.ar-death[hidden]{display:none}
+.ar-d-vig{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 55%,transparent 30%,rgba(120,0,16,.55) 75%,rgba(20,0,4,.92));animation:arVig 1.2s ease-out both,arPulse 2.4s 1.2s ease-in-out infinite}
+@keyframes arVig{0%{opacity:0;background-color:rgba(255,30,50,.55)}15%{opacity:1}100%{background-color:transparent}}
+@keyframes arPulse{50%{opacity:.82}}
+.ar-d-snow{position:absolute;inset:0;overflow:hidden}
+.ar-d-snow i{position:absolute;top:-10px;width:calc(8px * var(--s));height:calc(8px * var(--s));border-radius:50%;background:#fff;opacity:.7;filter:blur(.5px);animation:arSnow var(--d) var(--dl) linear infinite}
+@keyframes arSnow{to{transform:translate(40px,110vh)}}
+.ar-d-card{position:relative;pointer-events:auto;display:grid;justify-items:center;gap:12px;width:min(460px,92vw);padding:26px 26px 22px;border-radius:24px;
+  background:linear-gradient(170deg,rgba(40,10,22,.88),rgba(14,8,26,.92));box-shadow:inset 0 0 0 1.5px rgba(255,90,110,.45),0 30px 90px rgba(0,0,0,.7);animation:arCard .7s .55s cubic-bezier(.2,1.3,.4,1) both}
+@keyframes arCard{from{opacity:0;transform:translateY(30px) scale(.92)}}
+.ar-d-card::before{content:"🎄";position:absolute;top:-22px;font-size:36px;filter:drop-shadow(0 4px 10px rgba(0,0,0,.6))}
+.ar-d-title{position:relative;font:900 clamp(46px,8vw,76px)/1 'Outfit';letter-spacing:.08em;color:#ff4f6d;text-shadow:0 0 30px rgba(255,40,70,.7);animation:arTitle .9s .3s cubic-bezier(.2,1.5,.4,1) both}
+.ar-d-title::before,.ar-d-title::after{content:attr(data-t);position:absolute;inset:0;mix-blend-mode:screen;animation:arGlitch 2.2s 1.2s infinite steps(1)}
+.ar-d-title::before{color:#3ef0c8;transform:translate(-3px,0);clip-path:inset(0 0 55% 0)}
+.ar-d-title::after{color:#ffc93c;transform:translate(3px,0);clip-path:inset(55% 0 0 0)}
+@keyframes arTitle{0%{opacity:0;transform:scale(2.2);filter:blur(10px)}100%{opacity:1;transform:scale(1);filter:blur(0)}}
+@keyframes arGlitch{0%,92%{opacity:0}93%{opacity:1;transform:translate(-6px,2px)}96%{transform:translate(5px,-2px)}100%{opacity:0}}
+.ar-d-sub{color:#ffd0d7;font-weight:700;font-size:14px;text-align:center}
+.ar-d-killer{display:flex;align-items:center;gap:12px;width:100%;padding:10px 14px;border-radius:14px;background:rgba(255,255,255,.05)}
+.ar-d-av{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;font-size:26px;background:radial-gradient(circle at 40% 35%,#ff7a8e,#7a0a1e);box-shadow:0 0 0 2px #ffc93c}
+.ar-d-killer small{display:block;color:#a9a3cc;font-size:12px}.ar-d-killer b{font:800 18px 'Outfit'}
+.ar-d-wpn{display:flex;align-items:center;gap:12px;width:100%;padding:10px 14px;border-radius:14px;background:radial-gradient(120% 120% at 0% 50%,color-mix(in srgb,var(--rc) 30%,transparent),rgba(255,255,255,.03));box-shadow:inset 3px 0 0 var(--rc)}
+.ar-d-wpn>span{font-size:28px}.ar-d-wpn b{display:block;font:800 15px 'Outfit';color:#fff}.ar-d-wpn small{color:#a9a3cc;font-size:12px}
+.ar-d-wpn em{margin-left:auto;font:900 11px 'Outfit';font-style:normal;letter-spacing:.1em;padding:4px 8px;border-radius:6px;background:#e8344e;color:#fff;animation:arBlink 1s infinite}
+@keyframes arBlink{50%{opacity:.5}}
+.ar-d-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%}
+.ar-d-stats div{padding:8px;border-radius:12px;background:rgba(0,0,0,.3);text-align:center}
+.ar-d-stats dt{font:700 10.5px 'Plus Jakarta Sans';color:#a9a3cc;text-transform:uppercase;letter-spacing:.05em}
+.ar-d-stats dd{font:700 20px 'Chakra Petch';color:#ffe27a}.ar-d-stats dd small{display:block;font-size:11px;color:#a9a3cc}
+.ar-d-resp{display:flex;align-items:center;gap:12px;width:100%}
+.ar-d-resp svg{width:44px;height:44px;transform:rotate(-90deg)}
+.ar-d-resp circle{fill:none;stroke:rgba(255,255,255,.12);stroke-width:4}
+.ar-d-resp circle.p{stroke:#3ef0c8;stroke-dasharray:119.4;stroke-linecap:round;transition:stroke-dashoffset .1s linear}
+.ar-d-resp b{margin-left:-44px;width:44px;text-align:center;font:700 18px 'Chakra Petch'}
+.ar-d-resp span{color:#cfc9ee;font-weight:700}
+.ar-d-resp button{margin-left:auto;height:38px;padding:0 14px;border:0;border-radius:11px;background:linear-gradient(135deg,#3ef0c8,#16a989);color:#03241d;font:800 13px 'Plus Jakarta Sans';cursor:pointer}
+.ar-d-resp button:disabled{filter:grayscale(1) brightness(.6);cursor:not-allowed}
+.ar-d-resp kbd{font:700 10px 'Chakra Petch';padding:1px 5px;border-radius:4px;background:rgba(0,0,0,.2)}
+@media (prefers-reduced-motion:reduce){.ar-d-snow,.ar-d-title::before,.ar-d-title::after{display:none}.ar-d-vig{animation:none}}

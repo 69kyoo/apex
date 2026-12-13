@@ -11,6 +11,7 @@ const cz = () => { try { return JSON.parse(localStorage.getItem(CZ)) || {}; } ca
 const czSave = d => localStorage.setItem(CZ, JSON.stringify(d));
 const now = () => new Date().toISOString();
 import { invRpc, migrateOwned } from './inv-demo.js';
+import { WEAPON_ITEMS } from './avatar3d/arsenal.js';
 const fail = m => { throw new Error(m); };
 const pv = c => String(c || '').startsWith('[img]') ? (c.includes('\n') ? '📷 ' + c.split('\n')[1].slice(0, 100) : '📷 Kép') : String(c || '').replace(/\s+/g, ' ').trim().slice(0, 140);
 
@@ -135,6 +136,7 @@ emote:wave:Integetés:6000:common emote:clap:Taps:8000:common emote:salute:Tiszt
 emote:heart:Szív a kézzel:24000:rare emote:facepalm:Facepalm:30000:epic dance:bounce:Hip-hop ringatózás:35000:rare dance:disco:Diszkóláz:55000:epic dance:robot:Robot:80000:epic
 dance:floss:Floss:120000:legendary dance:jacks:Terpeszugrás:40000:rare`
   .split(/\s+(?=(?:hat|face|neck|back|hand|feet|aura|pet|look|emote|dance):)/).map(t => { const [slot, k, name, price, rarity, ex] = t.trim().split(':'); return { id: `${slot}:${k}`, slot, name, price: +price, rarity, owner_only: slot === 'look', shop: ex !== 'x', tradable: slot !== 'look' }; });
+AV3D.push(...WEAPON_ITEMS.map(w => ({ ...w, owner_only: false, tradable: true })));
 const AV3D_DEFAULT = () => ({ gender: 'm', skin: '#e2ad8a', hair: 'short', hairColor: '#6b4a2f', facial: 'none', hat: null, face: null, neck: null, back: null, hand: null, feet: null, aura: null, pet: null, look: null });
 const isOwnerU = u => !!(u?.is_owner || u?.username === 'R');
 const MII_DEFAULT = c => ({ face: 'round', skin: 's3', eyes: 'round', eyeColor: '#2b2b33', brows: 'soft', nose: 'button', mouth: 'smile', hair: 'short', haircolor: 'brown', facial: 'none', glasses: 'none', hat: 'none', outfit: 'tee', outfitColor: c || '#7c5cff', special: 'none', bg: 'sky', use: false });
@@ -312,7 +314,7 @@ const API = {
         if (!['none', 'stubble', 'goatee', 'beard', 'mustache'].includes(v.facial)) fail('Ismeretlen arcszőrzet.');
         if (!/^#[0-9a-f]{6}$/i.test(v.skin || '') || !/^#[0-9a-f]{6}$/i.test(v.hairColor || '')) fail('Érvénytelen szín.');
         const clean = { gender: v.gender, skin: v.skin.toLowerCase(), hair: v.hair, hairColor: v.hairColor.toLowerCase(), facial: v.facial };
-        for (const sl of ['hat', 'face', 'neck', 'back', 'hand', 'feet', 'aura', 'pet', 'look']) {
+        for (const sl of ['hat', 'face', 'neck', 'back', 'hand', 'feet', 'aura', 'pet', 'look', 'knife', 'pistol', 'awp']) {
           const val = v[sl] || null; clean[sl] = null; if (!val) continue;
           const it = AV3D.find(i => i.id === `${sl}:${val}`); if (!it) fail('Ismeretlen kiegészítő: ' + sl + ':' + val);
           if (it.owner_only && !isOwnerU(u)) fail('Ez csak az oldal tulajdonosáé: ' + it.name);
@@ -324,7 +326,7 @@ const API = {
       case 'av3d_get': return out(db.users.filter(u => (a.p_ids || []).includes(u.id)).map(u => ({ id: u.id, username: u.username, display_name: u.display_name || null, color: u.color, owner: isOwnerU(u), av: u.av3d || AV3D_DEFAULT() })));
       case 'is_admin': return isAdmin(db);
     }
-    if (/^(inv_|gift_|upg_|trade_)/.test(fn)) { migrateOwned(x); const r = invRpc(fn, a, { db, x, me, cz, czSave, AV3D, isAdmin }); if (r !== undefined) { C.save(db); return r; } }
+    if (/^(inv_|gift_|upg_|trade_|case_|battle_|cf_)/.test(fn)) { migrateOwned(x); const r = invRpc(fn, a, { db, x, me, cz, czSave, AV3D, isAdmin }); if (r !== undefined) { C.save(db); return r; } }
     fail(`Ismeretlen függvény (demó): ${fn}`);
   },
 };
