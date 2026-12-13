@@ -13,7 +13,9 @@ export const FACIALS = [['none', 'Nincs'], ['beard', 'Szakáll']];
 
 export const SLOTS = [
   ['hat', 'Fejfedő', '👑'], ['face', 'Arc', '🕶️'], ['neck', 'Nyak', '📿'], ['back', 'Hát', '🪽'],
-  ['hand', 'Kézben', '⚔️'], ['feet', 'Láb', '🚀'], ['aura', 'Aura', '🔥'], ['pet', 'Kísérő', '🦆'], ['look', 'Különleges', '🖋️']];
+  ['hand', 'Kézben', '⚔️'], ['feet', 'Láb', '🚀'], ['aura', 'Aura', '🔥'], ['pet', 'Kísérő', '🦆'], ['emote', 'Emote', '👋'], ['dance', 'Tánc', '💃'], ['look', 'Különleges', '🖋️']];
+// ezek nem viselhetők: ha megvan, használhatod a csarnokban (emote-kerék: B)
+export const ACTION_SLOTS = ['emote', 'dance'];
 
 // leírás + extra képesség a csarnokban (perk)
 export const ITEMS = {
@@ -28,13 +30,13 @@ export const ITEMS = {
   'face:mask': { icon: '🎭', desc: 'Arany álarc rubinokkal. Titokzatos milliárdos-hangulat.' },
   'neck:chain': { icon: '📿', desc: 'Vastag aranylánc rubin $ medállal.' },
   'back:katana': { icon: '🗡️', desc: 'Szamurájkard a hátadon, ferdén átvetve.' },
-  'back:cape': { icon: '🦸', desc: 'Bíbor bársonypalást aranyszegéllyel. Futás közben lobog.', perk: 'Lobogó palást' },
-  'back:jetpack': { icon: '🚀', desc: 'Két tartályos rakétahátizsák lángcsóvával.', perk: 'Space nyomva tartva: repülés' },
-  'back:wings_angel': { icon: '🪽', desc: 'Hatalmas fehér tollszárnyak, csapkodnak a levegőben.', perk: 'Space a levegőben: siklás' },
-  'back:wings_dragon': { icon: '🐉', desc: 'Lila hártyás sárkányszárnyak csontvázzal.', perk: 'Space a levegőben: siklás + dupla ugrás' },
+  'back:cape': { icon: '🦸', desc: 'Bíbor bársonypalást aranyszegéllyel. Futás közben lobog.' },
+  'back:jetpack': { icon: '🚀', desc: 'Két tartályos rakétahátizsák. Ugrásnál lángcsóvát lövell.' },
+  'back:wings_angel': { icon: '🪽', desc: 'Hatalmas fehér tollszárnyak, csapkodnak a levegőben.' },
+  'back:wings_dragon': { icon: '🐉', desc: 'Lila hártyás sárkányszárnyak csontvázzal.' },
   'hand:iron': { icon: '🔫', desc: 'Színarany pákapisztoly, a végén izzó heggyel.' },
   'hand:saber': { icon: '🗡️', desc: 'Vörösen izzó, zümmögő lézerkard.' },
-  'feet:rocket': { icon: '👢', desc: 'Krómozott rakétacsizma neon csíkkal.', perk: 'Dupla ugrás' },
+  'feet:rocket': { icon: '👢', desc: 'Krómozott rakétacsizma neon csíkkal, ugrásnál lángol.' },
   'aura:sparkle': { icon: '✨', desc: 'Körülötted csillogó szikrák lebegnek.' },
   'aura:fire': { icon: '🔥', desc: 'Lángok csapnak fel körülötted.' },
   'aura:lightning': { icon: '⚡', desc: 'Villámok cikáznak a tested körül.' },
@@ -42,11 +44,45 @@ export const ITEMS = {
   'pet:duck': { icon: '🦆', desc: 'Lebegő gumikacsa, mindenhova követ.' },
   'pet:drone': { icon: '🛸', desc: 'Neon rotoros forrasztó drón, körülötted kering.' },
   'look:owner': { icon: '⌚', desc: 'Arany karóra a csuklón. Csak az oldal tulajdonosáé.' },
+  // karácsonyi kizárólagos tárgyak — ajándékdobozból, Upgraderből, cserével
+  'hat:elf': { icon: '🧝', desc: 'Zöld manósapka csilingelő aranycsengővel.', xmas: true },
+  'neck:scarf': { icon: '🧣', desc: 'Piros-fehér csíkos kötött sál, két lelógó véggel.', xmas: true },
+  'hat:santa': { icon: '🎅', desc: 'Bolyhos Mikulássapka, a végén pomponnal.', xmas: true },
+  'hand:candycane': { icon: '🍭', desc: 'Óriás piros-fehér cukorbot a kezedben.', xmas: true },
+  'hat:antlers': { icon: '🦌', desc: 'Rénszarvas-agancs és világító piros orr, mint Rudolfnak.', xmas: true },
+  'back:giftsack': { icon: '🎁', desc: 'Ajándékokkal teli zsák a hátadon.', xmas: true },
+  'pet:snowman': { icon: '⛄', desc: 'Kis hóember cilinderben, mindenhova elkísér.', xmas: true },
+  'dance:jingle': { icon: '🔔', desc: 'Karácsonyi szökdelős tánc csengőrázással.', xmas: true },
+  'aura:aurora': { icon: '🌌', desc: 'Hullámzó északi fény-függöny körülötted. A legritkább tárgy.', xmas: true },
+  // új aurák
+  'aura:snow': { icon: '❄️', desc: 'Saját kis hófelhő a fejed fölött, belőle szállingózik a hó.' },
+  'aura:hearts': { icon: '💕', desc: 'Szívecskék lebegnek fel körülötted.' },
+  'aura:galaxy': { icon: '🪐', desc: 'Csillaggyűrűk keringenek körülötted, mint egy kis galaxis.' },
+  // emote-ok
+  'emote:wave': { icon: '👋', desc: 'Lelkes integetés.' },
+  'emote:clap': { icon: '👏', desc: 'Tapsolás — gratulálj a nagy nyerőknek!' },
+  'emote:salute': { icon: '🫡', desc: 'Katonás tisztelgés.' },
+  'emote:bow': { icon: '🙇', desc: 'Udvarias meghajlás.' },
+  'emote:cheer': { icon: '🙌', desc: 'Ugrálós ujjongás, kezek a magasban.' },
+  'emote:heart': { icon: '🫶', desc: 'Szív formálása a kezekkel.' },
+  'emote:facepalm': { icon: '🤦', desc: 'Amikor a 91-es megint füstöl.' },
+  // táncok
+  'dance:bounce': { icon: '🎧', desc: 'Laza hip-hop ringatózás.' },
+  'dance:disco': { icon: '🪩', desc: 'Hetvenes évekbeli diszkóláz, ujj az ég felé.' },
+  'dance:robot': { icon: '🤖', desc: 'Szaggatott robottánc.' },
+  'dance:floss': { icon: '🧵', desc: 'A híres floss — karlengetés a csípő előtt és mögött.' },
+  'dance:jacks': { icon: '🤸', desc: 'Terpeszugrás, mint a tornaórán.' },
 };
 
 export const RARITY = { common: 'Gyakori', rare: 'Ritka', epic: 'Epikus', legendary: 'Legendás', mythic: 'Mitikus' };
+// ingyenes mozdulatok (mindenkinek); a megvett emote-ok és táncok ezek mellé jönnek
 export const EMOTES = [['dance', '🕺', 'Tánc', '1'], ['yes', '👍', 'Igen', '2'], ['no', '🙅', 'Nem', '3'], ['arms', '💪', 'Karba tett kéz', '4'],
   ['talk', '🗣️', 'Magyarázás', '5'], ['punch', '👊', 'Ütés', '6'], ['sit', '🪑', 'Leülés', '7']];
+// a megvehető mozdulatok neve az emote-kerékhez
+export const ACTION_NAMES = { 'emote:wave': 'Integetés', 'emote:clap': 'Taps', 'emote:salute': 'Tisztelgés', 'emote:bow': 'Meghajlás', 'emote:cheer': 'Ujjongás',
+  'emote:heart': 'Szív a kézzel', 'emote:facepalm': 'Facepalm', 'dance:bounce': 'Hip-hop', 'dance:disco': 'Diszkó', 'dance:robot': 'Robot', 'dance:floss': 'Floss',
+  'dance:jacks': 'Terpeszugrás', 'dance:jingle': 'Csengő-tánc' };
+export const RARITY_COLOR = { common: '#b8c4d6', rare: '#4fa3ff', epic: '#b067ff', legendary: '#ffb02e', mythic: '#ff4f8b' };
 
 export function normAv(av) {
   const a = { ...DEFAULT_AV, ...(av || {}) };

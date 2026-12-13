@@ -7,52 +7,114 @@
 <title>APEX // Csarnok</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Outfit:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,500;0,600;0,700;1,700&family=Outfit:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/avatar3d.css?v=20261213b">
+<link rel="stylesheet" href="css/hangout.css?v=2">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
 <body class="hg">
 <canvas class="hg-canvas" id="world"></canvas>
-<div class="hg-cross" aria-hidden="true"></div>
+<div class="hud-snow" aria-hidden="true"></div>
+<div class="hg-vignette" aria-hidden="true"></div>
+<div class="hud-hit" id="hit" aria-hidden="true"></div>
 
-<div class="hg-top">
-  <a class="hg-btn" href="app.html">← Apex</a>
-  <a class="hg-btn" href="casino.html">🎰 Kaszinó</a>
-  <a class="hg-btn" href="avatar.html">🧍 Avatarom</a>
-  <span class="hg-online" id="online"><i></i><b>1</b> a csarnokban</span>
+<!-- célkereszt (CS-stílus, mozgás közben szétnyílik) -->
+<div class="hud-cross" id="cross" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
+
+<!-- bal felső: radar + gombok -->
+<div class="hud-tl">
+  <div class="hud-radar"><canvas id="radar" width="200" height="200"></canvas><span class="n">É</span></div>
+  <div class="hud-links">
+    <a class="hud-btn" href="app.html">← Apex</a>
+    <a class="hud-btn" href="casino.html">🎰 Kaszinó</a>
+    <a class="hud-btn" href="casino.html#upgrader">🎁 Upgrader</a>
+    <a class="hud-btn" href="avatar.html">🧍 Avatarom</a>
+  </div>
 </div>
-<div class="hg-log" id="log" aria-live="polite"></div>
 
-<div class="hg-help" id="help">
-  <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> mozgás · <kbd>Shift</kbd> sprint · <kbd>Alt</kbd> séta<br>
-  <kbd>Space</kbd> ugrás · levegőben újra: <b>dupla ugrás</b> · falnál: <b>falugrás</b><br>
-  <kbd>C</kbd>/<kbd>Ctrl</kbd> guggolás · sprintből: <b>csúszás</b> · <kbd>Q</kbd>/<kbd>jobb klikk</kbd> <b>dash</b><br>
-  <b>Bunnyhop:</b> landoláskor azonnal ugorj újra, levegőben A/D + egér = gyorsulás<br>
-  Peremnél ugorj és nyomd előre: <b>felhúzódás</b><br>
-  🖱️ kattints a képre: egérrel nézel (<kbd>Esc</kbd> elenged) · görgő: zoom<br>
-  <kbd>T</kbd>/<kbd>Enter</kbd> chat · <kbd>1</kbd>–<kbd>7</kbd> mozdulatok · <kbd>H</kbd> súgó<br>
-  <span id="perks"></span>
+<!-- jobb felső: pénz (GTA-stílus) + esemény-hírfolyam -->
+<div class="hud-tr">
+  <div class="hud-money" id="money"><span class="c">🪙</span><b id="moneyV">0</b></div>
+  <div class="hud-delta" id="moneyD"></div>
+  <div class="hud-online" id="online"><i></i><b>1</b> a csarnokban</div>
+  <ul class="hud-feed" id="feed" aria-live="polite"></ul>
 </div>
-<div class="hg-emotes" id="emotes" role="toolbar" aria-label="Mozdulatok"></div>
-<form class="hg-chat" id="chat" hidden><input id="chatIn" maxlength="140" autocomplete="off" placeholder="Írj valamit… (Enter: küldés, Esc: mégse)"></form>
 
+<!-- bal alsó: chat (CS-stílus) -->
+<div class="hud-chat" id="chatBox">
+  <div class="hud-chatlog" id="chatLog" aria-live="polite"></div>
+  <form class="hud-chatin" id="chat" hidden><span>Mindenki:</span><input id="chatIn" maxlength="140" autocomplete="off" placeholder="Írj valamit… (Enter küld, Esc bezár)"></form>
+</div>
+
+<!-- alsó közép: sebesség + kártya -->
+<div class="hud-bottom">
+  <div class="hud-vel" id="vel"><b>0</b><small>u/s</small><i id="combo"></i></div>
+  <div class="hud-card">
+    <div class="hud-av" id="hudAv">🎅</div>
+    <div class="hud-me"><b id="hudName">…</b><small id="hudState">Állsz</small></div>
+    <div class="hud-keys"><span><kbd>E</kbd> csere</span><span><kbd>B</kbd> emote</span><span><kbd>V</kbd> nézet</span><span><kbd>Tab</kbd> lista</span><span><kbd>H</kbd> súgó</span></div>
+  </div>
+</div>
+
+<!-- interakció / meghívó -->
+<div class="hud-prompt" id="prompt" hidden></div>
+
+<!-- súgó -->
+<div class="hud-help" id="help">
+  <h3>🎄 Irányítás</h3>
+  <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> mozgás · <kbd>Shift</kbd> séta · <kbd>Ctrl</kbd>/<kbd>C</kbd> guggolás</p>
+  <p><kbd>Space</kbd> vagy <b>görgő</b> ugrás · ugrás közben guggolj: <b>magasabbra érsz</b></p>
+  <p><b>Bunnyhop:</b> landoláskor azonnal ugorj újra (görgővel a legkönnyebb), levegőben csak <kbd>A</kbd>/<kbd>D</kbd> + egérfordulás = gyorsulás (strafe)</p>
+  <p><kbd>V</kbd> belső / külső nézet · <kbd>B</kbd> nyomva: emote-kerék · <kbd>1</kbd>–<kbd>7</kbd> gyors mozdulatok</p>
+  <p><kbd>E</kbd> csere a közeledben álló játékossal · <kbd>T</kbd>/<kbd>Enter</kbd> chat · <kbd>Tab</kbd> játékosok</p>
+  <p>🖱️ Kattints a képre: egérrel nézel (<kbd>Esc</kbd> elenged)</p>
+</div>
+
+<!-- emote-kerék -->
+<div class="hud-wheel" id="wheel" hidden><div class="ring" id="wheelRing"></div><div class="mid" id="wheelMid">Válassz!</div></div>
+
+<!-- játékoslista (Tab) -->
+<div class="hud-board" id="board" hidden>
+  <h2>🎄 Apex Csarnok <small>· karácsonyi est</small></h2>
+  <table><thead><tr><th>Játékos</th><th>Állapot</th><th>Viselet</th></tr></thead><tbody id="boardBody"></tbody></table>
+</div>
+
+<!-- csere-ablak -->
+<div class="tr-modal" id="trade" hidden>
+  <div class="tr-box">
+    <header><h2>🎁 Csere <span id="trWith"></span></h2><button type="button" class="tr-x" id="trClose" aria-label="Bezárás">✕</button></header>
+    <div class="tr-sides">
+      <section class="tr-side me"><h3>Te adod <i class="ok" id="trOkA">✓ elfogadva</i></h3>
+        <div class="tr-coins"><span>🪙</span><input id="trCoins" type="number" min="0" step="100" value="0" aria-label="Felajánlott coin"></div>
+        <div class="tr-items" id="trMine"></div></section>
+      <div class="tr-swap">⇄</div>
+      <section class="tr-side them"><h3><span id="trThemName">Ő</span> adja <i class="ok" id="trOkB">✓ elfogadva</i></h3>
+        <div class="tr-coins ro"><span>🪙</span><b id="trTheirCoins">0</b></div>
+        <div class="tr-items" id="trTheirs"><p class="tr-wait">Várunk az ajánlatára…</p></div></section>
+    </div>
+    <h4>A leltárad <small>(kattints, amit fel akarsz ajánlani)</small></h4>
+    <div class="tr-inv" id="trInv"></div>
+    <footer><p class="tr-note" id="trNote">Ha bármelyikőtök változtat, mindkét elfogadás törlődik.</p><button type="button" class="tr-cancel" id="trCancel">Mégse</button><button type="button" class="tr-accept" id="trAccept">Elfogadom</button></footer>
+  </div>
+</div>
+
+<!-- telefonos vezérlők -->
 <div class="hg-stick" id="stick" aria-hidden="true"><i></i></div>
 <button type="button" class="hg-tbtn" id="hgJump">UGRÁS</button>
-<button type="button" class="hg-tbtn" id="hgRun">FUT</button>
-<button type="button" class="hg-tbtn" id="hgDash">DASH</button>
-<button type="button" class="hg-tbtn" id="hgSlide">CSÚSZ</button>
-<div class="hg-speed" id="speedo"><b>0</b><small>km/h</small><i id="combo"></i></div>
-<div class="hg-lines" id="lines" aria-hidden="true"></div>
-<div class="hg-vignette" aria-hidden="true"></div>
-<div class="hg-cd" id="dashCd" aria-hidden="true"><i></i></div>
+<button type="button" class="hg-tbtn" id="hgDuck">GUGG</button>
+<button type="button" class="hg-tbtn" id="hgWalk">SÉTA</button>
+<button type="button" class="hg-tbtn" id="hgUse">CSERE</button>
+<button type="button" class="hg-tbtn" id="hgEmo">🕺</button>
 <button type="button" class="hg-tbtn" id="hgChatBtn">💬</button>
+<button type="button" class="hg-tbtn" id="hgView">👁</button>
 
 <div class="hg-load" id="load">
-  <h2>🏭 APEX CSARNOK</h2>
+  <h2>🎄 APEX CSARNOK</h2>
+  <p class="sub">Karácsonyi est a gyárban</p>
   <p id="loadTxt">A csarnok betöltése…</p>
   <div class="hg-bar"><i id="loadBar"></i></div>
   <button type="button" class="hg-start" id="start" hidden>Belépés a csarnokba ▶</button>
 </div>
-<script type="module" src="js/avatar3d/hangout.js?v=20261213b"></script>
+<script type="module" src="js/avatar3d/hangout.js?v=20261213c"></script>
 </body>
 </html>

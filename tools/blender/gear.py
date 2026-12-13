@@ -967,8 +967,155 @@ def drone():
     body = join(parts, 'drone'); body.parent = r
     for ro in rotors: ro.parent = body; ro['spin'] = 40.0
 
+
+# ---------------------------------------------------------------- KARÁCSONYI KIEGÉSZÍTŐK (031)
+XRED = mat('G_XmasRed', '#c8102e', rough=.75, sheen=.6)
+XFUR = mat('G_XmasFur', '#fbf7f0', rough=.95, sheen=1.)
+XGREEN = mat('G_XmasGreen', '#1f8a4c', rough=.8, sheen=.5)
+XBELL = mat('G_XmasBell', '#ffc93c', metal=1., rough=.22)
+XANT = mat('G_Antler', '#8a5a36', rough=.7)
+XNOSE = mat('G_RudolphNose', '#ff2030', rough=.25, emit='#ff2030', es=2.5, coat=1.)
+XCANE_R = mat('G_CaneRed', '#e0182e', rough=.25, coat=1.)
+XCANE_W = mat('G_CaneWhite', '#fff8f2', rough=.25, coat=1.)
+XKNIT_R = mat('G_KnitRed', '#b3122b', rough=.9, sheen=.8)
+XKNIT_W = mat('G_KnitWhite', '#f4efe6', rough=.9, sheen=.8)
+XSACK = mat('G_Sack', '#9a6a3c', rough=.95, sheen=.4)
+XROPE = mat('G_Rope', '#d9b77a', rough=.9)
+XGIFT1 = mat('G_Gift1', '#2a7de1', rough=.4, coat=.6)
+XGIFT2 = mat('G_Gift2', '#18a558', rough=.4, coat=.6)
+XSNOW = mat('G_Snow', '#ffffff', rough=.6, sheen=.6)
+XCOAL = mat('G_Coal', '#141414', rough=.4)
+XCARROT = mat('G_Carrot', '#ff7a1a', rough=.6)
+XSTICK = mat('G_Stick', '#5b3a22', rough=.9)
+
+def _cap_hat(m, s, name, body_m, rim_m, tip_path, tip_r, ball_m, ball_r, bell=False):
+    r = new_root(f'Acc_{name}_' + s); c = hat_frame(m)
+    sx = (m['hx'] + .016) / .1; sy = (m['hy'] + .016) / .1
+    Mb = Matrix.Translation(c + V((0, .004, -.028))) @ Matrix.Rotation(math.radians(-8), 4, 'X')
+    base = lathe(name + 'b', [(.101, -.01), (.1, .02), (.09, .06), (.07, .095), (.05, .115)], body_m, Mb, 48, sx, sy, cap0=False, cap1=False)
+    rim = lathe(name + 'r', [(.098, -.028), (.112, -.03), (.124, -.012), (.123, .01), (.112, .024), (.099, .022)], rim_m, Mb, 48, sx, sy, cap0=False, cap1=False)
+    top = Mb @ V((0, 0, .115))
+    pts = [top + V(p) for p in tip_path]
+    tip = tube(name + 't', [top - V((0, 0, .01))] + pts, tip_r, body_m, n=20)
+    end = pts[-1]
+    ball = ellipsoid(name + 'p', end, (ball_r, ball_r, ball_r), ball_m, 18, 10)
+    parts = [base, rim, tip, ball]
+    if bell:
+        parts.append(torus(name + 'bl', .008, .002, XBELL, Matrix.Translation(end + V((0, 0, -ball_r - .004))), 16, 6))
+    part(r, join(parts, name + '_' + s), 'Head')
+
+def santa(m, s):
+    _cap_hat(m, s, 'santa', XRED, XFUR, [(0, .02, .05), (0, .06, .075), (.0, .11, .06), (.01, .15, .02), (.015, .17, -.03)],
+             [.052 * (m['hx'] + .016) / .1, .045, .034, .024, .016, .011], XFUR, .03)
+
+def elf(m, s):
+    _cap_hat(m, s, 'elf', XGREEN, XRED, [(0, 0, .06), (.01, .01, .13), (.04, .03, .19), (.09, .05, .2), (.12, .06, .16)],
+             [.05 * (m['hx'] + .016) / .1, .042, .028, .018, .011, .007], XBELL, .016, bell=True)
+
+def antlers(m, s):
+    r = new_root('Acc_antlers_' + s); c = hat_frame(m); parts = []
+    for sd in (-1, 1):
+        b = c + V((sd * m['hx'] * .55, .01, -.03))
+        beam = [b, b + V((sd * .04, .005, .06)), b + V((sd * .075, .02, .13)), b + V((sd * .085, .045, .2)), b + V((sd * .07, .075, .25))]
+        parts.append(tube('beam', beam, [.013, .012, .01, .008, .005], XANT, n=12))
+        parts.append(tube('t1', [beam[1] + V((sd * .01, 0, .02)), beam[1] + V((-sd * .015, -.03, .08)), beam[1] + V((-sd * .01, -.035, .11))], [.009, .007, .004], XANT, n=10))
+        parts.append(tube('t2', [beam[2] + V((sd * .005, .005, .02)), beam[2] + V((sd * .05, -.005, .07)), beam[2] + V((sd * .07, -.01, .09))], [.008, .006, .0035], XANT, n=10))
+        parts.append(tube('t3', [beam[3], beam[3] + V((-sd * .02, -.03, .045))], [.007, .003], XANT, n=10))
+    nose = V((0, m['eyeY'] - .022, m['eyeZ'] - .038))
+    parts.append(ellipsoid('nose', nose, (.017, .015, .015), XNOSE, 18, 10))
+    part(r, join(parts, 'antlers_' + s), 'Head')
+
+def scarf(m, s):
+    r = new_root('Acc_scarf_' + s); parts = []
+    nz = m['neck'].z + .035; cy = m['neck'].y + .005
+    surf = [m['ob'][n] for n in ('Body', 'Collar', 'Shirt', 'Tee') if n in m['ob']]
+    ring = []
+    N = 36
+    for i in range(N):
+        th = TAU * i / N; d = V((math.sin(th), math.cos(th), 0))
+        p, n = m['hit'](V((0, cy, nz)) + d * .13, -d, surf)
+        dist = (p - V((0, cy, nz))).length if p is not None else 1
+        if p is None or dist > .1: p = V((0, cy, nz)) + d * .075
+        ring.append(p + d * .02)
+    for _ in range(3): ring = [(ring[i - 1] + ring[i] * 2 + ring[(i + 1) % N]) / 4 for i in range(N)]
+    loop = ring + ring[:3]
+    parts.append(tube('scarf', loop, .03, XKNIT_R, n=14, ratio=.62, up=V((0, 0, 1))))
+    for k in range(0, N, 4):
+        c0, c1 = ring[k], ring[(k + 1) % N]
+        parts.append(tube('stripe', [c0.lerp(c1, .2), c0.lerp(c1, .8)], .0315, XKNIT_W, n=14, ratio=.64, up=V((0, 0, 1)), cap=False))
+    # két lelógó vég elöl
+    for x0, dx in ((.035, .006), (.075, .016)):
+        pts = []
+        for j in range(8):
+            z = nz - .02 - j * .04
+            p, n = m['hit'](V((x0 + dx * j, -.5, z)), V((0, 1, 0)))
+            if p is None: break
+            pts.append(p + V((0, -.02 - j * .002, 0)))
+        if len(pts) > 2:
+            parts.append(tube('tail', pts, .022, XKNIT_R, n=10, ratio=.32, up=V((0, 1, 0))))
+            for k in range(1, len(pts) - 1, 2):
+                parts.append(tube('ts', [pts[k].lerp(pts[k + 1], .3), pts[k].lerp(pts[k + 1], .7)], .0232, XKNIT_W, n=10, ratio=.34, up=V((0, 1, 0)), cap=False))
+    part(r, join(parts, 'scarf_' + s), 'spine_03')
+
+def candycane(m, s):
+    r = new_root('Acc_candycane_' + s); parts = []
+    gp, fwd, fing, palm = grip_frame(m)
+    a = gp - fwd * .12; b = gp + fwd * .42
+    path = [a.lerp(b, i / 18) for i in range(19)]
+    cen = b + palm * .075
+    for i in range(1, 13):
+        t = math.pi * i / 12
+        path.append(cen - palm * math.cos(t) * .075 + fwd * math.sin(t) * .075)
+    for k in range(len(path) - 1):
+        parts.append(tube('cc', [path[k], path[k + 1]], .019, XCANE_R if k % 2 == 0 else XCANE_W, n=16, cap=(k == 0 or k == len(path) - 2)))
+    part(r, join(parts, 'candycane_' + s), 'hand_r')
+
+def giftsack(m, s):
+    r = new_root('Acc_giftsack_' + s); parts = []
+    sp = m['spine']
+    by = back_y(m, 0, sp.z - .05, 0)
+    c = V((.02, by + .15, sp.z - .06))
+    mb = bpy.data.metaballs.new('sackmb'); mb.resolution = .012; mb.render_resolution = .012
+    for (x, y, z), rad in (((0, 0, 0), .17), ((.06, .02, -.08), .13), ((-.07, .0, -.05), .12), ((0, .0, .14), .08), ((0, 0, .2), .045)):
+        e = mb.elements.new(); e.co = (x, y, z); e.radius = rad
+    mo = bpy.data.objects.new('sackmb', mb); COLL.objects.link(mo)
+    dg = bpy.context.evaluated_depsgraph_get(); me = bpy.data.meshes.new_from_object(mo.evaluated_get(dg))
+    bpy.data.objects.remove(mo); body = bpy.data.objects.new('sack_b', me); COLL.objects.link(body)
+    me.materials.append(XSACK); me.transform(Matrix.Translation(c))
+    for p in me.polygons: p.use_smooth = True
+    parts.append(body)
+    parts.append(torus('rope', .05, .008, XROPE, Matrix.Translation(c + V((0, 0, .17))), 24, 6))
+    for (dx, dy, dz, sz, mt, rot) in ((-.05, .01, .24, .07, XGIFT1, 12), (.05, -.01, .25, .06, XGIFT2, -18), (0, .03, .28, .05, XRED, 30)):
+        M = Matrix.Translation(c + V((dx, dy, dz))) @ Matrix.Rotation(math.radians(rot), 4, 'Z') @ Matrix.Rotation(math.radians(rot * .5), 4, 'X')
+        parts.append(box('gift', (sz, sz, sz), M, mt, .004))
+        parts.append(box('rib1', (sz * 1.02, sz * .2, sz * 1.02), M, XBELL, .001))
+        parts.append(box('rib2', (sz * .2, sz * 1.02, sz * 1.02), M, XBELL, .001))
+    # vállszíj
+    sh = m['sh_l']
+    parts.append(tube('strap', [c + V((-.12, -.02, .1)), V((sh.x * .8, back_y(m, sh.x * .8, sh.z + .04, .01), sh.z + .05)), V((sh.x * .7, sh.y - .08, sh.z + .02))], .012, XROPE, n=8, ratio=.5))
+    part(r, join(parts, 'giftsack_' + s), 'spine_03')
+
+def snowman():
+    r = new_root('Pet_snowman'); parts = []
+    for (z, rad) in ((-.07, .1), (.06, .075), (.165, .055)):
+        parts.append(ellipsoid('snow', V((0, 0, z)), (rad, rad, rad * .95), XSNOW, 24, 14))
+    for sd in (-1, 1):
+        parts.append(ellipsoid('eye', V((sd * .02, -.05, .18)), (.008, .006, .009), XCOAL, 10, 6))
+        parts.append(tube('arm', [V((sd * .07, 0, .07)), V((sd * .13, -.01, .11)), V((sd * .16, 0, .15))], [.006, .005, .003], XSTICK, n=6))
+    for k in range(3):
+        parts.append(ellipsoid('btn', V((0, -.072 - (k == 1) * .004, .09 - k * .045)), (.009, .006, .009), XCOAL, 10, 6))
+    parts.append(lathe('nose', [(.011, 0), (.006, .03), (0, .055)], XCARROT, frame(V((0, -.05, .165)), V((0, -1, 0))), 12))
+    for k in range(5):
+        a = math.radians(-50 + k * 25); parts.append(ellipsoid('m', V((math.sin(a) * .028, -.048 + abs(math.sin(a)) * .01, .148 - math.cos(a) * .008)), (.004, .004, .004), XCOAL, 8, 5))
+    parts.append(lathe('hat', [(0, .205), (.06, .205), (.06, .212), (.035, .214), (.034, .27), (0, .272)], SILK, Matrix.Identity(4), 28))
+    parts.append(lathe('band', [(.0355, .214), (.0355, .228)], XRED, Matrix.Identity(4), 28, cap0=False, cap1=False))
+    ring = [V((math.cos(TAU * i / 24) * .062, math.sin(TAU * i / 24) * .062, .12)) for i in range(25)]
+    parts.append(tube('scarf', ring, .014, XKNIT_R, n=8))
+    parts.append(tube('tail', [V((.04, -.05, .12)), V((.06, -.07, .07)), V((.065, -.072, .03))], .012, XKNIT_R, n=8, ratio=.4))
+    o = join(parts, 'snowman'); o.parent = r
+
 # ---------------------------------------------------------------- futtatás
-BUILD = [crown, halo, tophat, viking, horns, neonears, shades, visor, mask, chain, katana, cape, jetpack, wings_angel, wings_dragon, saber, iron, rocket, watch]
+BUILD = [crown, halo, tophat, viking, horns, neonears, shades, visor, mask, chain, katana, cape, jetpack, wings_angel, wings_dragon, saber, iron, rocket, watch, santa, elf, antlers, scarf, candycane, giftsack]
 MEAS = {}
 for g in ('m', 'f'):
     objs = load_char(g)
@@ -995,8 +1142,9 @@ for g in ('m', 'f'):
         cam = sc.camera
         hairs = {'m': 'Hair_SimpleParted', 'f': 'Hair_Long'}
         sets = {'a': ['crown', 'chain', 'wings_angel', 'saber', 'watch'], 'b': ['viking', 'wings_dragon', 'rocket', 'iron', 'shades'],
-                'c': ['tophat', 'cape', 'mask'], 'd': ['neonears', 'jetpack', 'visor'], 'e': ['horns', 'halo', 'katana']}
+                'c': ['tophat', 'cape', 'mask'], 'd': ['neonears', 'jetpack', 'visor'], 'e': ['horns', 'halo', 'katana'], 'x': ['santa', 'scarf', 'giftsack', 'candycane'], 'w': ['scarf'], 'y': ['elf'], 'z': ['antlers']}
         for key, items in sets.items():
+            if os.environ.get('GEAR_ONLY') and key not in os.environ['GEAR_ONLY']: continue
             show = {f'Acc_{i}_{g}' for i in items}
             for o in bpy.data.objects:
                 if o.name.startswith('Acc_') and o.type == 'EMPTY':
@@ -1015,7 +1163,7 @@ for g in ('m', 'f'):
     for o in list(bpy.data.objects):
         if o.get('char'): bpy.data.objects.remove(o, do_unlink=True)
 
-duck(); drone()
+duck(); drone(); snowman()
 
 # export
 for o in bpy.data.objects: o.select_set(False)

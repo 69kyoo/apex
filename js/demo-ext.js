@@ -10,6 +10,7 @@ const isGame = g => GAMES.includes(g);
 const cz = () => { try { return JSON.parse(localStorage.getItem(CZ)) || {}; } catch { return {}; } };
 const czSave = d => localStorage.setItem(CZ, JSON.stringify(d));
 const now = () => new Date().toISOString();
+import { invRpc, migrateOwned } from './inv-demo.js';
 const fail = m => { throw new Error(m); };
 const pv = c => String(c || '').startsWith('[img]') ? (c.includes('\n') ? '📷 ' + c.split('\n')[1].slice(0, 100) : '📷 Kép') : String(c || '').replace(/\s+/g, ' ').trim().slice(0, 140);
 
@@ -126,8 +127,14 @@ hat:crown:Királyi korona:250000:legendary hat:halo:Glória:400000:mythic face:s
 face:mask:Arany álarc:200000:legendary neck:chain:Arany lánc:120000:epic back:katana:Szamurájkard:70000:epic back:cape:Királyi palást:150000:legendary
 back:jetpack:Jetpack:350000:legendary back:wings_angel:Angyalszárny:600000:mythic back:wings_dragon:Sárkányszárny:900000:mythic hand:iron:Arany pákapisztoly:50000:epic
 hand:saber:Lézerkard:250000:legendary feet:rocket:Rakétacsizma:300000:legendary aura:sparkle:Csillámfelhő:40000:rare aura:fire:Lángaura:350000:legendary
-aura:lightning:Villámaura:500000:mythic aura:money:Pénzeső:1500000:mythic pet:duck:Gumikacsa:35000:rare pet:drone:Forrasztó drón:160000:legendary look:owner:Tulajdonosi kinézet:0:mythic`
-  .split(/\s+(?=(?:hat|face|neck|back|hand|feet|aura|pet|look):)/).map(t => { const [slot, k, name, price, rarity] = t.trim().split(':'); return { id: `${slot}:${k}`, slot, name, price: +price, rarity, owner_only: slot === 'look' }; });
+aura:lightning:Villámaura:500000:mythic aura:money:Pénzeső:1500000:mythic pet:duck:Gumikacsa:35000:rare pet:drone:Forrasztó drón:160000:legendary look:owner:Tulajdonosi kinézet:0:mythic
+hat:elf:Manósapka:12000:common:x neck:scarf:Kötött sál:15000:common:x hat:santa:Mikulássapka:28000:rare:x hand:candycane:Óriás cukorbot:32000:rare:x hat:antlers:Rénszarvas-agancs:75000:epic:x
+back:giftsack:Mikulás zsákja:95000:epic:x pet:snowman:Hóember kísérő:140000:epic:x dance:jingle:Csengő-tánc:320000:legendary:x aura:aurora:Északi fény:1200000:mythic:x
+aura:snow:Hóesés:50000:rare aura:hearts:Szívecskék:140000:epic aura:galaxy:Galaxis:450000:legendary
+emote:wave:Integetés:6000:common emote:clap:Taps:8000:common emote:salute:Tisztelgés:10000:common emote:bow:Meghajlás:14000:rare emote:cheer:Ujjongás:18000:rare
+emote:heart:Szív a kézzel:24000:rare emote:facepalm:Facepalm:30000:epic dance:bounce:Hip-hop ringatózás:35000:rare dance:disco:Diszkóláz:55000:epic dance:robot:Robot:80000:epic
+dance:floss:Floss:120000:legendary dance:jacks:Terpeszugrás:40000:rare`
+  .split(/\s+(?=(?:hat|face|neck|back|hand|feet|aura|pet|look|emote|dance):)/).map(t => { const [slot, k, name, price, rarity, ex] = t.trim().split(':'); return { id: `${slot}:${k}`, slot, name, price: +price, rarity, owner_only: slot === 'look', shop: ex !== 'x', tradable: slot !== 'look' }; });
 const AV3D_DEFAULT = () => ({ gender: 'm', skin: '#e2ad8a', hair: 'short', hairColor: '#6b4a2f', facial: 'none', hat: null, face: null, neck: null, back: null, hand: null, feet: null, aura: null, pet: null, look: null });
 const isOwnerU = u => !!(u?.is_owner || u?.username === 'R');
 const MII_DEFAULT = c => ({ face: 'round', skin: 's3', eyes: 'round', eyeColor: '#2b2b33', brows: 'soft', nose: 'button', mouth: 'smile', hair: 'short', haircolor: 'brown', facial: 'none', glasses: 'none', hat: 'none', outfit: 'tee', outfitColor: c || '#7c5cff', special: 'none', bg: 'sky', use: false });
@@ -281,7 +288,8 @@ const API = {
       }
       case 'vault_broadcast': { requireAdmin(db); const ids = a.p_user ? [a.p_user] : db.users.map(u => u.id); ids.forEach(id => notify(db, id, 'system', 'system', '📣 ' + a.p_title, a.p_body || null, null, me)); note(db, 'rendszerértesítés', `${a.p_user ? uname(db, a.p_user) : 'mindenki'}: ${a.p_title}`, a.p_user); return out(ids.length, true); }
       // ---- 3D avatar
-      case 'av3d_shop': { const u = db.users.find(v => v.id === me), d = cz(); x.av3dOwned ||= {}; return out({ balance: d.w?.[me]?.balance ?? 1000, admin: isAdmin(db), owner: isOwnerU(u), items: AV3D, owned: x.av3dOwned[me] || [], av: u.av3d || AV3D_DEFAULT() }); }
+      case 'av3d_shop': { const u = db.users.find(v => v.id === me), d = cz(); migrateOwned(x); const mine = x.inv.filter(r => r.user_id === me), counts = {}; mine.forEach(r => counts[r.item_id] = (counts[r.item_id] || 0) + 1);
+        return out({ balance: d.w?.[me]?.balance ?? 1000, admin: isAdmin(db), owner: isOwnerU(u), items: AV3D, owned: Object.keys(counts), counts, av: u.av3d || AV3D_DEFAULT() }, true); }
       case 'av3d_buy': {
         if (!a.p_idem) fail('Hiányzó vásárlás-azonosító.');
         x.av3dOwned ||= {}; x.av3dBuys ||= [];
@@ -289,15 +297,16 @@ const API = {
         if (prev) return { balance: w.balance, item: prev.item_id, price: prev.price, repeat: true };
         const it = AV3D.find(i => i.id === a.p_item); if (!it) fail('Ilyen tétel nincs a boltban.');
         if (it.owner_only) fail('Ez csak az oldal tulajdonosáé.'); if (!it.price) fail('Ez ingyenes, csak válaszd ki.');
+        if (it.shop === false) fail('Ez a tárgy nem kapható a boltban: ajándékdobozból, az Upgraderben vagy cserével szerezheted meg. 🎁');
         if (isAdmin(db)) fail('Adminisztrátorként minden kiegészítő ingyen a tiéd, csak válaszd ki. 👑');
-        const own = x.av3dOwned[me] ||= []; if (own.includes(it.id)) fail('Ez már a tiéd.');
+        migrateOwned(x); const own = x.av3dOwned[me] ||= []; if (x.inv.some(r => r.user_id === me && r.item_id === it.id)) fail('Ez már a tiéd.');
         if (w.balance < it.price) fail(`Nincs elég coinod. Ez ${it.price} coinba kerül.`);
         w.balance -= it.price; d.rounds ||= []; d.rounds.unshift({ uid: me, game: 'av3d', bet: it.price, payout: 0, created_at: now() }); czSave(d);
-        own.push(it.id); x.av3dBuys.unshift({ user_id: me, item_id: it.id, price: it.price, idem: a.p_idem, created_at: now() });
+        own.push(it.id); x.inv.push({ id: x.invSeq++, user_id: me, item_id: it.id, origin: 'shop', created_at: now() }); x.av3dBuys.unshift({ user_id: me, item_id: it.id, price: it.price, idem: a.p_idem, created_at: now() });
         return out({ balance: w.balance, item: it.id, price: it.price, repeat: false }, true);
       }
       case 'av3d_save': {
-        const v = a.p_av || {}, u = db.users.find(q => q.id === me), adm = isAdmin(db), own = (x.av3dOwned ||= {})[me] || [];
+        migrateOwned(x); const v = a.p_av || {}, u = db.users.find(q => q.id === me), adm = isAdmin(db), own = x.inv.filter(r => r.user_id === me).map(r => r.item_id);
         if (!['m', 'f'].includes(v.gender)) fail('Érvénytelen nem.');
         if (!['short', 'buzz', 'spiky', 'pony', 'bob', 'long', 'curly', 'bun', 'mohawk', 'bald'].includes(v.hair)) fail('Ismeretlen frizura.');
         if (!['none', 'stubble', 'goatee', 'beard', 'mustache'].includes(v.facial)) fail('Ismeretlen arcszőrzet.');
@@ -307,7 +316,7 @@ const API = {
           const val = v[sl] || null; clean[sl] = null; if (!val) continue;
           const it = AV3D.find(i => i.id === `${sl}:${val}`); if (!it) fail('Ismeretlen kiegészítő: ' + sl + ':' + val);
           if (it.owner_only && !isOwnerU(u)) fail('Ez csak az oldal tulajdonosáé: ' + it.name);
-          if (!it.owner_only && it.price && !adm && !own.includes(it.id)) fail('Ezt még meg kell venned: ' + it.name);
+          if (!it.owner_only && it.price && !adm && !own.includes(it.id)) fail('Ez nincs meg neked: ' + it.name);
           clean[sl] = val;
         }
         u.av3d = clean; return out(clean, true);
@@ -315,6 +324,7 @@ const API = {
       case 'av3d_get': return out(db.users.filter(u => (a.p_ids || []).includes(u.id)).map(u => ({ id: u.id, username: u.username, display_name: u.display_name || null, color: u.color, owner: isOwnerU(u), av: u.av3d || AV3D_DEFAULT() })));
       case 'is_admin': return isAdmin(db);
     }
+    if (/^(inv_|gift_|upg_|trade_)/.test(fn)) { migrateOwned(x); const r = invRpc(fn, a, { db, x, me, cz, czSave, AV3D, isAdmin }); if (r !== undefined) { C.save(db); return r; } }
     fail(`Ismeretlen függvény (demó): ${fn}`);
   },
 };

@@ -94,6 +94,7 @@ a { color: inherit; }
 .a3-buy { flex-shrink: 0; padding: 10px 12px; border-radius: 12px; border: 0; font: 800 13px 'Outfit', sans-serif; color: #241600;
   background: linear-gradient(135deg, #ffe27a, var(--gold)); box-shadow: 0 6px 18px rgba(255, 197, 61, .35); display: inline-flex; gap: 6px; align-items: center; }
 .a3-buy:hover { transform: scale(1.04); }
+.a3-buy.gift { text-decoration: none; background: linear-gradient(135deg, #e8344e, #1fa463); color: #fff; display: inline-flex; align-items: center; }
 
 .a3-foot { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--line); }
 .a3-reset { width: 48px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255, 255, 255, .04); font-size: 20px; }

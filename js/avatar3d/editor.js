@@ -9,7 +9,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { api, huError } from '../backend.js';
 import { buildAvatar } from './rig.js';
-import { DEFAULT_AV, SKINS, HAIR_COLORS, HAIRS, FACIALS, SLOTS, ITEMS, RARITY, EMOTES, normAv, fmt } from './catalog.js';
+import { DEFAULT_AV, SKINS, HAIR_COLORS, HAIRS, FACIALS, SLOTS, ACTION_SLOTS, ITEMS, RARITY, EMOTES, normAv, fmt } from './catalog.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -26,7 +26,10 @@ const owned = new Set();
 const isFree = it => it.price === 0 && !it.owner_only;
 const canUse = it => !it || shop.admin || owned.has(it.id) || (it.owner_only ? shop.owner : isFree(it));
 const itemOf = (slot, v) => v ? shop.items.find(i => i.id === `${slot}:${v}`) : null;
-const unowned = () => SLOTS.map(([s]) => itemOf(s, av[s])).filter(it => it && !canUse(it));
+const unowned = () => SLOTS.filter(([s]) => !ACTION_SLOTS.includes(s)).map(([s]) => itemOf(s, av[s])).filter(it => it && !canUse(it));
+let preview = null;     // emote/tánc előnézet (nem viselet, nem mentődik)
+const onlyGift = it => it.shop === false && !it.owner_only;
+const giftLink = '<a class="a3-buy gift" href="casino.html#upgrader">🎄 Upgraderből / ajándékból / cserével</a>';
 
 // ---------------------------------------------------------------- 3D színpad
 const canvas = $('#stage');
@@ -148,24 +151,26 @@ function render() {
   } else {
     const slots = SLOTS.filter(([s]) => s !== 'look' || shop.owner || shop.admin);
     const items = shop.items.filter(i => i.slot === slotF && (!i.owner_only || shop.owner));
+    const act = ACTION_SLOTS.includes(slotF);
     b.innerHTML = `
       <div class="a3-slots">${slots.map(([s, n, ic]) => `<button type="button" data-slot="${s}" class="${s === slotF ? 'on' : ''}${av[s] ? ' worn' : ''}" title="${n}">${ic}<span>${n}</span></button>`).join('')}</div>
       <div class="a3-grid">
-        <button type="button" class="a3-card none${!av[slotF] ? ' on' : ''}" data-item="">
-          <span class="ic">🚫</span><b>Semmi</b><em>Leveszed</em>
+        <button type="button" class="a3-card none${(act ? !preview : !av[slotF]) ? ' on' : ''}" data-item="">
+          <span class="ic">${act ? '⏹️' : '🚫'}</span><b>${act ? 'Megállít' : 'Semmi'}</b><em>${act ? 'Előnézet ki' : 'Leveszed'}</em>
         </button>
         ${items.map(it => {
-          const k = it.id.split(':')[1], meta = ITEMS[it.id] || {}, wearing = av[slotF] === k, has = canUse(it);
-          const price = it.owner_only ? '👑 Tulajdonosi' : has ? (shop.admin && !owned.has(it.id) ? '👑 Admin' : '✓ Megvan') : `<i class="c"></i>${fmt(it.price)}`;
+          const k = it.id.split(':')[1], meta = ITEMS[it.id] || {}, wearing = act ? preview === k : av[slotF] === k, has = canUse(it);
+          const cnt = shop.counts?.[it.id] > 1 ? ` ×${shop.counts[it.id]}` : '';
+          const price = it.owner_only ? '👑 Tulajdonosi' : has ? (shop.admin && !owned.has(it.id) ? '👑 Admin' : '✓ Megvan' + cnt) : onlyGift(it) ? '🎄 Upgrader' : `<i class="c"></i>${fmt(it.price)}`;
           return `<button type="button" class="a3-card r-${it.rarity}${wearing ? ' on' : ''}${has ? ' own' : ''}" data-item="${k}" title="${esc(meta.desc || '')}">
             <span class="ic">${meta.icon || '✨'}</span><b>${esc(it.name)}</b><small class="rar">${RARITY[it.rarity]}</small>
             ${meta.perk ? `<small class="perk">⚡ ${esc(meta.perk)}</small>` : ''}
             <em>${price}</em></button>`;
         }).join('')}
       </div>
-      ${(() => { const it = itemOf(slotF, av[slotF]); if (!it) return ''; const meta = ITEMS[it.id] || {};
+      ${(() => { const it = itemOf(slotF, act ? preview : av[slotF]); if (!it) return act ? '<p class="a3-note">Kattints egy mozdulatra az előnézethez. A megvett emote-okat és táncokat a csarnokban a <b>B</b> gombbal (emote-kerék) használhatod. 🕺</p>' : ''; const meta = ITEMS[it.id] || {};
         return `<div class="a3-detail r-${it.rarity}"><div><b>${meta.icon || ''} ${esc(it.name)}</b><p>${esc(meta.desc || '')}</p>${meta.perk ? `<p class="perk">⚡ A csarnokban: ${esc(meta.perk)}</p>` : ''}</div>
-          ${canUse(it) ? '<span class="ok">Felvéve ✓</span>' : `<button type="button" class="a3-buy" data-buy="${it.id}"><i class="c"></i> Megveszem · ${fmt(it.price)}</button>`}</div>`; })()}`;
+          ${canUse(it) ? `<span class="ok">${act ? 'Megvan ✓ · csarnokban: B' : 'Felvéve ✓'}</span>` : onlyGift(it) ? giftLink : `<button type="button" class="a3-buy" data-buy="${it.id}"><i class="c"></i> Megveszem · ${fmt(it.price)}</button>`}</div>`; })()}`;
   }
   const miss = unowned();
   $('#tryon').hidden = !miss.length;
@@ -180,6 +185,7 @@ document.querySelector('.a3-tabs').addEventListener('click', e => {
 $('#body').addEventListener('click', e => {
   const s = e.target.closest('[data-slot]'); if (s) { slotF = s.dataset.slot; focusOn(slotF); render(); return; }
   const it = e.target.closest('[data-item]');
+  if (it && ACTION_SLOTS.includes(slotF)) { preview = it.dataset.item || null; rig.state.emote = preview; rig.state.emoteT = 0; focusOn('base'); render(); return; }
   if (it) { av[slotF] = it.dataset.item || null; rig.set(av); focusOn(slotF); render(); return; }
   const by = e.target.closest('[data-buy]'); if (by) { buy(by.dataset.buy); return; }
   const c = e.target.closest('button[data-set]');

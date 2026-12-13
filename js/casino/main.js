@@ -19,6 +19,7 @@ import { openCompare } from '../stats.js';
 import { getFxLevel, burst } from '../ui/fx.js';
 
 const GAMES = {
+  upgrader:  { title: 'Upgrader',        sub: 'Tedd fel a coinod vagy tárgyaidat, és upgradeld valami nagyobbra!', load: () => import('./games/upgrader.js') },
   plinko:    { title: 'Vagyon-Plinko',   sub: 'Ejtsd le a golyót, és nézd, hova gurul a közös pénz.',              load: () => import('./games/plinko.js') },
   wheel:     { title: 'Káosz Kerék',     sub: 'Szerencsekerék-show négy bónuszjátékkal.',        load: () => import('./games/wheel.js') },
   crash:     { title: 'Kassza Crash',    sub: 'Száll a szorzó. Szállj ki, mielőtt lezuhan.',     load: () => import('./games/crash.js') },
@@ -33,6 +34,7 @@ const GAMES = {
 };
 
 const ART = {
+  upgrader: `<svg viewBox="0 0 260 150"><g transform="translate(130 76)"><circle r="56" fill="#140b2e" stroke="rgba(255,79,109,.35)" stroke-width="12"/><circle r="56" fill="none" stroke="#3ef0c8" stroke-width="12" stroke-dasharray="120 400" transform="rotate(-90)"/><g><animateTransform attributeName="transform" type="rotate" values="0;700;720" keyTimes="0;.8;1" dur="3.2s" repeatCount="indefinite"/><path d="M0 -66 l7 18 -7 -4 -7 4z" fill="#ffc93c"/></g><text y="9" text-anchor="middle" fill="#fff" font-family="Outfit" font-weight="900" font-size="24">32%</text></g><text x="28" y="56" font-size="30">🎅</text><text x="200" y="56" font-size="30">🎁</text><text x="30" y="128" font-size="22">❄</text><text x="208" y="130" font-size="22">❄</text></svg>`,
   plinko: `<svg viewBox="0 0 260 150">${Array.from({ length: 5 }, (_, r) => Array.from({ length: r + 3 }, (_, i) => `<circle cx="${130 - (r + 2) * 13 + i * 26}" cy="${28 + r * 22}" r="3.2" fill="#f4f1ff" opacity=".7"/>`).join('')).join('')}<circle cx="143" cy="62" r="8" fill="#3ef0c8"><animate attributeName="cy" values="20;62;84;106;128" dur="2.4s" repeatCount="indefinite"/><animate attributeName="cx" values="130;143;130;143;156" dur="2.4s" repeatCount="indefinite"/></circle></svg>`,
   wheel: `<svg viewBox="0 0 260 150"><g transform="translate(130 82)"><g><animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="14s" repeatCount="indefinite"/>${Array.from({ length: 18 }, (_, i) => { const a = i * 20 * Math.PI / 180, b = (i + 1) * 20 * Math.PI / 180, R = 62; const c = ['#ffc93c', '#4fc3ff', '#7c5cff', '#3ef0c8', '#ff4fa3', '#ff8a3d'][i % 6]; return `<path d="M0 0 L${Math.cos(a) * R} ${Math.sin(a) * R} A${R} ${R} 0 0 1 ${Math.cos(b) * R} ${Math.sin(b) * R}Z" fill="${c}" opacity=".85"/>`; }).join('')}</g><circle r="16" fill="#140f33" stroke="#ffc93c" stroke-width="3"/></g><path d="M130 10 l-8 -2 8 18 8 -18z" fill="#3ef0c8"/></svg>`,
   crash: `<svg viewBox="0 0 260 150"><path d="M20 130 Q140 128 230 30" fill="none" stroke="#3ef0c8" stroke-width="4" stroke-dasharray="300" stroke-dashoffset="300"><animate attributeName="stroke-dashoffset" values="300;0;0" dur="3s" repeatCount="indefinite"/></path><text x="40" y="60" fill="#f4f1ff" font-family="Chakra Petch" font-weight="700" font-size="34">2.48×</text></svg>`,
@@ -204,12 +206,12 @@ $('#fsBtn').addEventListener('click', () => {
 });
 
 // ---------------------------------------------------------------- lobbi
-const GAME_LABEL = { plinko: 'Vagyon-Plinko', wheel: 'Káosz Kerék', crash: 'Kassza Crash', avia: 'Jacht Pilóta', roulette: 'Közös Rulett', blackjack: 'Blackjack', mines: 'Aknamező', stocks: 'Seszták Tőzsde', chicken: 'Csirke a sztrádán', slot: 'Arany Hetes', heist: 'Kasszafúró', daily: 'Napi bónusz', admin: 'Admin jóváírás', gift: 'Ajándék', freespin: 'Ingyen pörgetés', pay_in: 'Kapott utalás', pay_out: 'Küldött utalás', troll: 'Troll bolt', cosm: 'Kozmetika bolt', levelup: 'Szintlépés jutalom', quest: 'Küldetés jutalom', ach: 'Achievement jutalom', vault: 'Seszták-páncélterem' };
+const GAME_LABEL = { upgrader: 'Upgrader', trade: 'Csere', plinko: 'Vagyon-Plinko', wheel: 'Káosz Kerék', crash: 'Kassza Crash', avia: 'Jacht Pilóta', roulette: 'Közös Rulett', blackjack: 'Blackjack', mines: 'Aknamező', stocks: 'Seszták Tőzsde', chicken: 'Csirke a sztrádán', slot: 'Arany Hetes', heist: 'Kasszafúró', daily: 'Napi bónusz', admin: 'Admin jóváírás', gift: 'Ajándék', freespin: 'Ingyen pörgetés', pay_in: 'Kapott utalás', pay_out: 'Küldött utalás', troll: 'Troll bolt', cosm: 'Kozmetika bolt', levelup: 'Szintlépés jutalom', quest: 'Küldetés jutalom', ach: 'Achievement jutalom', vault: 'Seszták-páncélterem' };
 const ago = iso => { const s = (Date.now() - new Date(iso)) / 1000; return s < 60 ? 'most' : s < 3600 ? `${Math.floor(s / 60)} perce` : s < 86400 ? `${Math.floor(s / 3600)} órája` : new Date(iso).toLocaleDateString('hu-HU'); };
 
-const GAME_COLOR = { plinko: '#ff4fa3', wheel: '#ffc93c', crash: '#3ef0c8', avia: '#4fc3ff', roulette: '#ff5b6e', blackjack: '#c77dff', mines: '#3ef0c8', stocks: '#b6f24a', chicken: '#ff8a3d', slot: '#ffc93c', heist: '#4fc3ff' };
-const GAME_TAG = { plinko: '<span class="tag hot">HOT</span>', mines: '<span class="tag new">ÚJ</span>', stocks: '<span class="tag new">ÚJ</span>', chicken: '<span class="tag new">ÚJ</span>', slot: '<span class="tag new">ÚJ</span>', heist: '<span class="tag new">ÚJ</span>' };
-const GAME_ON = { plinko: 'a Vagyon-Plinkón', wheel: 'a Káosz Keréken', crash: 'a Kassza Crashen', avia: 'a Jacht Pilótán', roulette: 'a Közös Ruletten', blackjack: 'a Blackjacken', mines: 'az Aknamezőn', stocks: 'a Seszták Tőzsdén', chicken: 'a sztrádán', slot: 'az Arany Hetesen', heist: 'a Kasszafúrón' };
+const GAME_COLOR = { upgrader: '#ff4f6d', plinko: '#ff4fa3', wheel: '#ffc93c', crash: '#3ef0c8', avia: '#4fc3ff', roulette: '#ff5b6e', blackjack: '#c77dff', mines: '#3ef0c8', stocks: '#b6f24a', chicken: '#ff8a3d', slot: '#ffc93c', heist: '#4fc3ff' };
+const GAME_TAG = { upgrader: '<span class="tag new">ÚJ 🎄</span>', plinko: '<span class="tag hot">HOT</span>', mines: '<span class="tag new">ÚJ</span>', stocks: '<span class="tag new">ÚJ</span>', chicken: '<span class="tag new">ÚJ</span>', slot: '<span class="tag new">ÚJ</span>', heist: '<span class="tag new">ÚJ</span>' };
+const GAME_ON = { upgrader: 'az Upgraderen', plinko: 'a Vagyon-Plinkón', wheel: 'a Káosz Keréken', crash: 'a Kassza Crashen', avia: 'a Jacht Pilótán', roulette: 'a Közös Ruletten', blackjack: 'a Blackjacken', mines: 'az Aknamezőn', stocks: 'a Seszták Tőzsdén', chicken: 'a sztrádán', slot: 'az Arany Hetesen', heist: 'a Kasszafúrón' };
 const winName = w => `<span class="ulink" data-uname="${esc(w.username || '')}">${esc(w.display_name || w.username || 'Valaki')}</span>`;
 // a kassza-kártya "Legutóbb nyert" sora
 let lastWinKey = '', lastWinTimer = 0;
@@ -229,7 +231,7 @@ async function loadLastWins() {
   return rows || [];
 }
 // napi toplista: te vs. a nap bajnoka
-const GAME_SHORT = { plinko: 'Plinko', wheel: 'Kerék', crash: 'Crash', avia: 'Jacht', roulette: 'Rulett', blackjack: 'Blackjack', mines: 'Akna', stocks: 'Tőzsde', chicken: 'Csirke', slot: 'Hetes', heist: 'Kasszafúró' };
+const GAME_SHORT = { upgrader: 'Upgrader', plinko: 'Plinko', wheel: 'Kerék', crash: 'Crash', avia: 'Jacht', roulette: 'Rulett', blackjack: 'Blackjack', mines: 'Akna', stocks: 'Tőzsde', chicken: 'Csirke', slot: 'Hetes', heist: 'Kasszafúró' };
 function paintDaily(t) {
   const box = $('#dSec'); if (!box || !t) return;
   const me = t.me, iAmTop = t.top?.is_me, rival = iAmTop ? t.runner : t.top;

@@ -12,13 +12,15 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { normAv } from './catalog.js';
+import { captureRef, buildAllMoves, IDLE_MOVES } from './moves.js';
+const moveCache = {};   // nemenként: saját mozdulatok (moves.js) klipjei
 
 const V = 'v=2';
 const loader = new GLTFLoader();
 const cache = {};
 const load = url => (cache[url] ||= loader.loadAsync(url));
 export function loadAvatarLib() {
-  return load('assets/models/gear.glb?v=1').then(g => {
+  return load('assets/models/gear.glb?v=2').then(g => {
     if (g.userData.map) return g.userData.map;
     const map = {};
     g.scene.updateMatrixWorld(true);
@@ -60,6 +62,17 @@ function dotTex(kind) {
     const r = g.createRadialGradient(28, 26, 4, 32, 32, 30); r.addColorStop(0, '#fff3b0'); r.addColorStop(.5, '#ffc53d'); r.addColorStop(1, '#a86d00');
     g.fillStyle = r; g.beginPath(); g.arc(32, 32, 29, 0, 7); g.fill();
     g.fillStyle = '#8a5a00'; g.font = 'bold 30px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('¢', 32, 34);
+  } else if (kind === 'flake') {
+    g.strokeStyle = '#fff'; g.lineWidth = 4; g.lineCap = 'round'; g.translate(32, 32);
+    for (let i = 0; i < 6; i++) { g.rotate(Math.PI / 3); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -26); g.moveTo(0, -15); g.lineTo(-8, -22); g.moveTo(0, -15); g.lineTo(8, -22); g.stroke(); }
+  } else if (kind === 'heart') {
+    const r = g.createLinearGradient(0, 8, 0, 60); r.addColorStop(0, '#ff9ed2'); r.addColorStop(1, '#ff2d7a');
+    g.fillStyle = r; g.beginPath(); g.moveTo(32, 58); g.bezierCurveTo(-8, 30, 8, 2, 32, 18); g.bezierCurveTo(56, 2, 72, 30, 32, 58); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.ellipse(20, 20, 6, 4, -.6, 0, 7); g.fill();
+  } else if (kind === 'star') {
+    const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.12, 'rgba(255,255,255,.9)'); r.addColorStop(.4, 'rgba(255,255,255,.15)'); r.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = r; g.fillRect(0, 0, 64, 64); g.fillStyle = 'rgba(255,255,255,.95)';
+    g.beginPath(); g.moveTo(32, 2); g.lineTo(35, 29); g.lineTo(62, 32); g.lineTo(35, 35); g.lineTo(32, 62); g.lineTo(29, 35); g.lineTo(2, 32); g.lineTo(29, 29); g.fill();
   } else {
     const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
     r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(kind === 'spark' ? .15 : .35, 'rgba(255,255,255,.85)'); r.addColorStop(1, 'rgba(255,255,255,0)');
@@ -139,6 +152,84 @@ function makeAura(type) {
     };
     g.userData.tick = dt => { step(bills, dt, .45); step(coins, dt, 1.1); };
   }
+  if (type === 'snow') {
+    // saját kis hófelhő a fej fölött, belőle hull a hó
+    const p = particles(70, 0xffffff, .075, 'flake', THREE.NormalBlending); g.add(p);
+    const cloud = particles(18, 0xdfe9ff, .55, 'dot', THREE.NormalBlending); cloud.material.opacity = .55; g.add(cloud);
+    const ca = cloud.geometry.attributes.position;
+    for (let i = 0; i < 18; i++) ca.setXYZ(i, Math.cos(i * 2.1) * .32 * Math.random(), 2.45 + Math.random() * .12, Math.sin(i * 2.1) * .32 * Math.random());
+    g.userData.tick = (dt, t) => {
+      const a = p.geometry.attributes.position;
+      p.userData.v.forEach((v, i) => {
+        if (v.y < 0) Object.assign(v, { x: (Math.random() - .5) * .8, y: 2.4, z: (Math.random() - .5) * .8, vy: -(.35 + Math.random() * .3), ph: Math.random() * 6 });
+        v.y += v.vy * dt; v.ph = (v.ph || 0) + dt * 2;
+        a.setXYZ(i, v.x + Math.sin(v.ph) * .06, v.y, v.z + Math.cos(v.ph * .8) * .06);
+      });
+      a.needsUpdate = true; cloud.rotation.y = t * .2;
+    };
+  }
+  if (type === 'hearts') {
+    const p = particles(26, 0xffffff, .16, 'heart', THREE.NormalBlending); g.add(p);
+    const glow = particles(20, 0xff6fb5, .12, 'spark'); g.add(glow);
+    g.userData.tick = (dt, t) => {
+      const a = p.geometry.attributes.position;
+      p.userData.v.forEach((v, i) => {
+        v.life -= dt * .4;
+        if (v.life <= 0) { const an = Math.random() * 6.28, r = .3 + Math.random() * .3; Object.assign(v, { x: Math.cos(an) * r, y: .3 + Math.random() * .6, z: Math.sin(an) * r, life: 1, ph: Math.random() * 6 }); }
+        v.y += dt * .35; v.ph = (v.ph || 0) + dt * 3;
+        a.setXYZ(i, v.x + Math.sin(v.ph) * .05, v.y, v.z);
+      });
+      a.needsUpdate = true; p.material.size = .15 + Math.sin(t * 6) * .02;
+      const b = glow.geometry.attributes.position;
+      for (let i = 0; i < 20; i++) { const an = t * 1.5 + i * .314, r = .45; b.setXYZ(i, Math.cos(an) * r, 1 + Math.sin(an * 3) * .4, Math.sin(an) * r); }
+      b.needsUpdate = true;
+    };
+  }
+  if (type === 'galaxy') {
+    // két ferde gyűrűben keringő csillagok + lassan forgó csillagköd
+    const rings = [[0xb89bff, .55, .35, 1.1], [0x7fe3ff, .7, -.5, .8]].map(([c, r, tilt, sp]) => {
+      const p = particles(60, c, .09, 'star'); g.add(p);
+      p.userData.r = r; p.userData.tilt = tilt; p.userData.sp = sp; return p;
+    });
+    const neb = particles(40, 0xd36bff, .35, 'dot'); neb.material.opacity = .35; g.add(neb);
+    const na = neb.geometry.attributes.position;
+    for (let i = 0; i < 40; i++) { const an = Math.random() * 6.28, r = .25 + Math.random() * .4; na.setXYZ(i, Math.cos(an) * r, .2 + Math.random() * 1.8, Math.sin(an) * r); }
+    g.userData.tick = (dt, t) => {
+      for (const p of rings) {
+        const a = p.geometry.attributes.position, { r, tilt, sp } = p.userData;
+        for (let i = 0; i < 60; i++) {
+          const an = t * sp + i / 60 * 6.28, x = Math.cos(an) * r, z = Math.sin(an) * r;
+          a.setXYZ(i, x, 1.05 + z * Math.sin(tilt) + Math.sin(an * 5 + t) * .02, z * Math.cos(tilt));
+        }
+        a.needsUpdate = true;
+      }
+      neb.rotation.y = t * .15; neb.material.size = .33 + Math.sin(t * 2) * .04;
+    };
+  }
+  if (type === 'aurora') {
+    // északi fény: hullámzó, színátmenetes fényfüggöny körben a karakter körül
+    const geo = new THREE.CylinderGeometry(.75, .75, 1.6, 64, 8, true);
+    const mat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+      uniforms: { uT: { value: 0 } },
+      vertexShader: `uniform float uT; varying vec2 vUv; void main(){ vUv = uv; vec3 p = position; float a = atan(p.z, p.x);
+        p.xz *= 1. + .12 * sin(a * 5. + uT * 1.3 + p.y * 2.) + .06 * sin(a * 11. - uT * 2.);
+        p.y += .08 * sin(a * 3. + uT); gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }`,
+      fragmentShader: `uniform float uT; varying vec2 vUv; void main(){
+        float band = smoothstep(0., .35, vUv.y) * smoothstep(1., .55, vUv.y);
+        float rays = .55 + .45 * sin(vUv.x * 80. + uT * 3. + sin(vUv.x * 13. + uT) * 3.);
+        vec3 c = mix(vec3(.1, 1., .6), vec3(.6, .3, 1.), smoothstep(.3, .9, vUv.y + .15 * sin(vUv.x * 20. + uT)));
+        gl_FragColor = vec4(c * band * rays * .55, 1.); }`,
+    });
+    const m = new THREE.Mesh(geo, mat); m.position.y = 1.15; m.frustumCulled = false; g.add(m);
+    const sp = particles(30, 0xb6ffe0, .07, 'spark'); g.add(sp);
+    g.userData.tick = (dt, t) => {
+      mat.uniforms.uT.value = t;
+      const a = sp.geometry.attributes.position;
+      sp.userData.v.forEach((v, i) => { v.life -= dt * .5; if (v.life <= 0) { const an = Math.random() * 6.28; Object.assign(v, { x: Math.cos(an) * .7, y: .4 + Math.random() * 1.4, z: Math.sin(an) * .7, life: 1 }); } v.y += dt * .3; a.setXYZ(i, v.x, v.y, v.z); });
+      a.needsUpdate = true;
+    };
+  }
   return g;
 }
 
@@ -199,6 +290,13 @@ export async function buildAvatar(av, { shadow = true } = {}) {
     rig.actions = {}; rig.cur = null;
     rig.mixer.addEventListener('finished', e => { if (rig.oneShot && e.action === rig.oneShot.action) { const cb = rig.oneShot.done; rig.oneShot = null; cb?.(); } });
     for (const [n, c] of Object.entries(clips)) rig.actions[n] = rig.mixer.clipAction(c);
+    // saját mozdulatok: az alap állókép (Idle első képkockája) alapján, nemenként egyszer
+    if (!moveCache[g] && rig.actions.Idle_Loop) {
+      rig.actions.Idle_Loop.reset().play(); rig.mixer.update(0);
+      moveCache[g] = buildAllMoves(captureRef(model, body));
+      rig.mixer.stopAllAction();
+    }
+    for (const [n, c] of Object.entries(moveCache[g] || {})) rig.actions[n] = rig.mixer.clipAction(c);
   }
 
   // ---- kiegészítő a csontra: a gear.glb részei a karakter alap pózában, a
@@ -297,8 +395,7 @@ export async function buildAvatar(av, { shadow = true } = {}) {
   };
   // egyszeri mozdulat (dash, gurulás, felhúzódás, landolás) — a vezérlő hívja
   rig.once = (name, { speed = 1, fade = .1 } = {}) => new Promise(res => rig.play(name, fade, { once: true, speed, done: res }));
-  const EMO = { dance: 'Dance_Loop', yes: 'Yes', no: 'Idle_No_Loop', arms: 'Idle_FoldArms_Loop', talk: 'Idle_Talking_Loop', punch: 'Punch_Cross',
-    wave: 'Yes', dab: 'Punch_Jab', flex: 'Idle_FoldArms_Loop', laugh: 'Idle_Talking_Loop' };
+  const EMO = { dance: 'Dance_Loop', yes: 'Yes', no: 'Idle_No_Loop', arms: 'Idle_FoldArms_Loop', talk: 'Idle_Talking_Loop', punch: 'Punch_Cross' };
   rig.pick = () => {
     const S = rig.state;
     if (S.sit) return 'Sitting_Idle_Loop';
@@ -313,7 +410,7 @@ export async function buildAvatar(av, { shadow = true } = {}) {
     if (sp > .8) return 'Sprint_Loop';
     if (sp > .42) return 'Jog_Fwd_Loop';
     if (sp > .04) return 'Walk_Loop';
-    if (S.emote && EMO[S.emote]) return EMO[S.emote];
+    if (S.emote) { const e = EMO[S.emote] || 'Mv_' + S.emote; if (rig.actions[e]) return e; }
     return 'Idle_Loop';
   };
   const lerp = (a, b, k) => a + (b - a) * k;
@@ -324,10 +421,19 @@ export async function buildAvatar(av, { shadow = true } = {}) {
     if (!rig.oneShot) {
       const want = rig.pick(); const sp = S.speed;
       const ts = want === 'Walk_Loop' ? Math.max(.6, sp / .3) : want === 'Jog_Fwd_Loop' ? Math.max(.8, sp / .62) : want === 'Sprint_Loop' ? Math.max(.85, sp / .95) : 1;
-      if (rig.curName !== want) rig.play(want, want === 'Jump_Loop' || want === 'Slide_Loop' ? .12 : .22);
+      // sokáig állva magától mozdul egyet (körülnéz, nyújtózik, órára néz…)
+      if (want === 'Idle_Loop' && !S.noIdleFx) {
+        S.idleT = (S.idleT || 0) + dt; S.idleNext ||= 7 + Math.random() * 7;
+        if (S.idleT > S.idleNext) { S.idleT = 0; S.idleNext = 9 + Math.random() * 9; const mv = 'Mv_' + IDLE_MOVES[Math.floor(Math.random() * IDLE_MOVES.length)]; if (rig.actions[mv]) { rig.once(mv, { fade: .45 }); rig.mixer.update(dt); return finishUpdate(dt, worldPos); } }
+      } else S.idleT = 0;
+      if (rig.curName !== want) rig.play(want, want === 'Jump_Loop' || want === 'Slide_Loop' ? .12 : want.startsWith('Mv_') || rig.curName?.startsWith('Mv_') ? .3 : .22);
       if (rig.cur) rig.cur.timeScale = ts;
     }
     rig.mixer.update(dt);
+    finishUpdate(dt, worldPos);
+  };
+  function finishUpdate(dt, worldPos) {
+    const S = rig.state, t = S.t;
     // palást lobog, szárny csapkod, lángok
     if (rig.cape) rig.cape.rotation.x = lerp(rig.cape.rotation.x, (.03 + Math.min(1.2, S.speed) * .3 + (S.air ? .22 : 0) + (S.slide ? .3 : 0)) + Math.sin(t * 7.5) * .035 * (S.speed + .25), Math.min(1, dt * 5));
     for (const w of rig.wings) {
@@ -343,7 +449,14 @@ export async function buildAvatar(av, { shadow = true } = {}) {
     if (rig.shadow) { const h = Math.max(0, S.height || 0); rig.shadow.position.y = .012 - h; rig.shadow.material.opacity = Math.max(.15, 1 - h * .35); }
     if (rig.pet) {
       const bob = Math.sin(t * 2.4) * .08;
-      if (rig.pet.userData.local) { rig.pet.position.set(.65, 1.6 + bob, .1); rig.pet.rotation.y = Math.sin(t * .8) * .5; }
+      const ground = rig.pet.userData.kind === 'snowman';   // a hóember a földön totyog mellettünk
+      if (rig.pet.userData.local) { rig.pet.position.set(.65, ground ? .17 + Math.abs(Math.sin(t * 3)) * .03 : 1.6 + bob, .1); rig.pet.rotation.y = Math.sin(t * .8) * .5; }
+      else if (ground && worldPos) {
+        const a = root.rotation.y, hop = Math.abs(Math.sin(t * 7)) * Math.min(1, S.speed * 3) * .08;
+        const target = new THREE.Vector3(worldPos.x + Math.cos(a) * .75, worldPos.y + .17 + hop, worldPos.z - Math.sin(a) * .75);
+        rig.pet.position.lerp(target, Math.min(1, dt * 5)); rig.pet.position.y = target.y;
+        rig.pet.rotation.y = lerp(rig.pet.rotation.y, root.rotation.y, Math.min(1, dt * 4));
+      }
       else if (worldPos) {
         const drone = rig.pet.userData.kind === 'drone', a = root.rotation.y + (drone ? t * 1.2 : 0), r = drone ? .9 : .75;
         const target = drone ? new THREE.Vector3(worldPos.x + Math.cos(a) * r, worldPos.y + 1.7 + bob, worldPos.z - Math.sin(a) * r)
@@ -352,7 +465,7 @@ export async function buildAvatar(av, { shadow = true } = {}) {
         rig.pet.rotation.y = lerp(rig.pet.rotation.y, root.rotation.y, Math.min(1, dt * 3));
       }
     }
-  };
+  }
   rig.petToWorld = (world) => { rig.world = world; if (rig.pet) { rig.pet.parent?.remove(rig.pet); rig.pet.userData.local = false; world.add(rig.pet); rig.pet.position.copy(root.position).add(new THREE.Vector3(.7, 1.5, 0)); } };
   rig.dispose = () => {
     rig.pet?.parent?.remove(rig.pet);
