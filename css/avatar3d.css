@@ -185,3 +185,22 @@ a { color: inherit; }
 #hgJump { right: 22px; bottom: 30px; }
 #hgRun { right: 100px; bottom: 22px; width: 56px; height: 56px; }
 #hgChatBtn { right: 30px; bottom: 108px; width: 50px; height: 50px; font-size: 20px; }
+
+/* ---- mozgás HUD: sebesség, dash-töltés, sebességcsíkok */
+.hg-speed { position: fixed; left: 50%; transform: translateX(-50%); bottom: 88px; z-index: 5; display: grid; justify-items: center; pointer-events: none; font-family: 'Chakra Petch', sans-serif; text-shadow: 0 2px 8px rgba(0,0,0,.6); opacity: .35; transition: opacity .3s; }
+.hg-speed.fast { opacity: 1; }
+.hg-speed b { font-size: 40px; line-height: 1; color: #fff; font-weight: 700; font-variant-numeric: tabular-nums; }
+.hg-speed small { font-size: 11px; letter-spacing: .2em; color: var(--acc2, #2de0c8); }
+.hg-speed i { font-style: normal; font: 800 13px 'Outfit'; color: #ffc53d; min-height: 16px; }
+.hg-speed.hot b { color: #ffc53d; } .hg-speed.insane b { color: #ff5f7a; animation: shake .12s infinite; }
+@keyframes shake { 50% { transform: translate(1px, -1px); } }
+.hg-lines { position: fixed; inset: 0; z-index: 3; pointer-events: none; opacity: 0; transition: opacity .15s;
+  background: repeating-conic-gradient(from 0deg at 50% 50%, rgba(255,255,255,.0) 0deg 4deg, rgba(255,255,255,.09) 4.4deg 5deg);
+  -webkit-mask: radial-gradient(circle at 50% 50%, transparent 32%, #000 75%); mask: radial-gradient(circle at 50% 50%, transparent 32%, #000 75%); }
+.hg-cd { position: fixed; left: 50%; bottom: 78px; width: 90px; height: 5px; margin-left: -45px; border-radius: 4px; background: rgba(255,255,255,.12); z-index: 5; pointer-events: none; opacity: 0; transition: opacity .2s; }
+.hg-cd.on { opacity: 1; } .hg-cd i { display: block; height: 100%; width: 100%; border-radius: 4px; background: linear-gradient(90deg, #2de0c8, #8f7bff); }
+.hg-touch .hg-speed { bottom: auto; top: 54px; } .hg-touch .hg-speed b { font-size: 26px; }
+#hgDash { right: 104px; bottom: 96px; width: 56px; height: 56px; font-size: 12px; }
+#hgSlide { right: 176px; bottom: 26px; width: 56px; height: 56px; font-size: 11px; }
+.hg-help { max-width: 460px; }
+.hg-vignette { position: fixed; inset: 0; z-index: 2; pointer-events: none; background: radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(6, 5, 14, .55) 100%); }

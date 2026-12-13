@@ -1,33 +1,50 @@
 // =====================================================================
-//  3D avatar — összerakás és animáció (Three.js)
-//  A modell Blenderben készült (assets/models/avatar.glb, forrás:
-//  tools/blender/avatar.py). Minden testrész a saját csuklópontjához képest
-//  van exportálva, így csontváz nélkül, csuklók forgatásával animálunk.
-//  Állapotok: áll, sétál, fut, levegőben, ül + emote-ok (integet, táncol…).
-//  Effektek: aurák (szikra, láng, villám, pénzeső), rakétaláng, kísérők.
+//  3D avatar — valódi, csontvázas karakter (Three.js)
+//  Testek: Quaternius „Universal Base Characters" (CC0), Blenderben
+//  felöltöztetve a gyári munkaruhába (tools/blender/characters.py →
+//  assets/models/char_m.glb, char_f.glb). Animációk: Quaternius „Universal
+//  Animation Library" 1+2 (CC0) → assets/models/anims.glb, közös csontváz.
+//  Kiegészítők: assets/models/avatar.glb (tools/blender/avatar.py), a
+//  csontokra rögzítve. Effektek: aurák, rakétaláng, kísérők.
 // =====================================================================
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { normAv } from './catalog.js';
 
-const URL = 'assets/models/avatar.glb?v=1';
-let lib = null;
+const V = 'v=2';
+const loader = new GLTFLoader();
+const cache = {};
+const load = url => (cache[url] ||= loader.loadAsync(url));
 export function loadAvatarLib() {
-  lib ||= new GLTFLoader().loadAsync(URL).then(g => {
+  return load('assets/models/avatar.glb?v=1').then(g => {
+    if (g.userData.map) return g.userData.map;
     const map = {};
-    g.scene.traverse(o => { if (o.isMesh || (o.children.length && o.parent === g.scene)) map[o.name] = o; });
     for (const c of g.scene.children) map[c.name] = c;
-    return map;
+    g.userData.map = map; return map;
   });
-  return lib;
 }
+const loadChar = gender => load(`assets/models/char_${gender}.glb?${V}`);
+let clipsP = null;
+export function loadClips() {
+  clipsP ||= load(`assets/models/anims.glb?${V}`).then(g => {
+    const out = {};
+    for (const c of g.animations) {
+      // csak forgatás (+ a medence helyzete): így bármilyen testarányra jó
+      c.tracks = c.tracks.filter(t => t.name.endsWith('.quaternion') || t.name === 'pelvis.position');
+      out[c.name] = c;
+    }
+    return out;
+  });
+  return clipsP;
+}
+export const preloadAvatar = (genders = ['m', 'f']) => Promise.all([loadClips(), loadAvatarLib(), ...genders.map(loadChar)]);
 
-// csuklópontok (Blender Z-fent koordinátákból: three = (x, z, -y))
-const J = {
-  m: { arm: .255, leg: .10 }, f: { arm: .232, leg: .105 },
-  hips: .92, head: 1.47, shoulder: 1.41, elbow: 1.15, hip: .90, knee: .49,
-};
-const TINT = new Set(['Skin', 'Hair', 'Brow']);
+// régi (alkatrészes) avatar csuklói, three-koordinátában: ehhez képest vannak a kiegészítők
+const OLD = { hips: .92, head: 1.47, shoulder: 1.41, elbow: 1.15, wrist: .88, knee: .49, armX: .255, legX: .10, headTop: 1.47 + .31 * 1.12 };
+const SKIN_REF = new THREE.Color('#eec1a1');
+const HAIRMAP = { short: 'SimpleParted', spiky: 'SimpleParted', buzz: 'Buzzed', curly: 'Buzzed', mohawk: 'Buzzed',
+  long: 'Long', pony: 'Long', bob: 'Long', bun: 'Buns', bald: null };
 
 // apró, közös textúrák a részecskékhez
 const tex = {};
@@ -138,163 +155,221 @@ function flame(scale = 1) {
 
 // ---------------------------------------------------------------- avatar
 export async function buildAvatar(av, { shadow = true } = {}) {
-  const L = await loadAvatarLib();
+  const [clips, L] = await Promise.all([loadClips(), loadAvatarLib()]);
   const root = new THREE.Group(); root.name = 'avatar';
   const body = new THREE.Group(); root.add(body);
-  const rig = { root, body, av: null, mats: {}, fx: [], state: { speed: 0, air: false, vy: 0, emote: null, emoteT: 0, ph: 0, glide: false, hover: false, t: 0 }, pet: null, petPos: new THREE.Vector3() };
-  const P = name => { const o = new THREE.Object3D(); o.name = name; return o; };
-  const hips = P('hips'), head = P('head'), armL = P('armL'), armR = P('armR'), foreL = P('foreL'), foreR = P('foreR'),
-    legL = P('legL'), legR = P('legR'), shinL = P('shinL'), shinR = P('shinR'), cape = P('cape');
-  body.add(hips); hips.add(head, armL, armR, legL, legR, cape); armL.add(foreL); armR.add(foreR); legL.add(shinL); legR.add(shinR);
-  Object.assign(rig, { hips, head, armL, armR, foreL, foreR, legL, legR, shinL, shinR, cape });
+  const rig = { root, body, av: null, mats: {}, fx: [], flames: [], parts: [], actions: {}, cur: null, oneShot: null,
+    state: { speed: 0, air: false, vy: 0, emote: null, emoteT: 0, glide: false, hover: false, sit: false, slide: false, crouch: false, flip: false, t: 0 },
+    pet: null };
 
   if (shadow) {
     const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
-    const r = g.createRadialGradient(32, 32, 2, 32, 32, 32); r.addColorStop(0, 'rgba(0,0,0,.45)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+    const r = g.createRadialGradient(32, 32, 2, 32, 32, 32); r.addColorStop(0, 'rgba(0,0,0,.42)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64);
     const sh = new THREE.Mesh(new THREE.PlaneGeometry(.9, .9), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
     sh.rotation.x = -Math.PI / 2; sh.position.y = .012; sh.renderOrder = -1; root.add(sh); rig.shadow = sh;
   }
 
-  const matFor = m => {
-    if (!m || !TINT.has(m.name)) return m;
-    return rig.mats[m.name] ||= m.clone();
-  };
-  const take = (name, parent) => {
+  // ---- egy nem testének felépítése (nemváltáskor újra)
+  function buildBody(g, gltf) {
+    if (rig.model && rig.gender === g) return;
+    if (rig.model) { body.remove(rig.model); rig.mixer?.stopAllAction(); }
+    const model = SkeletonUtils.clone(gltf.scene);
+    rig.model = model; rig.gender = g; rig.bones = {}; rig.meshes = {};
+    model.traverse(o => {
+      if (o.isBone) rig.bones[o.name] = o;
+      if (o.isMesh) {
+        o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false;
+        rig.meshes[o.name] = o;
+        const mn = o.material?.name || '';
+        if (mn === 'Skin' || mn.startsWith('Hair') || mn.startsWith('MI_Hair') || mn === 'Shirt' || mn === 'Boots') o.material = o.material.clone();
+        if (mn.startsWith('Hair') || mn.startsWith('MI_Hair')) { o.material.alphaTest = .45; o.material.transparent = false; o.material.side = THREE.DoubleSide; }
+        if (mn === 'MI_Eyes') o.material.roughness = .15;
+      }
+    });
+    rig.mats = {}; // újragyűjtjük, hogy csak az aktuális modellé legyen benne
+    model.traverse(o => { if (o.isMesh) { const mn = o.material.name || ''; const k = mn === 'Skin' ? 'Skin' : mn.startsWith('Hair') ? 'Hair' : mn.startsWith('MI_Hair') ? 'Brow' : mn === 'Shirt' ? 'Shirt' : mn === 'Boots' ? 'Boots' : null; if (k) (rig.mats[k] ||= []).push(o.material); } });
+    // előre nézzen (+Z)
+    model.updateMatrixWorld(true);
+    const f = new THREE.Vector3(), b = new THREE.Vector3();
+    rig.bones.foot_l.getWorldPosition(f); rig.bones.ball_l.getWorldPosition(b);
+    model.rotation.y = b.z < f.z ? Math.PI : 0;
+    body.add(model);
+    rig.mixer = new THREE.AnimationMixer(model);
+    rig.actions = {}; rig.cur = null;
+    rig.mixer.addEventListener('finished', e => { if (rig.oneShot && e.action === rig.oneShot.action) { const cb = rig.oneShot.done; rig.oneShot = null; cb?.(); } });
+    for (const [n, c] of Object.entries(clips)) rig.actions[n] = rig.mixer.clipAction(c);
+  }
+
+  // ---- csontra rögzített tartó: a régi avatar-koordinátákat (oldP, oldDir) a csontvázra képezi
+  const tmpM = new THREE.Matrix4(), relM = new THREE.Matrix4();
+  function restRel(bone) {          // a csont mátrixa a body-hoz képest, alap (bind) pózban
+    body.updateMatrixWorld(true);
+    return relM.copy(body.matrixWorld).invert().multiply(bone.matrixWorld);
+  }
+  function holder(boneName, anchor, scale, rotQ = new THREE.Quaternion()) {
+    const bone = rig.bones[boneName]; const h = new THREE.Group(); h.userData.part = true;
+    const rel = restRel(bone).clone();
+    tmpM.compose(anchor, rotQ, new THREE.Vector3(scale, scale, scale));
+    rel.invert().multiply(tmpM).decompose(h.position, h.quaternion, h.scale);
+    bone.add(h); rig.parts.push(h); return h;
+  }
+  const bpos = n => { const v = new THREE.Vector3(); restRel(rig.bones[n]); return v.setFromMatrixPosition(relM); };
+  const take = (name, parent, x = 0, y = 0, z = 0) => {
     const src = L[name]; if (!src) return null;
-    const o = src.clone(true);
-    o.position.set(0, 0, 0); o.rotation.set(0, 0, 0);
-    o.traverse(n => { if (n.isMesh) { n.material = Array.isArray(n.material) ? n.material.map(matFor) : matFor(n.material); n.castShadow = true; } });
+    const o = src.clone(true); o.position.set(x, y, z); o.rotation.set(0, 0, 0);
+    o.traverse(n => { if (n.isMesh) n.castShadow = true; });
     parent.add(o); return o;
   };
 
-  rig.set = (av2) => {
-    const a = normAv(av2), g = a.gender;
+  rig.set = async (av2) => {
+    const a = normAv(av2);
+    const tok = rig._tok = (rig._tok || 0) + 1;
+    const gltf = await loadChar(a.gender);
+    if (tok !== rig._tok) return;          // közben újabb beállítás jött
     rig.av = a;
-    for (const p of [hips, head, armL, armR, foreL, foreR, legL, legR, shinL, shinR, cape]) [...p.children].filter(c => c.userData.part).forEach(c => p.remove(c));
-    rig.fx.forEach(f => f.parent?.remove(f)); rig.fx = [];
+    buildBody(a.gender, gltf);
+    // alap póz a méréshez
+    rig.mixer.stopAllAction(); rig.cur = null;
+    rig.model.traverse(o => { if (o.isSkinnedMesh) o.skeleton.pose(); });
+    rig.parts.forEach(p => p.parent?.remove(p)); rig.parts = [];
+    rig.fx.forEach(f => f.parent?.remove(f)); rig.fx = []; rig.flames = [];
     if (rig.pet) { rig.pet.parent?.remove(rig.pet); rig.pet = null; }
-    const s = g === 'f' ? 'F_' : 'M_', ax = J[g].arm, lx = J[g].leg;
-    hips.position.set(0, J.hips, 0);
-    head.position.set(0, J.head - J.hips, 0);
-    armL.position.set(ax, J.shoulder - J.hips, 0); armR.position.set(-ax, J.shoulder - J.hips, 0);
-    foreL.position.set(0, J.elbow - J.shoulder, 0); foreR.position.set(0, J.elbow - J.shoulder, 0);
-    legL.position.set(lx, J.hip - J.hips, 0); legR.position.set(-lx, J.hip - J.hips, 0);
-    shinL.position.set(0, J.knee - J.hip, 0); shinR.position.set(0, J.knee - J.hip, 0);
-    cape.position.set(0, 1.42 - J.hips, -.17);
-    head.scale.setScalar(1.12);                 // kicsit nagyobb fej: barátságosabb, „játékos" arány
-    body.scale.setScalar(g === 'f' ? .965 : 1);
-    const mark = o => { if (o) o.userData.part = true; return o; };
-    mark(take(s + 'Torso', hips));
-    mark(take(s + 'ArmL', armL)); mark(take(s + 'ArmR', armR)); mark(take(s + 'ForeL', foreL)); mark(take(s + 'ForeR', foreR));
-    mark(take(s + 'LegL', legL)); mark(take(s + 'LegR', legR)); mark(take(s + 'ShinL', shinL)); mark(take(s + 'ShinR', shinR));
-    mark(take('H_Head', head)); if (g === 'f') mark(take('H_Lash', head));
-    if (a.hair && a.hair !== 'none') mark(take('Hair_' + a.hair, head));
-    if (a.facial && a.facial !== 'none') mark(take('Facial_' + a.facial, head));
-    if (a.look === 'owner') { const t = mark(take('Tattoo', foreR)); const w = mark(take('Watch', foreR)); if (g === 'f') [t, w].forEach(o => o && o.scale.set(.88, 1, .9)); }
-    if (a.hat) mark(take('Acc_' + a.hat, head));
-    if (a.face) mark(take('Acc_' + a.face, head));
-    if (a.neck) mark(take('Acc_' + a.neck, hips));
-    if (a.back === 'cape') { const c = mark(take('Acc_cape', cape)); if (c) c.position.set(0, -(1.42 - J.hips), .17); }
-    else if (a.back) mark(take('Acc_' + a.back, hips));
-    if (a.hand) mark(take('Acc_' + a.hand, foreR));
-    if (a.feet === 'rocket') { mark(take('Acc_rocket_L', shinL)); mark(take('Acc_rocket_R', shinR)); }
-    // színek
-    const skin = new THREE.Color(a.skin), hair = new THREE.Color(a.hairColor);
-    rig.mats.Skin?.color.copy(skin);
-    rig.mats.Hair?.color.copy(hair);
-    rig.mats.Brow?.color.copy(hair).multiplyScalar(.75);
+
+    // frizura, szakáll
+    const hair = HAIRMAP[a.hair] === undefined ? 'SimpleParted' : HAIRMAP[a.hair];
+    const hairName = hair === 'Buzzed' && a.gender === 'f' ? 'BuzzedFemale' : hair;
+    for (const [n, m] of Object.entries(rig.meshes)) {
+      if (n.startsWith('Hair_')) m.visible = n === 'Hair_' + hairName || (n === 'Hair_Beard' && a.facial && a.facial !== 'none' && a.gender === 'm');
+    }
+    // színek: a bőr- és hajtextúra világos, ezért szorzással színezünk
+    const sk = new THREE.Color(a.skin);
+    const tint = new THREE.Color(Math.min(1.08, sk.r / SKIN_REF.r), Math.min(1.08, sk.g / SKIN_REF.g), Math.min(1.08, sk.b / SKIN_REF.b));
+    rig.mats.Skin?.forEach(m => m.color.copy(tint));
+    const hc = new THREE.Color(a.hairColor).multiplyScalar(1.7);
+    rig.mats.Hair?.forEach(m => m.color.copy(hc));
+    rig.mats.Brow?.forEach(m => m.color.copy(hc).multiplyScalar(.7));
+
+    // ---- mérések az új csontvázon
+    const head = bpos('Head'), neck = bpos('neck_01'), pel = bpos('pelvis'), up = bpos('upperarm_l');
+    const meshTop = 1.0 * new THREE.Box3().setFromObject(rig.meshes.Body).max.y;
+    const sHead = (meshTop - head.y) / (OLD.headTop - OLD.head) * 1.05;
+    const sTorso = (up.y - pel.y) / (OLD.shoulder - OLD.hips);
+    const torsoAnchor = new THREE.Vector3(0, pel.y - (OLD.hips - OLD.hips) * sTorso, pel.z);
+    const torso = () => holder('spine_03', torsoAnchor, sTorso);
+
+    if (a.hat) take('Acc_' + a.hat, holder('Head', new THREE.Vector3(0, head.y, head.z), sHead));
+    if (a.face) take('Acc_' + a.face, holder('Head', new THREE.Vector3(0, head.y, head.z), sHead));
+    if (a.neck) take('Acc_' + a.neck, torso());
+    if (a.back === 'cape') {
+      const h = torso(); const piv = new THREE.Group(); piv.position.set(0, 1.42 - OLD.hips, -.17); h.add(piv);
+      take('Acc_cape', piv, 0, -(1.42 - OLD.hips), .17); rig.cape = piv;
+    } else rig.cape = null;
+    if (a.back && a.back !== 'cape') {
+      const h = torso(); const o = take('Acc_' + a.back, h);
+      if (a.back.startsWith('wings') && o) { rig.wings = o; o.userData.base = o.scale.clone(); } else rig.wings = null;
+      if (a.back === 'jetpack') for (const sx of [-1, 1]) { const f = flame(1.3); f.position.set(sx * .1, .895 - OLD.hips, -.245); h.add(f); rig.fx.push(f); rig.flames.push(f); }
+    } else rig.wings = null;
+    // kézben: a régi lelógó alkart (0,-1,0) az új alkar irányába forgatjuk
+    const armHolder = side => {
+      const e = bpos('lowerarm_' + side), w = bpos('hand_' + side);
+      const dir = w.clone().sub(e); const len = dir.length(); dir.normalize();
+      const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir);
+      return holder('lowerarm_' + side, e, len / (OLD.elbow - OLD.wrist), q);
+    };
+    if (a.hand) take('Acc_' + a.hand, armHolder('r'));
+    if (a.look === 'owner') take('Watch', armHolder('r'));
+    // rakétacsizma: a bakancs krómra vált, a sarkából láng csap ki
+    const rocket = a.feet === 'rocket';
+    rig.mats.Boots?.forEach(m => {
+      m.color.set(rocket ? '#cfd6e2' : '#0f0f11'); m.metalness = rocket ? .95 : 0; m.roughness = rocket ? .2 : .42;
+      m.emissive.set(rocket ? '#0a5f7a' : '#000000'); m.emissiveIntensity = rocket ? .35 : 0;
+    });
+    if (rocket) for (const side of ['l', 'r']) {
+      const ft = bpos('foot_' + side);
+      const h = holder('foot_' + side, new THREE.Vector3(ft.x, ft.y - .03, ft.z - .07), 1);
+      const f = flame(.9); h.add(f); rig.fx.push(f); rig.flames.push(f);
+    }
     // effektek
     if (a.aura) { const f = makeAura(a.aura); root.add(f); rig.fx.push(f); }
-    rig.flames = [];
-    if (a.back === 'jetpack') for (const sx of [-1, 1]) { const f = flame(1.3); f.position.set(sx * .1, .895 - J.hips, -.245); hips.add(f); rig.fx.push(f); rig.flames.push(f); }
-    if (a.feet === 'rocket') for (const sh of [shinL, shinR]) { const f = flame(.9); f.position.set(0, .09 - J.knee, -.16); sh.add(f); rig.fx.push(f); rig.flames.push(f); }
-    rig.wings = a.back?.startsWith('wings') ? hips.children.find(c => c.userData.part && c.name.startsWith('Acc_wings')) : null;
-    if (rig.wings) {   // a szárnyakat két félre bontani nem tudjuk, ezért az egész „lélegzik"
-      rig.wings.userData.base = rig.wings.scale.clone();
-    }
     if (a.pet) {
-      rig.pet = take('Pet_' + a.pet, new THREE.Group()).parent;
+      rig.pet = take('Pet_' + a.pet, new THREE.Group()).parent; rig.pet.scale.setScalar(.62);
       rig.pet.userData.kind = a.pet;
       if (rig.world) { rig.world.add(rig.pet); rig.pet.position.copy(root.position).add(new THREE.Vector3(.7, 1.5, 0)); }
       else { root.add(rig.pet); rig.pet.userData.local = true; }
     }
-    rig.saber = a.hand === 'saber';
+    rig.play(rig.pick(), 0);
   };
 
   // ------------------------------------------------------------ animáció
+  rig.play = (name, fade = .18, { once = false, speed = 1, done } = {}) => {
+    const act = rig.actions[name]; if (!act) return;
+    if (once) {
+      act.reset(); act.setLoop(THREE.LoopOnce, 1); act.clampWhenFinished = true;
+      rig.oneShot = { action: act, done, name };
+    } else act.setLoop(THREE.LoopRepeat, Infinity);
+    act.timeScale = speed;
+    if (rig.cur === act) return;
+    act.enabled = true; act.setEffectiveWeight(1);
+    if (rig.cur && fade > 0) { if (once) act.reset(); act.play(); rig.cur.crossFadeTo(act, fade, false); }
+    else { rig.mixer.stopAllAction(); act.play(); }
+    rig.cur = act; rig.curName = name;
+  };
+  // egyszeri mozdulat (dash, gurulás, felhúzódás, landolás) — a vezérlő hívja
+  rig.once = (name, { speed = 1, fade = .1 } = {}) => new Promise(res => rig.play(name, fade, { once: true, speed, done: res }));
+  const EMO = { dance: 'Dance_Loop', yes: 'Yes', no: 'Idle_No_Loop', arms: 'Idle_FoldArms_Loop', talk: 'Idle_Talking_Loop', punch: 'Punch_Cross',
+    wave: 'Yes', dab: 'Punch_Jab', flex: 'Idle_FoldArms_Loop', laugh: 'Idle_Talking_Loop' };
+  rig.pick = () => {
+    const S = rig.state;
+    if (S.sit) return 'Sitting_Idle_Loop';
+    if (S.slide) return 'Slide_Loop';
+    if (S.air) {
+      if (S.flip) return 'NinjaJump_Idle_Loop';
+      if (S.hover) return 'Swim_Idle_Loop';
+      return 'Jump_Loop';
+    }
+    const sp = S.speed;
+    if (S.crouch) return sp > .05 ? 'Crouch_Fwd_Loop' : 'Crouch_Idle_Loop';
+    if (sp > .8) return 'Sprint_Loop';
+    if (sp > .42) return 'Jog_Fwd_Loop';
+    if (sp > .04) return 'Walk_Loop';
+    if (S.emote && EMO[S.emote]) return EMO[S.emote];
+    return 'Idle_Loop';
+  };
   const lerp = (a, b, k) => a + (b - a) * k;
   rig.update = (dt, worldPos) => {
-    const S = rig.state; S.t += dt; const t = S.t;
-    const sp = S.speed;                                    // 0 = áll, ~.5 = séta, 1 = futás
-    S.ph += dt * (4 + sp * 7.5) * (sp > .02 ? 1 : 0);
-    const k = Math.min(1, dt * 12);
-    const sw = Math.sin(S.ph), cw = Math.cos(S.ph);
-    let tg = { hipY: 0, hipZ: 0, lean: 0, twist: 0, aL: [0, .07, 0], aR: [0, -.07, 0], fL: 0, fR: 0, lL: 0, lR: 0, sL: 0, sR: 0, head: [0, 0, 0] };
-    const breathe = Math.sin(t * 2) * .012;
-    if (S.sit) {
-      tg = { ...tg, hipY: -.45, lL: -1.45, lR: -1.45, sL: 1.45, sR: 1.45, aL: [-.35, .12, 0], aR: [-.35, -.12, 0], fL: -.6, fR: -.6, head: [Math.sin(t * .7) * .05, Math.sin(t * .4) * .2, 0] };
-    } else if (S.air) {
-      const up = S.vy > 0;
-      if (S.glide) tg = { ...tg, lean: .55, aL: [0, 1.35, 0], aR: [0, -1.35, 0], lL: .25, lR: .3, sL: .4, sR: .5 };
-      else if (S.hover) tg = { ...tg, lean: .15 + sp * .3, aL: [-.25, .35, 0], aR: [-.25, -.35, 0], lL: -.2, lR: .1, sL: .5, sR: .3 };
-      else tg = { ...tg, lean: .1, aL: [up ? -2.6 : -1.2, .35, 0], aR: [up ? -2.6 : -1.2, -.35, 0], fL: -.3, fR: -.3, lL: up ? -.9 : -.3, lR: up ? .2 : -.1, sL: up ? 1.3 : .5, sR: up ? .5 : .3 };
-    } else if (sp > .02) {
-      const run = Math.min(1, sp * 1.4);
-      tg = { ...tg, hipY: Math.abs(cw) * .04 * run - .02 * run, lean: .08 + run * .14, twist: sw * .12 * run,
-        lL: -sw * (.45 + .45 * run), lR: sw * (.45 + .45 * run), sL: Math.max(0, -cw) * (.5 + .9 * run) + .1, sR: Math.max(0, cw) * (.5 + .9 * run) + .1,
-        aL: [sw * (.4 + .6 * run), .1, 0], aR: [-sw * (.4 + .6 * run), -.1, 0], fL: -.25 - run * .9, fR: -.25 - run * .9 };
-    } else if (S.emote) {
-      const e = S.emote, et = S.emoteT;
-      if (e === 'wave') tg = { ...tg, aR: [0, -2.7, 0], fR: Math.sin(et * 10) * .5 - .3, head: [0, .15, -.1], twist: .1 };
-      if (e === 'dance') tg = { ...tg, hipY: Math.abs(Math.sin(et * 6)) * .06 - .04, twist: Math.sin(et * 3) * .3, hipZ: Math.sin(et * 6) * .08,
-        aL: [-1.6 - Math.sin(et * 6) * .8, .5, 0], aR: [-1.6 + Math.sin(et * 6) * .8, -.5, 0], fL: -1.2, fR: -1.2, lL: Math.max(0, Math.sin(et * 6)) * -.5, lR: Math.max(0, -Math.sin(et * 6)) * -.5,
-        sL: Math.max(0, Math.sin(et * 6)) * .8, sR: Math.max(0, -Math.sin(et * 6)) * .8, head: [Math.sin(et * 12) * .12, 0, 0] };
-      if (e === 'dab') tg = { ...tg, aL: [-.4, 2.2, 0], aR: [-1.2, -1.2, -.4], fR: -2.2, head: [.55, -.4, .2], twist: -.2 };
-      if (e === 'flex') tg = { ...tg, aL: [0, 1.5, 0], aR: [0, -1.5, 0], fL: -1.9 - Math.sin(et * 5) * .15, fR: -1.9 - Math.sin(et * 5) * .15, lean: -.08, head: [-.15, 0, 0] };
-      if (e === 'laugh') tg = { ...tg, lean: -.2 + Math.sin(et * 14) * .04, aL: [-.3, .25, 0], aR: [-.3, -.25, 0], fL: -1.5, fR: -1.5, head: [-.35 + Math.sin(et * 14) * .08, 0, 0] };
-    } else {
-      tg = { ...tg, hipY: breathe, aL: [Math.sin(t * 1.3) * .04, .08, 0], aR: [Math.sin(t * 1.3 + 1) * .04, -.08, 0], fL: -.12, fR: -.12, head: [Math.sin(t * .6) * .04, Math.sin(t * .37) * .25, 0] };
+    const S = rig.state; S.t += dt; S.emoteT += dt; const t = S.t;
+    if (!rig.mixer) return;
+    if (!rig.oneShot) {
+      const want = rig.pick(); const sp = S.speed;
+      const ts = want === 'Walk_Loop' ? Math.max(.6, sp / .3) : want === 'Jog_Fwd_Loop' ? Math.max(.8, sp / .62) : want === 'Sprint_Loop' ? Math.max(.85, sp / .95) : 1;
+      if (rig.curName !== want) rig.play(want, want === 'Jump_Loop' || want === 'Slide_Loop' ? .12 : .22);
+      if (rig.cur) rig.cur.timeScale = ts;
     }
-    S.emoteT += dt;
-    hips.position.y = lerp(hips.position.y, J.hips + tg.hipY, k);
-    hips.rotation.x = lerp(hips.rotation.x, tg.lean, k); hips.rotation.y = lerp(hips.rotation.y, tg.twist, k); hips.rotation.z = lerp(hips.rotation.z, tg.hipZ, k);
-    // a lábak ne dőljenek a törzzsel együtt előre
-    legL.rotation.x = lerp(legL.rotation.x, tg.lL - tg.lean, k); legR.rotation.x = lerp(legR.rotation.x, tg.lR - tg.lean, k);
-    legL.rotation.y = legR.rotation.y = lerp(legL.rotation.y, -tg.twist, k);
-    shinL.rotation.x = lerp(shinL.rotation.x, tg.sL, k); shinR.rotation.x = lerp(shinR.rotation.x, tg.sR, k);
-    armL.rotation.x = lerp(armL.rotation.x, tg.aL[0], k); armL.rotation.z = lerp(armL.rotation.z, tg.aL[1], k); armL.rotation.y = lerp(armL.rotation.y, tg.aL[2], k);
-    armR.rotation.x = lerp(armR.rotation.x, tg.aR[0], k); armR.rotation.z = lerp(armR.rotation.z, tg.aR[1], k); armR.rotation.y = lerp(armR.rotation.y, tg.aR[2], k);
-    foreL.rotation.x = lerp(foreL.rotation.x, tg.fL, k); foreR.rotation.x = lerp(foreR.rotation.x, tg.fR, k);
-    head.rotation.x = lerp(head.rotation.x, tg.head[0], k); head.rotation.y = lerp(head.rotation.y, tg.head[1], k); head.rotation.z = lerp(head.rotation.z, tg.head[2], k);
-    // palást lobog
-    cape.rotation.x = lerp(cape.rotation.x, -(.05 + sp * .55 + (S.air ? .4 : 0)) + Math.sin(t * 7) * .04 * (sp + .2), Math.min(1, dt * 5));
-    // szárny csapkod
+    rig.mixer.update(dt);
+    // palást lobog, szárny csapkod, lángok
+    if (rig.cape) rig.cape.rotation.x = lerp(rig.cape.rotation.x, -(.05 + S.speed * .55 + (S.air ? .4 : 0)) + Math.sin(t * 7) * .04 * (S.speed + .2), Math.min(1, dt * 5));
     if (rig.wings) { const b = rig.wings.userData.base, f = S.air ? 1 + Math.sin(t * (S.glide ? 4 : 12)) * .12 : 1 + Math.sin(t * 1.6) * .03; rig.wings.scale.set(b.x * f, b.y, b.z * (2 - f)); }
-    // lángok
-    for (const f of rig.flames || []) { f.userData.power = lerp(f.userData.power, S.air ? (S.hover ? 1 : .7) : (S.editor ? .35 : 0), Math.min(1, dt * 6)); f.userData.tick(dt, t); }
-    for (const f of rig.fx) f.userData.tick?.(dt, t);
+    for (const f of rig.flames) { f.userData.power = lerp(f.userData.power, S.air ? (S.hover ? 1 : .7) : (S.editor ? .35 : 0), Math.min(1, dt * 6)); f.userData.tick(dt, t); }
+    for (const f of rig.fx) if (!rig.flames.includes(f)) f.userData.tick?.(dt, t);
     if (rig.shadow) { const h = Math.max(0, S.height || 0); rig.shadow.position.y = .012 - h; rig.shadow.material.opacity = Math.max(.15, 1 - h * .35); }
-    // kísérő
     if (rig.pet) {
       const bob = Math.sin(t * 2.4) * .08;
-      if (rig.pet.userData.local) {
-        rig.pet.position.set(.65, 1.55 + bob, .1); rig.pet.rotation.y = Math.sin(t * .8) * .5;
-      } else if (worldPos) {
-        const a = root.rotation.y + (rig.pet.userData.kind === 'drone' ? t * 1.2 : 0), r = rig.pet.userData.kind === 'drone' ? .9 : .75;
-        const target = new THREE.Vector3(worldPos.x + Math.cos(a) * r, worldPos.y + 1.6 + bob, worldPos.z - Math.sin(a) * r);
-        if (rig.pet.userData.kind !== 'drone') target.set(worldPos.x + Math.cos(root.rotation.y) * .7, worldPos.y + 1.5 + bob, worldPos.z - Math.sin(root.rotation.y) * .7);
+      if (rig.pet.userData.local) { rig.pet.position.set(.65, 1.6 + bob, .1); rig.pet.rotation.y = Math.sin(t * .8) * .5; }
+      else if (worldPos) {
+        const drone = rig.pet.userData.kind === 'drone', a = root.rotation.y + (drone ? t * 1.2 : 0), r = drone ? .9 : .75;
+        const target = drone ? new THREE.Vector3(worldPos.x + Math.cos(a) * r, worldPos.y + 1.7 + bob, worldPos.z - Math.sin(a) * r)
+          : new THREE.Vector3(worldPos.x + Math.cos(root.rotation.y) * .7, worldPos.y + 1.6 + bob, worldPos.z - Math.sin(root.rotation.y) * .7);
         rig.pet.position.lerp(target, Math.min(1, dt * 4));
         rig.pet.rotation.y = lerp(rig.pet.rotation.y, root.rotation.y, Math.min(1, dt * 3));
       }
     }
   };
-  // a kísérő a világban mozogjon (lemaradva kövesse a gazdit), ne a figurához ragadva
   rig.petToWorld = (world) => { rig.world = world; if (rig.pet) { rig.pet.parent?.remove(rig.pet); rig.pet.userData.local = false; world.add(rig.pet); rig.pet.position.copy(root.position).add(new THREE.Vector3(.7, 1.5, 0)); } };
   rig.dispose = () => {
     rig.pet?.parent?.remove(rig.pet);
     root.parent?.remove(root);
-    Object.values(rig.mats).forEach(m => m.dispose());
+    rig.mixer?.stopAllAction();
   };
-  rig.set(av);
+  await rig.set(av);
   return rig;
 }

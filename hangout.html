@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Outfit:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/avatar3d.css?v=20261213a">
+<link rel="stylesheet" href="css/avatar3d.css?v=20261213b">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
 <body class="hg">
@@ -24,9 +24,13 @@
 <div class="hg-log" id="log" aria-live="polite"></div>
 
 <div class="hg-help" id="help">
-  <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> mozgás · <kbd>Shift</kbd> futás · <kbd>Space</kbd> ugrás<br>
-  🖱️ kattints a képre: egérrel nézel körbe (<kbd>Esc</kbd> elenged) · görgő: zoom<br>
-  <kbd>T</kbd> / <kbd>Enter</kbd> chat · <kbd>1</kbd>–<kbd>6</kbd> mozdulatok · <kbd>H</kbd> súgó<br>
+  <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> mozgás · <kbd>Shift</kbd> sprint · <kbd>Alt</kbd> séta<br>
+  <kbd>Space</kbd> ugrás · levegőben újra: <b>dupla ugrás</b> · falnál: <b>falugrás</b><br>
+  <kbd>C</kbd>/<kbd>Ctrl</kbd> guggolás · sprintből: <b>csúszás</b> · <kbd>Q</kbd>/<kbd>jobb klikk</kbd> <b>dash</b><br>
+  <b>Bunnyhop:</b> landoláskor azonnal ugorj újra, levegőben A/D + egér = gyorsulás<br>
+  Peremnél ugorj és nyomd előre: <b>felhúzódás</b><br>
+  🖱️ kattints a képre: egérrel nézel (<kbd>Esc</kbd> elenged) · görgő: zoom<br>
+  <kbd>T</kbd>/<kbd>Enter</kbd> chat · <kbd>1</kbd>–<kbd>7</kbd> mozdulatok · <kbd>H</kbd> súgó<br>
   <span id="perks"></span>
 </div>
 <div class="hg-emotes" id="emotes" role="toolbar" aria-label="Mozdulatok"></div>
@@ -35,6 +39,12 @@
 <div class="hg-stick" id="stick" aria-hidden="true"><i></i></div>
 <button type="button" class="hg-tbtn" id="hgJump">UGRÁS</button>
 <button type="button" class="hg-tbtn" id="hgRun">FUT</button>
+<button type="button" class="hg-tbtn" id="hgDash">DASH</button>
+<button type="button" class="hg-tbtn" id="hgSlide">CSÚSZ</button>
+<div class="hg-speed" id="speedo"><b>0</b><small>km/h</small><i id="combo"></i></div>
+<div class="hg-lines" id="lines" aria-hidden="true"></div>
+<div class="hg-vignette" aria-hidden="true"></div>
+<div class="hg-cd" id="dashCd" aria-hidden="true"><i></i></div>
 <button type="button" class="hg-tbtn" id="hgChatBtn">💬</button>
 
 <div class="hg-load" id="load">
@@ -43,6 +53,6 @@
   <div class="hg-bar"><i id="loadBar"></i></div>
   <button type="button" class="hg-start" id="start" hidden>Belépés a csarnokba ▶</button>
 </div>
-<script type="module" src="js/avatar3d/hangout.js?v=20261213a"></script>
+<script type="module" src="js/avatar3d/hangout.js?v=20261213b"></script>
 </body>
 </html>

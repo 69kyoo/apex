@@ -8,9 +8,8 @@ export const DEFAULT_AV = { gender: 'm', skin: '#e2ad8a', hair: 'short', hairCol
 
 export const SKINS = ['#f6d3bd', '#eec1a1', '#e2ad8a', '#d29a74', '#b97b55', '#9a6040', '#7a4a30', '#553222'];
 export const HAIR_COLORS = ['#1c1a1a', '#3b2a20', '#6b4a2f', '#8a5a34', '#c99a5b', '#e2c27a', '#b5512b', '#9a9a9f', '#f2f2f2', '#ff5fb7', '#4f7cff', '#35e0a1'];
-export const HAIRS = [['short', 'Rövid'], ['buzz', 'Gépi'], ['spiky', 'Tüskés'], ['mohawk', 'Irokéz'], ['curly', 'Göndör'],
-  ['pony', 'Lófarok'], ['bob', 'Bubi'], ['long', 'Hosszú'], ['bun', 'Konty'], ['bald', 'Kopasz']];
-export const FACIALS = [['none', 'Nincs'], ['stubble', 'Borosta'], ['mustache', 'Bajusz'], ['goatee', 'Kecskeszakáll'], ['beard', 'Szakáll']];
+export const HAIRS = [['short', 'Oldalválaszték'], ['buzz', 'Gépi'], ['long', 'Hosszú'], ['bun', 'Konty'], ['bald', 'Kopasz']];
+export const FACIALS = [['none', 'Nincs'], ['beard', 'Szakáll']];
 
 export const SLOTS = [
   ['hat', 'Fejfedő', '👑'], ['face', 'Arc', '🕶️'], ['neck', 'Nyak', '📿'], ['back', 'Hát', '🪽'],
@@ -42,15 +41,19 @@ export const ITEMS = {
   'aura:money': { icon: '💸', desc: 'Folyamatosan hullik rólad a pénz és az arany. A legdrágább kiegészítő.' },
   'pet:duck': { icon: '🦆', desc: 'Lebegő gumikacsa, mindenhova követ.' },
   'pet:drone': { icon: '🛸', desc: 'Neon rotoros forrasztó drón, körülötted kering.' },
-  'look:owner': { icon: '🖋️', desc: 'Tetovált kar és karóra. Csak az oldal tulajdonosáé.' },
+  'look:owner': { icon: '⌚', desc: 'Arany karóra a csuklón. Csak az oldal tulajdonosáé.' },
 };
 
 export const RARITY = { common: 'Gyakori', rare: 'Ritka', epic: 'Epikus', legendary: 'Legendás', mythic: 'Mitikus' };
-export const EMOTES = [['wave', '👋', 'Integetés', '1'], ['dance', '🕺', 'Tánc', '2'], ['dab', '🫡', 'Dab', '3'], ['flex', '💪', 'Izmozás', '4'], ['laugh', '😂', 'Nevetés', '5'], ['sit', '🪑', 'Leülés', '6']];
+export const EMOTES = [['dance', '🕺', 'Tánc', '1'], ['yes', '👍', 'Igen', '2'], ['no', '🙅', 'Nem', '3'], ['arms', '💪', 'Karba tett kéz', '4'],
+  ['talk', '🗣️', 'Magyarázás', '5'], ['punch', '👊', 'Ütés', '6'], ['sit', '🪑', 'Leülés', '7']];
 
 export function normAv(av) {
   const a = { ...DEFAULT_AV, ...(av || {}) };
   if (!['m', 'f'].includes(a.gender)) a.gender = 'm';
+  // régi (2026.12.13 előtti) frizura- és szakállértékek az új modellekre
+  a.hair = { spiky: 'short', curly: 'buzz', mohawk: 'buzz', pony: 'long', bob: 'long' }[a.hair] || a.hair;
+  if (a.facial && a.facial !== 'none') a.facial = 'beard';
   return a;
 }
 export const fmt = n => Number(n || 0).toLocaleString('hu-HU');

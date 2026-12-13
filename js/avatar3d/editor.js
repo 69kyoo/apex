@@ -74,6 +74,7 @@ scene.add(dust);
 
 const rig = await buildAvatar(DEFAULT_AV);
 rig.state.editor = true;
+window.__a3 = { rig, camera, controls };   // hibakereséshez
 scene.add(rig.root);
 $('#loading').remove(); document.body.classList.remove('a3-boot');
 
@@ -185,8 +186,8 @@ $('#body').addEventListener('click', e => {
   if (c) {
     const g0 = av.gender; av[c.dataset.set] = c.dataset.val;
     if (c.dataset.set === 'gender' && g0 !== av.gender) {   // nemváltáskor illő alapfrizura
-      if (av.gender === 'f' && av.hair === 'short') av.hair = 'pony';
-      if (av.gender === 'm' && av.hair === 'pony') av.hair = 'short';
+      if (av.gender === 'f' && av.hair === 'short') av.hair = 'long';
+      if (av.gender === 'm' && av.hair === 'long') av.hair = 'short';
       if (av.gender === 'f' && av.facial !== 'none') av.facial = 'none';
     }
     rig.set(av); render();
@@ -221,7 +222,7 @@ async function buy(id) {
     const r = await api.rpc('av3d_buy', { p_item: id, p_idem: crypto.randomUUID() });
     owned.add(id); shop.balance = r.balance; $('#bal').textContent = fmt(r.balance);
     toast(`🎉 <b>${esc(it.name)}</b> a tiéd! Ne felejts el menteni.`, 'ok');
-    spinT = 1.2; rig.state.emote = 'flex'; rig.state.emoteT = 0;
+    spinT = 1.2; rig.state.emote = 'arms'; rig.state.emoteT = 0;
     render();
   } catch (err) { toast('✗ ' + esc(huError(err)), 'err'); }
   finally { busy = false; }
@@ -231,7 +232,7 @@ $('#save').addEventListener('click', async () => {
   if (unowned().length) return;
   try {
     saved = normAv(await api.rpc('av3d_save', { p_av: av })); av = { ...saved };
-    toast('✓ Elmentve! Így látnak a többiek is a csarnokban.', 'ok'); rig.state.emote = 'wave'; rig.state.emoteT = 0; render();
+    toast('✓ Elmentve! Így látnak a többiek is a csarnokban.', 'ok'); rig.state.emote = 'yes'; rig.state.emoteT = 0; render();
   } catch (err) { toast('✗ ' + esc(huError(err)), 'err'); }
 });
 $('#reset').addEventListener('click', () => { av = { ...saved }; rig.set(av); render(); });
