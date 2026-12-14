@@ -14,25 +14,52 @@ import { esc } from './ui/fx.js';
 const hhmm = t => new Date(t).toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' });
 const whenFull = t => new Date(t).toLocaleString('hu-HU', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
-// Ki látta: alapból rejtve, az üzenetre vitt egérrel (érintőn koppintásra) nyílik le,
-// a nevek egymás után, kis késleltetéssel úsznak be.
-const HUES = [168, 200, 262, 320, 24, 46, 140, 290];
+// Ki látta: a legutolsó saját üzenet alatt egy kis, egymásra csúszó monogram-sor
+// (mint a Messengerben). Rávitt egérre (érintőn koppintásra) fölötte kis kártya nyílik
+// a teljes névsorral és az időpontokkal.
+const HUES = [168, 200, 262, 320, 24, 46, 140, 290, 350, 100];
 const hueOf = n => HUES[[...String(n)].reduce((a, c) => a + c.charCodeAt(0), 0) % HUES.length];
-function reveal(people, label = 'Látta') {
-  if (!people.length) return '';
-  const chips = people.slice(0, 12).map((p, i) => `<span class="rc-p" style="--i:${i};--h:${hueOf(p.name)}"><i aria-hidden="true">${esc(String(p.name || '?').trim().charAt(0).toUpperCase() || '?')}</i><b>${esc(p.name)}</b>${p.at ? `<small>${hhmm(p.at)}</small>` : ''}</span>`).join('');
-  const more = people.length > 12 ? `<span class="rc-p rc-more" style="--i:12">+${people.length - 12}</span>` : '';
-  return `<span class="rc-rev" role="note"><span class="rc-in"><span class="rc-lbl">${TICK2}${label}</span>${chips}${more}</span></span>`;
+const ini = n => esc(String(n || '?').trim().charAt(0).toUpperCase() || '?');
+const dot = (name, cls = 'rc-d') => `<i class="${cls}" style="--h:${hueOf(name)}" aria-hidden="true">${ini(name)}</i>`;
+function seenStack(people) {
+  const n = people.length, show = people.slice(-4).reverse();   // a legutóbbi olvasó kerül előre
+  const pop = `<span class="rc-pop" role="tooltip"><span class="rc-ph">${TICK2}<b>Látta</b><em>${n}</em></span><span class="rc-pl">${people.slice().reverse().slice(0, 30).map((p, i) => `<span class="rc-pr" style="--i:${Math.min(i, 10)}">${dot(p.name, 'rc-d big')}<b>${esc(p.name)}</b><small>${p.at ? hhmm(p.at) : ''}</small></span>`).join('')}${n > 30 ? `<span class="rc-pr rc-pm">és még ${n - 30}…</span>` : ''}</span></span>`;
+  return `<span class="rc-seen" tabindex="0" aria-label="Látta ${n} ember: ${esc(people.map(p => p.name).join(', '))}"><span class="rc-stack">${show.map((p, i) => `<span class="rc-sd" style="--i:${i}">${dot(p.name)}</span>`).join('')}${n > 4 ? `<span class="rc-sd rc-plus" style="--i:4">+${n - 4}</span>` : ''}</span>${pop}</span>`;
 }
-// érintős eszközön koppintásra nyit/zár
-if (typeof document !== 'undefined' && !window.__rcTap) {
-  window.__rcTap = true;
-  document.addEventListener('click', e => {
-    const t = e.target.closest?.('.rc, .rc-sum'); if (!t) return;
-    const host = t.closest('.msg, .cc-msg, .dmp-m'); if (!host) return;
-    document.querySelectorAll('.rc-open').forEach(x => { if (x !== host) x.classList.remove('rc-open'); });
-    host.classList.toggle('rc-open');
+// A kártya a <body>-ba kerül és ott lebeg: így a görgethető chatlista sosem vágja le.
+// Egérrel rávitelre nyílik, érintőn koppintásra; ha fölötte nincs hely, alá nyílik.
+if (typeof document !== 'undefined' && !window.__rcFloat) {
+  window.__rcFloat = true;
+  let cur = null, hideT = 0;
+  const box = () => document.getElementById('rcFloat') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'rcFloat', className: 'rc-float' }));
+  const place = host => {
+    const f = box(), tpl = host.querySelector('.rc-pop'); if (!tpl) return;
+    clearTimeout(hideT); cur = host; host.classList.add('rc-on');
+    f.innerHTML = tpl.outerHTML; f.className = 'rc-float' + (document.body.classList.contains('night') || host.closest('.cc') ? ' dark' : ' dark');
+    const p = f.firstElementChild, r = host.getBoundingClientRect(), w = p.offsetWidth, h = p.offsetHeight, m = 8;
+    const below = r.top - h - 10 < m;
+    const left = Math.max(m, Math.min(innerWidth - w - m, r.right + 4 - w));
+    f.style.left = left + 'px'; f.style.top = (below ? r.bottom + 10 : r.top - h - 10) + 'px';
+    f.style.setProperty('--ax', Math.max(12, Math.min(w - 12, r.right - 10 - left)) + 'px');
+    f.classList.toggle('below', below);
+    requestAnimationFrame(() => f.classList.add('show'));
+  };
+  const hide = (now) => { if (!cur) return; const h = cur; cur = null; h.classList.remove('rc-on', 'rc-open'); const f = box(); f.classList.remove('show'); hideT = setTimeout(() => { if (!cur) f.innerHTML = ''; }, now ? 0 : 250); };
+  document.addEventListener('mouseover', e => {
+    if (matchMedia('(hover:none)').matches) return;
+    const t = e.target.closest?.('.rc-seen');
+    if (t && t !== cur) place(t);
+    else if (!t && cur && !e.target.closest?.('#rcFloat')) hide();
   });
+  document.addEventListener('click', e => {
+    const t = e.target.closest?.('.rc-seen');
+    if (t) { if (cur === t && t.classList.contains('rc-open')) hide(); else { place(t); t.classList.add('rc-open'); } }
+    else if (!e.target.closest?.('#rcFloat')) hide();
+  });
+  document.addEventListener('focusin', e => { const t = e.target.closest?.('.rc-seen'); if (t) place(t); });
+  document.addEventListener('focusout', e => { if (e.target.closest?.('.rc-seen')) hide(); });
+  addEventListener('scroll', () => hide(true), true);
+  addEventListener('resize', () => hide(true));
 }
 export const TICK1 = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 export const TICK2 = '<svg viewBox="0 0 20 16" aria-hidden="true"><path d="M1.5 8.5l3 3 7-7M7.5 11.5l1 1 8-8.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -90,29 +117,21 @@ export function channelReceipts({ api, me, nameOf, onChange, onRead }) {
     return [...m.values()].filter(r => r.last_read_id >= msgId).sort((a, b) => String(a.read_at).localeCompare(String(b.read_at)));
   }
   // pipa a saját üzenet mellé
-  function html(channel, msgId) {
-    const s = seen(channel, msgId);
-    const title = s.length ? `Látta ${s.length} ember` : 'Elküldve';
-    return `<span class="rc ${s.length ? 'seen' : 'sent'}" aria-label="${esc(title)}">${s.length ? TICK2 : TICK1}</span>${reveal(s.map(r => ({ name: nameOf(r.user_id), at: r.read_at })))}`;
-  }
+  function html() { return ''; }
   // összefoglaló sor a legutolsó saját üzenet alá
   function summary(channel, msgId) {
     const s = seen(channel, msgId);
-    if (!s.length) return `<span class="rc-sum" aria-label="Elküldve">${TICK1}</span>`;
-    return `<span class="rc-sum seen" aria-label="Látta ${s.length} ember">${TICK2}<span class="rc-n">${s.length}</span></span>${reveal(s.map(r => ({ name: nameOf(r.user_id), at: r.read_at })))}`;
+    if (!s.length) return `<span class="rc-sum">${TICK1}Elküldve</span>`;
+    return seenStack(s.map(r => ({ name: nameOf(r.user_id), at: r.read_at })));
   }
   return { load, seen, mark, html, summary };
 }
 
 // privát üzenet pipa
-export function dmTick(m) {
-  if (!m) return '';
-  const t = m.read_at ? `Látta: ${whenFull(m.read_at)}` : 'Elküldve';
-  return `<span class="rc ${m.read_at ? 'seen' : 'sent'}" aria-label="${esc(t)}">${m.read_at ? TICK2 : TICK1}</span>${m.read_at ? reveal([{ name: 'Látta', at: m.read_at }], 'Olvasva') : ''}`;
-}
+export function dmTick() { return ''; }
 export function dmSummary(m) {
   if (!m) return '';
-  return m.read_at ? `<span class="rc-sum seen" aria-label="Látta">${TICK2}</span>${reveal([{ name: 'Látta', at: m.read_at }], 'Olvasva')}` : `<span class="rc-sum" aria-label="Elküldve">${TICK1}</span>`;
+  return m.read_at ? `<span class="rc-sum seen" title="${esc(whenFull(m.read_at))}">${TICK2}Látta · ${hhmm(m.read_at)}</span>` : `<span class="rc-sum">${TICK1}Elküldve</span>`;
 }
 
 /**

@@ -8,7 +8,7 @@ import { esc, toast, sfx, reduce } from './core.js';
 import { nameHtml, badgeOf } from '../cosmetics.js';
 import { avatarHtml, dname, allUsers, profileOf } from './social.js';
 import { parseImg, imgHtml, previewText, sendImageFlow, wireImageInput } from '../media.js';
-import { channelReceipts, dmTick, dmSummary, watchBottom, reallyVisible, atBottom } from '../receipts.js?v=2';
+import { channelReceipts, dmTick, dmSummary, watchBottom, reallyVisible, atBottom } from '../receipts.js?v=4';
 const hasCenter = () => !!document.getElementById('ncBell');   // a központi értesítések kezelik a felugró ablakot és a hangot
 
 const CH = 'kaszino';

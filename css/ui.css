@@ -104,28 +104,48 @@ body:not(.night) .msg .rc.seen{color:#16a3b0}
 .rc-line{display:flex;justify-content:flex-end;padding:0 14px 4px;min-height:16px}
 .cc-msg .rc-line,.dmp-m .rc-line{padding:2px 2px 0}
 @keyframes rcpop{from{transform:scale(.4);opacity:0}}
-/* „Ki látta” — alapból rejtve, üzenetre vitt egérre lenyílik, a nevek beúsznak */
-.rc-line,.msg .mb .rc-slot,.cc-msg.me .cc-rc,.dmp-m.me .dmp-rc{flex-direction:column;align-items:flex-end}
-.rc-sum{gap:3px;transition:opacity .25s,transform .25s var(--ui-pop)}
-.rc-n{font:700 10.5px/1 var(--ui-num);opacity:.9}
-.rc-rev{display:grid;grid-template-rows:0fr;opacity:0;transform:translateY(-4px);transition:grid-template-rows .32s cubic-bezier(.2,.8,.2,1),opacity .22s,transform .32s var(--ui-pop);pointer-events:none}
-.rc-in{min-height:0;overflow:hidden;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:4px;max-width:min(320px,80vw);padding-top:0;transition:padding .32s}
-.rc-lbl{display:inline-flex;align-items:center;gap:3px;font:700 10px/1 var(--ui-font);letter-spacing:.06em;text-transform:uppercase;opacity:.55;margin-right:2px}
-.rc-rev svg,.rc-lbl svg{width:13px!important;height:11px!important;flex:none}
-.rc-sum svg,.rc svg{flex:none;max-width:16px;max-height:14px}
-.rc-p{display:inline-flex;align-items:center;gap:5px;padding:2px 8px 2px 2px;border-radius:99px;font:600 11px/1 var(--ui-font);
-  background:hsl(var(--h,200) 70% 55% / .14);box-shadow:inset 0 0 0 1px hsl(var(--h,200) 70% 60% / .35);
-  opacity:0;transform:translateY(6px) scale(.85);transition:opacity .25s,transform .35s var(--ui-pop);transition-delay:0s}
-.rc-p i{display:grid;place-items:center;width:16px;height:16px;border-radius:50%;font:800 9px/1 var(--ui-num);font-style:normal;color:#fff;background:linear-gradient(135deg,hsl(var(--h,200) 75% 58%),hsl(calc(var(--h,200) + 40) 75% 48%))}
-.rc-p small{font:500 10px/1 var(--ui-num);opacity:.6}
-.rc-p.rc-more{padding:2px 8px;font-weight:700}
-:is(.msg,.cc-msg,.dmp-m):is(:hover,:focus-within,.rc-open) .rc-rev{grid-template-rows:1fr;opacity:1;transform:none;pointer-events:auto}
-:is(.msg,.cc-msg,.dmp-m):is(:hover,:focus-within,.rc-open) .rc-in{padding-top:4px}
-:is(.msg,.cc-msg,.dmp-m):is(:hover,:focus-within,.rc-open) .rc-p{opacity:1;transform:none;transition-delay:calc(60ms + var(--i) * 45ms)}
-:is(.msg,.cc-msg,.dmp-m):is(:hover,:focus-within,.rc-open) .rc-sum.seen{transform:scale(1.12)}
-.rc,.rc-sum{cursor:default}
-@media (hover:none){.rc,.rc-sum{cursor:pointer}}
-@media (prefers-reduced-motion:reduce){.rc-rev,.rc-in,.rc-p,.rc-sum{transition:none!important}}
+/* „Ki látta” — monogram-sor a legutolsó saját üzenet alatt, rávitt egérre névsor-kártya */
+.rc-line,.msg .mb .rc-slot,.cc-msg.me .cc-rc,.dmp-m.me .dmp-rc{flex-direction:row;justify-content:flex-end;align-items:center}
+.rc-sum{gap:3px;font:600 10.5px/1 var(--ui-font);letter-spacing:.01em;opacity:.5;margin-top:3px}
+.rc-sum svg{width:13px!important;height:11px!important;flex:none}
+.rc-sum.seen{opacity:.75}
+.rc-seen{position:relative;display:inline-flex;align-items:center;margin-top:3px;padding:2px;border-radius:99px;outline:none;cursor:default;-webkit-tap-highlight-color:transparent}
+.rc-stack{display:inline-flex;flex-direction:row-reverse;align-items:center}
+.rc-sd{display:inline-flex;margin-left:-5px;transition:margin .28s var(--ui-pop),transform .28s var(--ui-pop);transform:translateZ(0)}
+.rc-sd:last-child{margin-left:0}
+.rc-d{display:grid;place-items:center;width:16px;height:16px;border-radius:50%;font:800 8.5px/1 var(--ui-num);font-style:normal;color:#fff;
+  background:linear-gradient(140deg,hsl(var(--h) 78% 62%),hsl(calc(var(--h) + 35) 72% 46%));box-shadow:0 0 0 1.5px var(--rc-ring,#fff);animation:rcin .4s var(--ui-pop) both;animation-delay:calc(var(--i,0) * 50ms)}
+.rc-plus{display:grid;place-items:center;height:16px;min-width:16px;padding:0 4px;border-radius:99px;font:700 9px/1 var(--ui-num);background:rgba(127,127,140,.28);box-shadow:0 0 0 1.5px var(--rc-ring,#fff)}
+@keyframes rcin{from{transform:scale(.3);opacity:0}}
+.rc-seen.rc-on .rc-sd{margin-left:2px}
+.rc-seen.rc-on .rc-sd:hover{transform:translateY(-2px)}
+/* a kártya */
+.rc-seen .rc-pop{display:none}
+.rc-float{position:fixed;z-index:9000;pointer-events:none;left:0;top:0}
+.rc-float .rc-pop{position:relative;width:max-content;min-width:170px;max-width:240px;padding:8px;border-radius:14px;
+  background:var(--rc-pop-bg,rgba(22,18,40,.94));color:var(--rc-pop-tx,#f3f1ff);backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4);
+  box-shadow:0 18px 40px -12px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.09);
+  opacity:0;visibility:hidden;transform:translateY(6px) scale(.94);transition:opacity .18s,transform .26s var(--ui-pop),visibility 0s .26s;pointer-events:none;text-align:left}
+.rc-float .rc-pop::after{content:"";position:absolute;left:calc(var(--ax) - 5px);bottom:-5px;width:10px;height:10px;transform:rotate(45deg);background:inherit;box-shadow:1px 1px 0 rgba(255,255,255,.09);border-radius:0 0 3px 0}
+.rc-float.below .rc-pop{transform:translateY(-6px) scale(.94);transform-origin:var(--ax) 0}
+.rc-float.below .rc-pop::after{bottom:auto;top:-5px;box-shadow:-1px -1px 0 rgba(255,255,255,.09);border-radius:3px 0 0 0}
+.rc-float:not(.below) .rc-pop{transform-origin:var(--ax) 100%}
+.rc-float.show{pointer-events:auto}
+.rc-float.show .rc-pop{opacity:1;visibility:visible;transform:none;transition:opacity .18s,transform .3s var(--ui-pop),visibility 0s}
+.rc-ph{display:flex;align-items:center;gap:6px;padding:2px 4px 7px;margin-bottom:4px;border-bottom:1px solid rgba(255,255,255,.08);font:700 11px/1 var(--ui-font);letter-spacing:.04em;text-transform:uppercase}
+.rc-ph svg{width:14px!important;height:11px!important;color:#3ef0c8}
+.rc-ph em{margin-left:auto;font:700 11px/1 var(--ui-num);font-style:normal;padding:3px 7px;border-radius:99px;background:rgba(62,240,200,.16);color:#3ef0c8}
+.rc-pl{display:grid;gap:1px;max-height:220px;overflow:auto;scrollbar-width:thin}
+.rc-pr{display:flex;align-items:center;gap:8px;padding:5px 6px;border-radius:9px;font:600 12.5px/1.2 var(--ui-font);opacity:0;transform:translateX(6px);transition:background .15s}
+.rc-pr b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.rc-pr small{font:500 11px/1 var(--ui-num);opacity:.55}
+.rc-pr:hover{background:rgba(255,255,255,.06)}
+.rc-pm{opacity:.6;font-weight:500;justify-content:center}
+.rc-d.big{width:22px;height:22px;font-size:10.5px;animation:none;box-shadow:none}
+.rc-float.show .rc-pr{opacity:1;transform:none;transition:opacity .25s,transform .35s var(--ui-pop),background .15s;transition-delay:calc(70ms + var(--i) * 35ms)}
+body.night,.cc{--rc-ring:rgba(24,14,36,.95)}
+@media (hover:none){.rc-seen{cursor:pointer}}
+@media (prefers-reduced-motion:reduce){.rc-sd,.rc-d,.rc-pop,.rc-pr{transition:none!important;animation:none!important}}
 .rc.pop,.rc-sum.pop{animation:rcpop .35s var(--ui-pop)}
 
 /* ---------- profil statisztika-kártyák ---------- */
