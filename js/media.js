@@ -20,6 +20,7 @@ export function parseImg(content) {
 export const imgContent = (url, caption = '') => `[img]${url}${caption.trim() ? '\n' + caption.trim() : ''}`;
 // rövid szöveg listákhoz, értesítésekhez
 export function previewText(content) {
+  content = String(content ?? '').replace(/^\[re:[^\]\n]*\]\n?/, '↩ ');   // válasz-jelölés (reply.js)
   const im = parseImg(content);
   if (im) return im.caption ? `📷 ${im.caption}` : '📷 Kép';
   return String(content ?? '').startsWith('[img]') ? '📷 Kép' : String(content ?? '');

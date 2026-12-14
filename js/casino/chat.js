@@ -10,6 +10,7 @@ import { nameHtml, badgeOf } from '../cosmetics.js';
 import { avatarHtml, dname, allUsers, profileOf } from './social.js?v=4';
 import { parseImg, imgHtml, previewText, sendImageFlow, wireImageInput } from '../media.js';
 import { channelReceipts, dmTick, dmSummary, watchBottom, reallyVisible, atBottom } from '../receipts.js?v=6';
+import { parseReply, quoteHtml, jumpTo, replyBar } from '../reply.js?v=1';
 const hasCenter = () => !!document.getElementById('ncBell');   // a központi értesítések kezelik a felugró ablakot és a hangot
 
 const CH = 'kaszino';
@@ -169,14 +170,24 @@ export function mountChat(me, { getOnline } = {}) {
   peek.addEventListener('click', () => { const id = peek.dataset.peer; setOpen(true); id ? openDm(id) : setTab('pub'); });
   function nudge() { fab.classList.remove('wiggle'); void fab.offsetWidth; fab.classList.add('wiggle'); }
 
+  // ---------------------------------------------------------------- ↩ válasz (reply.js)
+  const pubReply = replyBar(q('#ccPubForm'), input), dmReply = replyBar(q('#ccDmForm'), dmInput);
+  for (const [l, r] of [[list, pubReply], [dmList, dmReply]]) l.addEventListener('click', e => {
+    const rq = e.target.closest('[data-rq]'); if (rq) { if (!jumpTo(l, rq.dataset.rq)) toast('Az eredeti üzenet már nincs betöltve.'); return; }
+    const li = e.target.closest('[data-reply]')?.closest('.cc-msg'); if (!li?._m) return;
+    if (li._u) r.set({ id: li._m.id, user: li._u, content: li._m.content });
+  });
+
   // ---------------------------------------------------------------- üzenet-sor (közös és privát is)
   function msgRow(m, { mine, prof, cont, animate }) {
     const li = document.createElement('li');
     li.className = `cc-msg${mine ? ' me' : ''}${cont ? ' cont' : ''}${animate && !reduce ? ' pop' : ''}`;
-    li.dataset.id = m.id;
+    li.dataset.id = m.id; li._m = m; li._u = prof?.username;
+    const rp = parseReply(m.content), txt = rp ? rp.rest : m.content;
     li.innerHTML = `${cont ? '<span class="cc-avb ghost"></span>' : av(prof)}
       <div class="cc-body">${cont ? '' : `<div class="cc-meta"><b${prof?.id ? ` data-uid="${esc(prof.id)}"` : ''}>${nameHtml(prof || {}, dname(prof))}</b>${badgeOf(prof || {})}${prof?.role_label && !mine ? `<em>${esc(prof.role_label)}</em>` : ''}<time>${hhmm(m.created_at)}</time></div>`}
-      ${(im => im ? `<div class="cc-bub img">${imgHtml(im.url)}${im.caption ? `<span class="mcap">${esc(im.caption)}</span>` : ''}</div>` : `<p class="cc-bub">${esc(m.content)}</p>`)(parseImg(m.content))}${mine ? '<span class="cc-rc"></span>' : ''}</div>`;
+      ${rp ? quoteHtml(rp) : ''}${(im => im ? `<div class="cc-bub img">${imgHtml(im.url)}${im.caption ? `<span class="mcap">${esc(im.caption)}</span>` : ''}</div>` : `<p class="cc-bub">${esc(txt)}</p>`)(parseImg(txt))}${mine ? '<span class="cc-rc"></span>' : ''}</div>
+      <button type="button" class="rq-btn" data-reply title="Válasz" aria-label="Válasz erre az üzenetre">↩</button>`;
     return li;
   }
   function scrollIn(el, mine, animate) {
@@ -229,7 +240,7 @@ export function mountChat(me, { getOnline } = {}) {
     const text = input.value.trim();
     if (!text) { input.focus({ preventScroll: true }); return; }
     input.value = ''; burst(e.target);
-    try { await api.send(CH, text.slice(0, 500)); }
+    try { await api.send(CH, pubReply.wrap(text.slice(0, 500), 600)); }
     catch (err) { input.value = text; toast(muteMsg(err), 'err'); }
   });
   q('.cc-quick').addEventListener('click', e => {
@@ -277,7 +288,7 @@ export function mountChat(me, { getOnline } = {}) {
   tl.addEventListener('click', e => { const b = e.target.closest('[data-peer]'); if (b) openDm(b.dataset.peer); });
 
   async function openConv(id) {
-    peer = id; dmSeen.clear(); dmLastUser = null;
+    peer = id; dmSeen.clear(); dmLastUser = null; dmReply.clear();
     const p = await profileOf(id); cacheProf = p;
     who.innerHTML = `${av(p)}<div><b data-uid="${esc(id)}">${nameHtml(p || {}, dname(p))}</b>${statusHtml(id)}</div>`;
     root.classList.add('conv'); conv.setAttribute('aria-hidden', 'false');
@@ -355,7 +366,7 @@ export function mountChat(me, { getOnline } = {}) {
     if (!text || !peer) { dmInput.focus({ preventScroll: true }); return; }
     dmInput.value = ''; burst(e.target);
     try {
-      const m = await api.dm.send(peer, text.slice(0, 1000));
+      const m = await api.dm.send(peer, dmReply.wrap(text.slice(0, 1000), 1000));
       if (m) onDm(m);
     } catch (err) { dmInput.value = text; toast(muteMsg(err), 'err'); }
   });

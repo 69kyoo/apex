@@ -82,7 +82,7 @@ export function mountNotifications({ api, me, host, before = null, skin = 'app',
     return `<div class="nc-swipe"><span class="nc-act l">✓ Olvasott</span><span class="nc-act r">Elrejtés</span></div>
       <button type="button" class="nc-row" data-id="${n.id}">
         ${av}<i class="nc-kind k-${esc(n.kind)}" aria-hidden="true">${ICON[n.kind] || '🔔'}</i>
-        <span class="nc-tx"><b>${esc(n.title)}${n.count > 1 ? ` <em>×${n.count}</em>` : ''}</b>${n.body ? `<span>${esc(n.body)}</span>` : ''}
+        <span class="nc-tx"><b>${esc(n.title)}${n.count > 1 ? ` <em>×${n.count}</em>` : ''}</b>${n.body ? `<span>${esc(n.body.replace(/^\[re:[^\]]*(\]|$)\s*/, "↩ "))}</span>` : ''}
           <small>${esc(SRC_LABEL[n.source] || n.source)} · <time datetime="${esc(n.updated_at)}">${ago(n.updated_at)}</time></small></span>
         ${n.read_at ? '' : '<i class="nc-dot" aria-label="olvasatlan"></i>'}
       </button>`;
@@ -241,7 +241,7 @@ export function mountNotifications({ api, me, host, before = null, skin = 'app',
     if (!claim(`${n.id}:${n.count}`)) return;
     const t = document.createElement('div');
     t.className = 'nc-toast'; t.setAttribute('role', 'status');
-    t.innerHTML = `<i class="nc-kind k-${esc(n.kind)}">${ICON[n.kind] || '🔔'}</i><div><b>${esc(n.title)}${n.count > 1 ? ` <em>×${n.count}</em>` : ''}</b>${n.body ? `<span>${esc(n.body)}</span>` : ''}</div><button type="button" class="nc-tx-x" aria-label="Bezárás">×</button><i class="nc-tbar"></i>`;
+    t.innerHTML = `<i class="nc-kind k-${esc(n.kind)}">${ICON[n.kind] || '🔔'}</i><div><b>${esc(n.title)}${n.count > 1 ? ` <em>×${n.count}</em>` : ''}</b>${n.body ? `<span>${esc(n.body.replace(/^\[re:[^\]]*(\]|$)\s*/, "↩ "))}</span>` : ''}</div><button type="button" class="nc-tx-x" aria-label="Bezárás">×</button><i class="nc-tbar"></i>`;
     toasts.prepend(t);
     while (toasts.children.length > 3) toasts.lastElementChild.remove();
     const kill = () => { t.classList.add('out'); setTimeout(() => t.remove(), 260); };

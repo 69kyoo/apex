@@ -318,3 +318,31 @@ body.night,.cc{--rc-ring:rgba(24,14,36,.95)}
   .pcz-right:only-child .pst-card.act{grid-column:1/-1}
 }
 @media (prefers-reduced-motion:reduce){.pcz-ov,.pcz-ov .pcard.zoomed{animation:none}}
+
+/* ---------- ↩ válasz az üzenetekre (js/reply.js) ---------- */
+.rq{display:flex;flex-direction:column;align-items:flex-start;gap:1px;max-width:100%;margin:0 0 5px;padding:4px 9px 5px;border:0;border-left:3px solid var(--uc,#7c5cff);
+  border-radius:6px;background:rgba(127,127,127,.14);color:inherit;font:inherit;text-align:left;cursor:pointer;opacity:.9}
+.rq:hover{opacity:1;background:rgba(127,127,127,.22)}
+.rq b{font-size:11.5px;font-weight:700}
+.rq span{font-size:12px;opacity:.78;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cc-body>.rq,.dmp-m>.rq{margin-bottom:3px}
+.dmp-m.me>.rq{margin-left:auto}
+.cc-msg.me .rq{align-self:flex-end}
+.rq-btn{flex:none;align-self:center;width:28px;height:28px;border:0;border-radius:50%;display:inline-grid;place-items:center;cursor:pointer;font-size:14px;line-height:1;
+  color:inherit;background:rgba(127,127,127,.18);opacity:0;transition:opacity .15s,transform .15s}
+.cc-msg:hover .rq-btn,.dmp-m:hover .rq-btn,.rq-btn:focus-visible{opacity:.85}
+.rq-btn:hover{opacity:1!important;transform:scale(1.1)}
+.dmp-m .rq-btn{width:22px;height:22px;font-size:12px;margin:0 4px;vertical-align:middle}
+@media (hover:none){.rq-btn{opacity:.55}}
+.rbar{display:flex;align-items:center;gap:9px;margin:0 8px 6px;padding:6px 8px 6px 10px;border-left:3px solid #7c5cff;border-radius:8px;background:rgba(127,127,127,.14);animation:rbarin .18s ease}
+.rbar[hidden]{display:none}
+.rbar>i{font-style:normal;font-size:15px;opacity:.8}
+.rbar>div{flex:1;min-width:0;display:flex;flex-direction:column}
+.rbar b{font-size:12px}
+.rbar span{font-size:12px;opacity:.75;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rbar-x{flex:none;width:24px;height:24px;border:0;border-radius:50%;background:rgba(127,127,127,.2);color:inherit;cursor:pointer;font-size:12px}
+.rbar-x:hover{background:rgba(127,127,127,.35)}
+.rq-flash{animation:rqflash 1.6s ease}
+@keyframes rqflash{0%,40%{background:rgba(255,201,60,.28);box-shadow:0 0 0 3px rgba(255,201,60,.28)}100%{background:transparent;box-shadow:none}}
+@keyframes rbarin{from{opacity:0;transform:translateY(6px)}}
+@media (prefers-reduced-motion:reduce){.rq-flash,.rbar{animation:none}}

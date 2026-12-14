@@ -5,14 +5,15 @@ import { api, huError } from './backend.js';
 import { JOBS, ORGS, OPS, findJob } from './data.js';
 import { renderBoard } from './board.js';
 import { zoomBtnHtml, zoomCard, unzoomCard } from './pczoom.js?v=2';
+import { parseReply, quoteHtml, jumpTo, replyBar } from './reply.js?v=1';
 import { unlock, toast, chime, confetti, keyWatcher, consoleHello } from './eggs.js';
 import { nameHtml, badgeOf, frameCls, bannerCls, bubbleCls, openShop, ownerCardHtml, isOwner } from './cosmetics.js';
 import { initEffects, transformOutgoing, EFFECTS } from './troll.js';
 import { levelChip, cardTierCls, cardTierStyle, cardLevelHtml, levelWatcher, openLadder } from './levels.js';
-import { mountDm } from './dm.js?v=6';
+import { mountDm } from './dm.js?v=7';
 import { parseImg, imgHtml, imgContent, previewText, sendImageFlow, wireImageInput } from './media.js';
 import { cropImage } from './cropper.js';
-import { mountNotifications, heartbeat, errorReporter } from './notify.js?v=2';
+import { mountNotifications, heartbeat, errorReporter } from './notify.js?v=3';
 import { blinkTab } from './tabblink.js';
 import { channelReceipts, watchBottom, reallyVisible, atBottom } from './receipts.js?v=6';
 import { profileStats, openCompare } from './stats.js?v=2';
@@ -470,6 +471,7 @@ async function open3d() {
 //  CHAT
 // =====================================================================
 const msgsEl = $('#msgs'), input = $('#input');
+const reply = replyBar($('#composer'), input);   // ↩ válasz egy üzenetre (reply.js)
 const fmtTime = d => new Date(d).toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' });
 const fmtDay = d => {
   const x = new Date(d), t = new Date(), y = new Date(Date.now() - 864e5);
@@ -500,17 +502,19 @@ function msgHtml(m, prev) {
   const cont = prev && prev.user_id === m.user_id && !prev.local && !m.local && new Date(m.created_at) - new Date(prev.created_at) < 5 * 60e3 && fmtDay(prev.created_at) === fmtDay(m.created_at);
   const mine = m.user_id === me.id;
   let body;
-  const im = parseImg(m.content);
+  const rp = parseReply(m.content), txt = rp ? rp.rest : m.content;
+  const im = parseImg(txt);
   if (im) body = imgHtml(im.url) + (im.caption ? `<span class="mcap">${format(im.caption)}</span>` : '');
-  else if (m.content.startsWith('/me ')) body = `<span class="me-act">${esc(dname(p))} ${format(m.content.slice(4))}</span>`;
-  else body = format(m.content);
+  else if (txt.startsWith('/me ')) body = `<span class="me-act">${esc(dname(p))} ${format(txt.slice(4))}</span>`;
+  else body = format(txt);
+  if (rp) body = quoteHtml(rp) + body;
   const reacts = groupReacts(m.reactions || []);
   const canDel = !m.local && (mine || me.rank >= 5);
   return `<div class="msg ${cont ? 'cont' : ''} ${mine ? 'mine' : ''} ${!mine && mentionsMe(m.content) ? 'mention' : ''}${sys ? '' : bubbleCls(p)}" data-id="${m.id}" style="--uc:${esc(p?.color || '#3a9d5d')}">
     ${sys ? '<div class="av sys" title="Apex rendszer">A</div>' : avatarHtml(p || { id: m.user_id })}
     <div class="mh"><b ${p ? `data-uid="${esc(p.id)}" class="who"` : ''} title="${p ? '@' + esc(p.username) : ''}">${sys ? esc(name) : nameHtml(p, name)}</b>${sys ? '' : badgeOf(p)}${!sys && p?.status_emoji ? `<span class="st-emo" title="${esc(p.status_text || '')}">${esc(p.status_emoji)}</span>` : ''}${!sys && p?.rank >= 9 ? '<span class="crown" title="Adminisztrátor">👑</span>' : ''}${!sys && p?.title ? `<span class="title-chip">${esc(p.title)}</span>` : ''}${sys ? '<span class="badge" style="background:#1d3a2d">Rendszer</span>' : p ? `<span class="badge" style="background:${p.role_color}">${esc(p.role_label)}</span>` : ''}<time datetime="${m.created_at}" title="${new Date(m.created_at).toLocaleString('hu-HU')}">${fmtTime(m.created_at)}</time></div>
     <div class="mb"><div class="bubble">${body}</div>${reacts}${mine && !m.local ? `<span class="rc-slot" data-rc="${m.id}"></span>` : ''}</div>
-    ${m.local ? '' : `<div class="tools">${['👍', '✅', '👀', '😂', '🔥'].map(e => `<button data-react="${e}" title="Reakció">${e}</button>`).join('')}${canDel ? '<button data-del title="Törlés">🗑</button>' : ''}</div>`}
+    ${m.local ? '' : `<div class="tools">${['👍', '✅', '👀', '😂', '🔥'].map(e => `<button data-react="${e}" title="Reakció">${e}</button>`).join('')}${!sys ? '<button data-reply title="Válasz">↩</button>' : ''}${canDel ? '<button data-del title="Törlés">🗑</button>' : ''}</div>`}
   </div>`;
 }
 function groupReacts(list) {
@@ -580,6 +584,7 @@ $('#chanBtn').addEventListener('click', () => { $('#chanList').hidden = !$('#cha
 $('#chanList').addEventListener('click', e => { const li = e.target.closest('[data-ch]'); if (li) { $('#chanList').hidden = true; switchChannel(li.dataset.ch); } });
 
 async function switchChannel(id) {
+  reply.clear();
   state.channel = id; state.unread[id] = 0; renderChanList();
   msgsEl.innerHTML = '<div class="empty">Betöltés…</div>';
   try {
@@ -596,6 +601,7 @@ msgsEl.addEventListener('click', async e => {
   const rf = e.target.closest('.rf'); if (rf) { if (!highlightRef(rf.dataset.ref)) toast(`A(z) <b>${rf.dataset.ref}</b> nincs ezen a rajzon.`, 2500); return; }
   const jb = e.target.closest('.jb'); if (jb) { const j = findJob(jb.dataset.job); j ? openJob(j) : toast('Ez a munkaszám nincs a rendszerben.', 2500, 'err'); return; }
   const who = e.target.closest('[data-uid]'); if (who) { e.stopPropagation(); showCard(who.dataset.uid, who); return; }
+  const rq = e.target.closest('[data-rq]'); if (rq) { if (!jumpTo(msgsEl, rq.dataset.rq)) toast('Az eredeti üzenet már nincs betöltve.', 2500); return; }
   const msgEl = e.target.closest('.msg'); if (!msgEl) return;
   const id = Number(msgEl.dataset.id), m = state.msgs.find(x => x.id === id);
   const rb = e.target.closest('[data-react]');
@@ -606,6 +612,7 @@ msgsEl.addEventListener('click', async e => {
     try { await api.react(id, emoji, mine); } catch (err) { toast(huError(err), 3000, 'err'); }
     return;
   }
+  if (e.target.closest('[data-reply]') && m) { const p = m.profile || state.profiles.get(m.user_id); if (p?.username) reply.set({ id: m.id, user: p.username, content: m.content }); return; }
   if (e.target.closest('[data-del]') && m) {
     if (!confirm('Törlöd ezt az üzenetet?')) return;
     try { await api.remove(id); removeMsg(id); } catch (err) { toast(huError(err), 3000, 'err'); }
@@ -657,10 +664,11 @@ async function send(text) {
   }
   if (isMuted()) { sysMsg(`🤐 Le vagy némítva eddig: **${new Date(me.muted_until).toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' })}**. Addig csak olvasni tudsz.`); return; }
   if (!c.startsWith('/')) text = transformOutgoing(text);
+  const out = reply.wrap(text, 2000);
   const before = state.msgs.length;
   $('.send').classList.remove('fly'); void $('.send').offsetWidth; $('.send').classList.add('fly');
   try {
-    await api.send(ch, text);
+    await api.send(ch, out);
     // ha a valós idejű frissítés nem érkezik meg, töltsük újra
     await sleep(1500);
     if (state.channel === ch && state.msgs.length === before) switchChannel(ch);

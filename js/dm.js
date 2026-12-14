@@ -13,6 +13,7 @@ const when = t => {
 
 import { parseImg, imgHtml, previewText, sendImageFlow, wireImageInput } from './media.js';
 import { dmTick, dmSummary, reallyVisible } from './receipts.js?v=6';
+import { parseReply, quoteHtml, jumpTo, replyBar } from './reply.js?v=1';
 
 // ctx: { api, me, host, button, avatarHtml, nameHtml, dname, showCard, getOnline, toast, chime }
 export function mountDm(ctx) {
@@ -48,6 +49,14 @@ export function mountDm(ctx) {
   const q = s => el.querySelector(s);
   const tl = q('.dmp-tl'), find = q('.dmp-find'), conv = q('.dmp-conv'), msgs = q('.dmp-msgs'), who = q('.dmp-who'), input = q('.dmp-form input');
   const badge = button.querySelector('b');
+  const reply = replyBar(q('.dmp-form'), input);
+  msgs.addEventListener('click', e => {
+    const rq = e.target.closest('[data-rq]'); if (rq) { if (!jumpTo(msgs, rq.dataset.rq)) toast('Az eredeti üzenet már nincs betöltve.', 2500); return; }
+    const rb = e.target.closest('[data-reply]'); if (!rb) return;
+    const m = msgById.get(Number(rb.closest('[data-id]')?.dataset.id)); if (!m) return;
+    const u = m.sender === me.id ? me : profs.get(m.sender);
+    if (u?.username) reply.set({ id: m.id, user: u.username, content: m.content });
+  });
   const threads = new Map(), seen = new Set(), profs = new Map();
   let open = false, peer = null, users = null, lastFrom = null, lastAt = 0;
 
@@ -106,14 +115,15 @@ export function mountDm(ctx) {
     const li = document.createElement('li');
     li.className = `dmp-m${mine ? ' me' : ''}${cont ? ' cont' : ''}${animate ? ' dmnew' : ''}`;
     li.dataset.id = m.id; msgById.set(m.id, m);
-    li.innerHTML = `${cont ? '' : `<small>${mine ? 'Te' : esc(dname(profs.get(peer)))} · ${hhmm(m.created_at)}</small>`}${(im => im ? `<div class="dmp-img">${imgHtml(im.url)}${im.caption ? `<p>${esc(im.caption)}</p>` : ''}</div>` : `<p>${esc(m.content)}</p>`)(parseImg(m.content))}${mine ? '<span class="dmp-rc"></span>' : ''}`;
+    const rp = parseReply(m.content), txt = rp ? rp.rest : m.content;
+    li.innerHTML = `${cont ? '' : `<small>${mine ? 'Te' : esc(dname(profs.get(peer)))} · ${hhmm(m.created_at)}</small>`}${rp ? quoteHtml(rp) : ''}${(im => im ? `<div class="dmp-img">${imgHtml(im.url)}${im.caption ? `<p>${esc(im.caption)}</p>` : ''}</div>` : `<p>${esc(txt)}</p>`)(parseImg(txt))}<button type="button" class="rq-btn" data-reply title="Válasz" aria-label="Válasz erre az üzenetre">↩</button>${mine ? '<span class="dmp-rc"></span>' : ''}`;
     const near = msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 120;
     msgs.append(li);
     if (near || mine) msgs.scrollTo({ top: msgs.scrollHeight, behavior: animate ? 'smooth' : 'auto' });
     if (mine) paintTicks();
   }
   async function openConv(id) {
-    peer = id; seen.clear(); lastFrom = null;
+    peer = id; seen.clear(); lastFrom = null; reply.clear();
     const p = await prof(id);
     who.innerHTML = `<button type="button" class="dmp-wb" data-card="${esc(id)}">${avatarHtml({ ...p, id: null }, 'av-s')}<span><b>${nameHtml(p || {}, dname(p))}</b><small>${st(id)}</small></span></button>`;
     el.classList.add('conv'); conv.setAttribute('aria-hidden', 'false');
@@ -164,7 +174,7 @@ export function mountDm(ctx) {
     e.preventDefault();
     const text = input.value.trim(); if (!text || !peer) return;
     input.value = '';
-    try { const m = await api.dm.send(peer, text.slice(0, 1000)); if (m) onDm(m); }
+    try { const m = await api.dm.send(peer, reply.wrap(text.slice(0, 1000), 1000)); if (m) onDm(m); }
     catch (err) { input.value = text; toast(/row-level|security|policy/i.test(err?.message || '') ? '🤐 Most le vagy némítva, nem írhatsz.' : 'Nem sikerült elküldeni.', 3000, 'err'); }
   });
 
