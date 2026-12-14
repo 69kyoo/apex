@@ -512,8 +512,8 @@ async function route() {
   if (g) setTimeout(() => bacsi?.react('enter', { game: id }), 700);
   room.retrack({ game: g?.title || null });
   scrollTo({ top: 0 });
-  if (!g) { await refresh(); renderLobby(); document.title = 'Közös Kaszi · Sesztákkal'; return; }
-  document.title = `${g.title} · Közös Kaszi`;
+  if (!g) { await refresh(); renderLobby(); document.title = 'Work Instruction - Apex'; return; }
+  document.title = 'Work Instruction - Apex';
   const gq = BQ.enter[id] || [];
   view.innerHTML = `<section class="game"><header class="game-head"><h1>${g.title}</h1><p>${g.sub}</p>${gq.length ? `<p class="gh-quip"><i aria-hidden="true">🎩</i>„${esc(gq[Math.floor(Math.random() * gq.length)])}” <span>– Seszták bácsi</span></p>` : ''}</header></section>`;
   const mod = await g.load();
