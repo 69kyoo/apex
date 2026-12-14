@@ -102,7 +102,7 @@ export function mountChat(me, { getOnline } = {}) {
   function paintPubReceipts() {
     const mine = [...list.querySelectorAll('.cc-msg.me[data-id]')];
     list.querySelectorAll('.rc-line').forEach(x => x.remove());
-    mine.forEach((li, i) => { const slot = li.querySelector('.cc-rc'); if (slot) slot.innerHTML = i === mine.length - 1 ? '' : rc.html(CH, Number(li.dataset.id)); });
+    mine.forEach((li, i) => { const slot = li.querySelector('.cc-rc'); if (slot) slot.innerHTML = ''; });
     const last = mine.at(-1);
     if (last) last.querySelector('.cc-body')?.insertAdjacentHTML('beforeend', `<div class="rc-line">${rc.summary(CH, Number(last.dataset.id))}</div>`);
   }
@@ -110,7 +110,7 @@ export function mountChat(me, { getOnline } = {}) {
   function paintDmReceipts() {
     dmList.querySelectorAll('.rc-line').forEach(x => x.remove());
     const mine = [...dmList.querySelectorAll('.cc-msg.me[data-id]')];
-    mine.forEach((li, i) => { const slot = li.querySelector('.cc-rc'), m = dmMsgs.get(Number(li.dataset.id)); if (slot && m) slot.innerHTML = i === mine.length - 1 ? '' : dmTick(m); });
+    mine.forEach((li, i) => { const slot = li.querySelector('.cc-rc'), m = dmMsgs.get(Number(li.dataset.id)); if (slot && m) slot.innerHTML = ''; });
     const last = mine.at(-1), m = last && dmMsgs.get(Number(last.dataset.id));
     if (m) last.querySelector('.cc-body')?.insertAdjacentHTML('beforeend', `<div class="rc-line">${dmSummary(m)}</div>`);
   }

@@ -6,7 +6,7 @@ import { $, call, setBalance, balance, onBalance, toast, sfx, coinBurst, fmt, fm
 import { mountXpPill, levelWatcher, openLadder, progress as lvProgress, tierOf as lvTier, reward as lvReward } from '../levels.js';
 import { payModal, transfersCard, checkInbox, freespinSection, freespinModal, startCountdowns } from './extras.js';
 import { questSections, questWatcher, ACH } from './quests.js';
-import { mountChat } from './chat.js';
+import { mountChat } from './chat.js?v=2';
 import { mountBigWins, bigWinsSection } from './bigwins.js';
 import { mountSocial, openCosmShop, openTrollShop, openProfileEditor, openMini, avatarHtml } from './social.js';
 import * as S from './settings.js';

@@ -9,7 +9,7 @@ import { SECRETS, found, unlock, toast, chime, confetti, keyWatcher, consoleHell
 import { nameHtml, badgeOf, frameCls, bannerCls, bubbleCls, openShop, ownerCardHtml, isOwner } from './cosmetics.js';
 import { initEffects, transformOutgoing, EFFECTS } from './troll.js';
 import { levelChip, cardTierCls, cardTierStyle, cardLevelHtml, levelWatcher, openLadder } from './levels.js';
-import { mountDm } from './dm.js';
+import { mountDm } from './dm.js?v=2';
 import { parseImg, imgHtml, imgContent, previewText, sendImageFlow, wireImageInput } from './media.js';
 import { cropImage } from './cropper.js';
 import { mountNotifications, heartbeat, errorReporter } from './notify.js';
@@ -555,7 +555,7 @@ const rc = channelReceipts({ api, me, nameOf: id => dname(state.profiles.get(id)
 function paintReceipts() {
   const slots = [...msgsEl.querySelectorAll('.rc-slot[data-rc]')];
   msgsEl.querySelectorAll('.rc-line').forEach(x => x.remove());
-  slots.forEach((el, i) => { el.innerHTML = i === slots.length - 1 ? '' : rc.html(state.channel, Number(el.dataset.rc)); });
+  slots.forEach((el, i) => { el.innerHTML = ''; });
   const last = slots.at(-1);
   if (last) last.closest('.mb')?.insertAdjacentHTML('beforeend', `<div class="rc-line">${rc.summary(state.channel, Number(last.dataset.rc))}</div>`);
   // a nem ismert olvasók profilját betöltjük (a névhez)

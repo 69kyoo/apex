@@ -23,7 +23,7 @@ export function mountDm(ctx) {
   function paintTicks() {
     msgs.querySelectorAll('.rc-line').forEach(x => x.remove());
     const mine = [...msgs.querySelectorAll('.dmp-m.me[data-id]')];
-    mine.forEach((li, i) => { const m = msgById.get(Number(li.dataset.id)), t = li.querySelector('.dmp-rc'); if (m && t) t.innerHTML = i === mine.length - 1 ? '' : dmTick(m); });
+    mine.forEach((li, i) => { const m = msgById.get(Number(li.dataset.id)), t = li.querySelector('.dmp-rc'); if (m && t) t.innerHTML = ''; });
     const last = mine.at(-1), m = last && msgById.get(Number(last.dataset.id));
     if (m) last.insertAdjacentHTML('beforeend', `<div class="rc-line">${dmSummary(m)}</div>`);
   }
