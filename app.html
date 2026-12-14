@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/app.css?v=20261212q">
+<link rel="stylesheet" href="css/app.css?v=20261214a">
 <link rel="stylesheet" href="css/admin.css?v=20261211b">
 <link rel="stylesheet" href="css/cosmetics.css?v=20261212p">
 <link rel="stylesheet" href="css/levels.css?v=20261212p">
@@ -48,22 +48,23 @@
     </button>
     <div class="menu" id="umenu" role="menu" hidden>
       <div class="menu-head"><b id="m-name"></b><span id="m-meta"></span></div>
+      <div class="menu-sec">Profil</div>
       <button role="menuitem" data-act="profile" class="profile-item">✏️ Profil szerkesztése</button>
-      <label class="menu-row">Saját szín <input type="color" id="m-color"></label>
-      <button role="menuitem" data-act="admin" class="admin-item" id="mAdmin" hidden>Admin panel</button>
-      <button role="menuitem" data-act="vault" class="admin-item" id="mVault" hidden>🛡️ Admin Vault</button>
-      <button role="menuitem" data-act="secrets">Titkok</button>
-      <button role="menuitem" data-act="scores">Ranglista</button>
-      <button role="menuitem" data-act="members">👥 Tagok</button>
+      <label class="menu-row">🎨 Saját szín <input type="color" id="m-color"></label>
       <button role="menuitem" data-act="levels">⬢ Szintek</button>
       <button role="menuitem" data-act="avatar3d">🧍 3D avatarom</button>
-      <button role="menuitem" data-act="hangout">🏭 Csarnok (közös tér)</button>
+      <button role="menuitem" data-act="shops" class="shops-item">🛍️ Boltok <span class="menu-sub">profil, 3D avatar, troll</span></button>
+      <div class="menu-sec">Közösség</div>
+      <button role="menuitem" data-act="members">👥 Tagok</button>
       <button role="menuitem" data-act="compare">⚔️ Összehasonlítás</button>
-      <button role="menuitem" data-act="shop">✨ Kozmetika bolt</button>
-      <button role="menuitem" data-act="troll">😈 Troll bolt</button>
-      <button role="menuitem" data-act="casino">Kaszinó</button>
-      <button role="menuitem" data-act="night">Éjszakai mód</button>
-      <button role="menuitem" data-act="keys">Billentyűparancsok</button>
+      <button role="menuitem" data-act="hangout">🏭 Csarnok (közös tér)</button>
+      <button role="menuitem" data-act="casino">🎰 Kaszinó</button>
+      <div class="menu-sec">Beállítások</div>
+      <button role="menuitem" data-act="night">🌙 Éjszakai mód</button>
+      <button role="menuitem" data-act="keys">⌨️ Billentyűparancsok</button>
+      <div class="menu-sec admin-item" id="mAdminSec" hidden>Admin</div>
+      <button role="menuitem" data-act="admin" class="admin-item" id="mAdmin" hidden>Admin panel</button>
+      <button role="menuitem" data-act="vault" class="admin-item" id="mVault" hidden>🛡️ Admin Vault</button>
       <hr>
       <button role="menuitem" data-act="logout" class="danger">Kijelentkezés</button>
     </div>
@@ -176,7 +177,7 @@
 
 <div class="modal" id="modal" hidden><div class="modal-box" role="dialog" aria-modal="true"><button class="modal-x" aria-label="Bezárás">×</button><div id="modalBody"></div></div></div>
 
-<script type="module" src="js/app.js?v=20261214h"></script>
+<script type="module" src="js/app.js?v=20261214i"></script>
 <script type="module" src="js/sparkle.js"></script>
 </body>
 </html>

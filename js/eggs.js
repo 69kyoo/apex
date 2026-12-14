@@ -4,8 +4,6 @@
 export const SECRETS = {
   konami:    { title: 'Régi motoros',        hint: 'Egy klasszikus billentyűsor…' },
   smoke:     { title: 'Varázsfüst',          hint: 'Egy kondenzátor nem bírja a duplázást.' },
-  game:      { title: 'Rövidzár',            hint: 'Van egy játék elrejtve. Keresd a reflow-t.' },
-  router:    { title: 'Útvonaltervező',      hint: 'Érj el 200 pontot a játékban.' },
   coffee:    { title: 'Koffeinfüggő',        hint: 'A műszak üzemanyaga egy perjel mögött lapul.' },
   party:     { title: 'Bulimód',             hint: 'Néha ünnepelni kell. Egy paranccsal.' },
   answer:    { title: 'A válasz',            hint: 'Keress rá az élet, a világmindenség meg minden kérdésére.' },

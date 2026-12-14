@@ -317,16 +317,6 @@ async function makeSupabase() {
         return Promise.all(rows.map(async r => ({ ...r, actor_name: (await profile(r.actor))?.username || '—' })));
       },
     },
-    async submitScore(score, game = 'nyomvonal') { ok(await sb.from('highscores').insert({ score, game })); },
-    async topScores(game = 'nyomvonal') {
-      // 020 óta szerveroldali lista (adminok nélkül); régi adatbázison a táblából olvas
-      const { data: top, error } = await sb.rpc('score_top', { p_game: game });
-      if (!error) return Promise.all((top || []).map(async r => ({ ...r, profile: await profile(r.user_id) })));
-      const rows = ok(await sb.from('highscores').select('score, user_id, created_at').eq('game', game).order('score', { ascending: false }).limit(40));
-      const best = new Map();
-      for (const r of rows) if (!best.has(r.user_id)) best.set(r.user_id, r);
-      return Promise.all([...best.values()].slice(0, 10).map(async r => ({ ...r, profile: await profile(r.user_id) })));
-    },
   };
 }
 
@@ -668,12 +658,5 @@ function makeDemo() {
         async sudo() { const db = load(), u = db.users.find(x => x.id === meId()); u.role = 'admin'; save(db); },
       };
     })(),
-    async submitScore(score) { const db = load(); db.scores.push({ user_id: meId(), score, created_at: new Date().toISOString() }); save(db); },
-    async topScores() {
-      const db = load(), best = new Map();
-      const hidden = new Set(db.users.filter(u => u.role === 'admin').map(u => u.id));
-      for (const s of [...db.scores].sort((a, b) => b.score - a.score)) if (!best.has(s.user_id) && !hidden.has(s.user_id)) best.set(s.user_id, s);
-      return [...best.values()].slice(0, 10).map(s => ({ ...s, profile: deco(db.users.find(u => u.id === s.user_id)) }));
-    },
   };
 }

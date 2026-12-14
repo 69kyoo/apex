@@ -1,11 +1,10 @@
 // =====================================================================
-//  APEX app — munkautasítás-nézet, csapatchat, MVR, titkok
+//  APEX app — munkautasítás-nézet, csapatchat, MVR
 // =====================================================================
 import { api, huError } from './backend.js';
 import { JOBS, ORGS, OPS, findJob } from './data.js';
 import { renderBoard } from './board.js';
-import { openGame } from './game.js';
-import { SECRETS, found, unlock, toast, chime, confetti, keyWatcher, consoleHello } from './eggs.js';
+import { unlock, toast, chime, confetti, keyWatcher, consoleHello } from './eggs.js';
 import { nameHtml, badgeOf, frameCls, bannerCls, bubbleCls, openShop, ownerCardHtml, isOwner } from './cosmetics.js';
 import { initEffects, transformOutgoing, EFFECTS } from './troll.js';
 import { levelChip, cardTierCls, cardTierStyle, cardLevelHtml, levelWatcher, openLadder } from './levels.js';
@@ -71,6 +70,7 @@ function paintUser() {
   $('#m-color').value = me.color || '#2f855a';
   $('#mAdmin').hidden = me.rank < 9;
   $('#mVault').hidden = me.rank < 9;
+  $('#mAdminSec').hidden = me.rank < 9;
   $('#composer')?.classList.toggle('muted', isMuted());
 }
 const isMuted = () => !!me.muted_until && new Date(me.muted_until) > new Date();
@@ -118,12 +118,11 @@ umenu.addEventListener('click', async e => {
   if (act === 'profile') openProfileEditor();
   if (act === 'troll') openTrollShop();
   if (act === 'shop') openCosmShop();
+  if (act === 'shops') openShops();
   if (act === 'levels') openLevels();
   if (act === 'members') openMembers();
   if (act === 'logout') { await api.signOut(); location.replace('index.html'); }
   if (act === 'admin') openAdminPanel();
-  if (act === 'secrets') showSecrets();
-  if (act === 'scores') showScores();
   if (act === 'keys') showKeys();
   if (act === 'night') toggleNight();
   const nav = u => (window.apexGo ? window.apexGo(u) : (location.href = u));
@@ -142,7 +141,6 @@ $('#search').addEventListener('submit', e => {
   const up = q.toUpperCase();
   if (up === '42') { unlock('answer'); toast('42. A kérdés viszont továbbra is ismeretlen. 🐬', 4500); spinPage(); return; }
   if (up === '1337') { hackerMode(); return; }
-  if (up === 'REFLOW' || up === 'NYOMVONAL') { launchGame(); return; }
   if (up === 'UDVAR' || up === 'YARD') { launchLobby(); return; }
   if (up === 'UDVAR3D' || up === 'APEX3D' || up === '3D') { launchLobby3d(); return; }
   if (type === 'ref') { if (!highlightRef(up)) toast(`A(z) <b>${esc(up)}</b> nem szerepel ezen a rajzon.`, 3000, 'err'); return; }
@@ -443,7 +441,7 @@ $('#dl').onclick = () => {
 };
 $('#print').onclick = () => print();
 $('#more').onclick = e => {
-  pop.innerHTML = `<button data-a="night">Éjszakai mód</button><button data-a="layers">Minden réteg be</button><button data-a="aoi">3D vizsgálat (AOI)</button><button data-a="secrets">Titkok</button><button data-a="keys">Billentyűparancsok</button>`;
+  pop.innerHTML = `<button data-a="night">Éjszakai mód</button><button data-a="layers">Minden réteg be</button><button data-a="aoi">3D vizsgálat (AOI)</button><button data-a="keys">Billentyűparancsok</button>`;
   pop.hidden = false;
   const r = e.currentTarget.getBoundingClientRect();
   pop.style.left = Math.min(r.left - 160, innerWidth - 220) + 'px'; pop.style.top = r.bottom + 6 + 'px';
@@ -452,7 +450,6 @@ $('#more').onclick = e => {
     const a = ev.target.dataset.a; pop.hidden = true;
     if (a === 'night') toggleNight();
     if (a === 'layers') { for (const k in state.layers) state.layers[k] = true; renderPage(); }
-    if (a === 'secrets') showSecrets();
     if (a === 'keys') showKeys();
     if (a === 'aoi') open3d();
   };
@@ -633,7 +630,6 @@ async function send(text) {
     if (c === '/help') { sysMsg('**Parancsok:** ' + COMMANDS.map(([k, d]) => `\`${k}\` ${d}`).join(' · ') + '\nTipp: az alkatrész-azonosítókra (pl. U12) és munkaszámokra kattintani is lehet.'); return; }
     if (c === '/clear') { state.msgs = []; renderMsgs(); return; }
     if (c === '/muszak') { sysMsg(shiftLeft()); return; }
-    if (c === '/reflow' || c === '/nyomvonal') { launchGame(); return; }
     if (c === '/admin') { openAdminPanel(); return; }
     if (c === '/tagok' || c === '/profil') { if (c === '/profil' && arg) { const u = arg.replace('@', '').toLowerCase(); const p = [...state.profiles.values()].find(x => x?.username?.toLowerCase() === u); if (p) { showCard(p.id, input); return; } } openMembers(); return; }
     if (c === '/troll') { const u = arg.replace('@', '').toLowerCase(); const p = u && [...state.profiles.values()].find(x => x?.username?.toLowerCase() === u); openTrollShop(p?.id); return; }
@@ -1086,6 +1082,22 @@ function openCosmShop(slot) {
     room?.retrack?.(); room?.signal({ type: 'profile', id: me.id });
   } }, slot);
 }
+// ---- Boltok: minden bolt egy helyen ----
+function openShops() {
+  umenu.hidden = true; hideCard();
+  modal(`<h2>🛍️ Boltok</h2><p class="lead">Minden bolt egy helyen. Coinból vásárolhatsz.</p>
+    <div class="shop-hub">
+      <button class="sh-card" data-shop="cosm"><i>✨</i><b>Profil-kiegészítők</b><span>Animált név, keret, háttér, jelvény, buborék</span></button>
+      <button class="sh-card" data-shop="av3d"><i>🧍</i><b>3D avatar bolt</b><span>Ruhák, kalapok, kiegészítők a 3D figurádra</span></button>
+      <button class="sh-card" data-shop="troll"><i>😈</i><b>Troll bolt</b><span>Coinért trollkodás, védőpajzs, tisztítás</span></button>
+    </div>`);
+  $('#modalBody .shop-hub').onclick = e => {
+    const k = e.target.closest('[data-shop]')?.dataset.shop;
+    if (k === 'cosm') openCosmShop();
+    if (k === 'av3d') location.href = 'avatar.html';
+    if (k === 'troll') openTrollShop();
+  };
+}
 if (new URLSearchParams(location.search).has('shop')) { history.replaceState(null, '', location.pathname + location.hash); setTimeout(() => openCosmShop(), 300); }
 
 // ---- profil szerkesztése ----
@@ -1210,7 +1222,7 @@ async function loadMvrLog() {
 }
 
 // =====================================================================
-//  TITKOK ÉS MODÁLOK
+//  MODÁLOK
 // =====================================================================
 function modal(html) {
   $('#modal .modal-box')?.classList.remove('wide', 'shop-wide');
@@ -1219,23 +1231,6 @@ function modal(html) {
 }
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal' || e.target.closest('.modal-x')) $('#modal').hidden = true; });
 
-function showSecrets() {
-  const f = found(), ids = Object.keys(SECRETS), n = ids.filter(i => f[i]).length;
-  modal(`<h2>Titkok</h2><p class="lead">Megtaláltál ${n}-at a ${ids.length}-ből.${n === ids.length ? ' Minden titkot felfedeztél! 🏆' : ''}</p>
-    <div class="progress"><i style="width:0"></i></div>
-    <ul class="secrets">${ids.map(i => f[i]
-      ? `<li class="got"><i>🔓</i><b>${SECRETS[i].title}</b><span>Feloldva: ${new Date(f[i]).toLocaleDateString('hu-HU')}</span></li>`
-      : `<li><i>🔒</i><b>???</b><span>${SECRETS[i].hint}</span></li>`).join('')}</ul>`);
-  requestAnimationFrame(() => $('#modal .progress i').style.width = (n / ids.length * 100) + '%');
-}
-async function showScores() {
-  modal('<h2>Nyomvonal ranglista</h2><p class="lead">Betöltés…</p>');
-  try {
-    const rows = await api.topScores();
-    modal(`<h2>Nyomvonal ranglista</h2><p class="lead">${rows.length ? 'A legjobb eredmények játékosonként.' : 'Még senki nem játszott. Vajon hol lehet a játék?'}</p>
-      <ol class="scores">${rows.map(r => `<li>${esc(r.profile?.username || '—')}<b>${r.score}</b></li>`).join('')}</ol>`);
-  } catch (err) { modal(`<h2>Ranglista</h2><p class="lead">${esc(huError(err))}</p>`); }
-}
 function showKeys() {
   modal(`<h2>Billentyűparancsok</h2><p class="lead">Gyorsabban megy, ha nem kell egérhez nyúlni.</p>
     <div class="kbd">
@@ -1246,7 +1241,6 @@ function showKeys() {
       <span><kbd>R</kbd></span><span>Rajz forgatása</span>
       <span><kbd>P</kbd></span><span>Jelölő toll</span>
       <span><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></span><span>Fülek: Cover, 100 FA, 91 Selective</span>
-      <span><kbd>?</kbd></span><span>Titkok</span>
       <span><kbd>Esc</kbd></span><span>Ablak bezárása</span>
     </div>
     <p class="lead" style="margin-top:16px">A chatben: <code>/help</code>. Alkatrész-azonosítót (pl. C951) írva az kattinthatóvá válik.</p>`);
@@ -1267,7 +1261,6 @@ function hackerMode() {
   chime([1200, 900, 1200, 600], .05, 'square', .03);
   clearTimeout(hackerMode.t); hackerMode.t = setTimeout(() => document.body.classList.remove('hacker'), 12000);
 }
-function launchGame() { openGame({ api, unlock, toast, chime }); }
 // Az udvar (2D/3D többjátékos játék) külön oldalra költözött: game.richardatkari.hu
 const GAME_URL = 'https://game.richardatkari.hu/';
 function launchLobby(mode = '2d') {
@@ -1294,7 +1287,6 @@ $('#logo').addEventListener('click', () => {
 $('#page').addEventListener('dblclick', e => { if (e.target.closest('.parrow, .pb')) launchLobby(); });
 
 keyWatcher({
-  konami: () => { unlock('konami'); launchGame(); },
   udvar: () => launchLobby(),
   apex3d: () => launchLobby3d(),
   aoi: () => open3d(),
@@ -1302,7 +1294,7 @@ keyWatcher({
 });
 
 addEventListener('keydown', e => {
-  if (e.target.closest('input,textarea,select') || document.querySelector('.game-ov')) {
+  if (e.target.closest('input,textarea,select')) {
     if (e.key === 'Escape') e.target.blur?.();
     return;
   }
@@ -1315,7 +1307,6 @@ addEventListener('keydown', e => {
   else if (k === '0') { state.userZoomed = false; fitZoom(); }
   else if (k === 'r' || k === 'R') rotate();
   else if (k === 'p' || k === 'P') $('#pen').click();
-  else if (k === '?') showSecrets();
   else if (k === 'Escape') { $('#modal').hidden = true; pop.hidden = true; document.body.classList.remove('side-open'); }
   else if (['1', '2', '3'].includes(k)) setDocTab(['cover', 'fa', 'sel'][+k - 1]);
 });
