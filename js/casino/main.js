@@ -6,9 +6,9 @@ import { $, call, setBalance, balance, onBalance, toast, sfx, coinBurst, fmt, fm
 import { mountXpPill, levelWatcher, openLadder, progress as lvProgress, tierOf as lvTier, reward as lvReward } from '../levels.js';
 import { payModal, transfersCard, checkInbox, freespinSection, freespinModal, startCountdowns } from './extras.js';
 import { questSections, questWatcher, ACH } from './quests.js';
-import { mountChat } from './chat.js?v=8';
+import { mountChat } from './chat.js?v=9';
 import { mountBigWins, bigWinsSection } from './bigwins.js';
-import { mountSocial, openCosmShop, openTrollShop, openProfileEditor, avatarHtml } from './social.js?v=2';
+import { mountSocial, openCosmShop, openTrollShop, openProfileEditor, avatarHtml } from './social.js?v=3';
 import * as S from './settings.js';
 import { mountThemes } from './themes.js';
 import { mountVault3D } from './vault3d.js';

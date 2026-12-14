@@ -4,6 +4,7 @@
 import { api, huError } from './backend.js';
 import { JOBS, ORGS, OPS, findJob } from './data.js';
 import { renderBoard } from './board.js';
+import { zoomBtnHtml, zoomCard, unzoomCard } from './pczoom.js';
 import { unlock, toast, chime, confetti, keyWatcher, consoleHello } from './eggs.js';
 import { nameHtml, badgeOf, frameCls, bannerCls, bubbleCls, openShop, ownerCardHtml, isOwner } from './cosmetics.js';
 import { initEffects, transformOutgoing, EFFECTS } from './troll.js';
@@ -886,7 +887,7 @@ document.addEventListener('click', e => { if (!e.target.closest('.rwho') && !e.t
 // ---- profilkártya ----
 const pcard = Object.assign(document.createElement('div'), { className: 'pcard', hidden: true });
 document.body.append(pcard);
-function hideCard() { pcard.hidden = true; }
+function hideCard() { unzoomCard(); pcard.hidden = true; }
 document.addEventListener('click', e => { if (!e.target.closest('.pcard') && !e.target.closest('[data-uid]')) hideCard(); });
 function cardHtml(p, { preview = false } = {}) {
   const banner = p.banner_color || p.color || '#2f855a';
@@ -913,7 +914,8 @@ async function showCard(id, anchor) {
   hideWho();
   const p = id === me.id ? me : await profileOf(id);
   if (!p) return toast('Ez a felhasználó már nem létezik.', 2500, 'err');
-  pcard.innerHTML = cardHtml(p);
+  unzoomCard();
+  pcard.innerHTML = cardHtml(p) + zoomBtnHtml();
   pcard.className = 'pcard' + cardTierCls(p); pcard.style.cssText = cardTierStyle(p);
   pcard.dataset.uid = id;
   pcard.querySelector('[data-pst]')?.append(profileStats(api, id, { onCompare: id === me.id ? null : uid => { hideCard(); openCompare({ api, me, target: uid, toast: (h, k) => toast(h, 3200, k || ''), skin: 'app', onProfile: showCard }); } }));
@@ -926,6 +928,7 @@ async function showCard(id, anchor) {
   pcard.style.top = Math.max(8, Math.min(r.top - 20, innerHeight - h - 8)) + 'px';
 }
 pcard.addEventListener('click', async e => {
+  if (e.target.closest('[data-pcz]')) { e.stopPropagation(); zoomCard(pcard); return; }
   const a = e.target.closest('[data-pc]')?.dataset.pc; if (!a) return;
   const p = state.profiles.get(pcard.dataset.uid) || me;
   hideCard();

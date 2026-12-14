@@ -10,6 +10,7 @@ import { EFFECTS } from '../troll.js';
 import { cropImage } from '../cropper.js';
 import { profileStats, openCompare } from '../stats.js?v=2';
 import { openSettings } from './settings.js';
+import { zoomBtnHtml, zoomCard, unzoomCard } from '../pczoom.js';
 
 export const dname = p => p?.display_name || p?.username || 'Törölt felhasználó';
 const initials = n => (String(n || '').match(/[\p{L}\p{N}]+/gu) || ['?']).map(w => Array.from(w)[0]).slice(0, 2).join('').toUpperCase();
@@ -64,7 +65,7 @@ const toastAdapter = (html, a, b) => toast(html, typeof a === 'string' ? a : (b 
 // =====================================================================
 const pcard = Object.assign(document.createElement('div'), { className: 'pcard', hidden: true });
 document.body.append(pcard);
-export function hideCard() { pcard.hidden = true; }
+export function hideCard() { unzoomCard(); pcard.hidden = true; }
 
 export function cardHtml(p, { preview = false } = {}) {
   const banner = p.banner_color || p.color || '#7c5cff';
@@ -93,7 +94,8 @@ ${ownerCardHtml(p)}
 export async function showCard(id, anchor) {
   const p = await profileOf(id);
   if (!p) return toast('Ez a felhasználó már nem létezik.', 'err');
-  pcard.innerHTML = cardHtml(p);
+  unzoomCard();
+  pcard.innerHTML = cardHtml(p) + zoomBtnHtml();
   pcard.className = 'pcard' + cardTierCls(p); pcard.style.cssText = cardTierStyle(p);
   pcard.dataset.uid = id;
   // valódi statisztika: aktivitás, legnagyobb nyerés, egyenleg (025: profile_extra)
@@ -107,6 +109,7 @@ export async function showCard(id, anchor) {
   pcard.style.top = Math.max(8, Math.min(r.top - 20, innerHeight - h - 8)) + 'px';
 }
 pcard.addEventListener('click', e => {
+  if (e.target.closest('[data-pcz]')) { e.stopPropagation(); zoomCard(pcard); return; }
   const a = e.target.closest('[data-pc]')?.dataset.pc; if (!a) return;
   const id = pcard.dataset.uid;
   hideCard();
@@ -127,7 +130,7 @@ document.addEventListener('click', async e => {
   }
   if (!e.target.closest('.pcard')) hideCard();
 }, true);
-addEventListener('scroll', hideCard, { passive: true });
+addEventListener('scroll', () => { if (!pcard.classList.contains('zoomed')) hideCard(); }, { passive: true });
 addEventListener('keydown', e => { if (e.key === 'Escape') hideCard(); });
 
 // =====================================================================
