@@ -10,7 +10,7 @@ import { EFFECTS } from '../troll.js';
 import { cropImage } from '../cropper.js';
 import { profileStats, openCompare } from '../stats.js?v=2';
 import { openSettings } from './settings.js';
-import { zoomBtnHtml, zoomCard, unzoomCard } from '../pczoom.js';
+import { zoomBtnHtml, zoomCard, unzoomCard } from '../pczoom.js?v=2';
 
 export const dname = p => p?.display_name || p?.username || 'Törölt felhasználó';
 const initials = n => (String(n || '').match(/[\p{L}\p{N}]+/gu) || ['?']).map(w => Array.from(w)[0]).slice(0, 2).join('').toUpperCase();

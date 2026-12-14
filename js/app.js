@@ -4,7 +4,7 @@
 import { api, huError } from './backend.js';
 import { JOBS, ORGS, OPS, findJob } from './data.js';
 import { renderBoard } from './board.js';
-import { zoomBtnHtml, zoomCard, unzoomCard } from './pczoom.js';
+import { zoomBtnHtml, zoomCard, unzoomCard } from './pczoom.js?v=2';
 import { unlock, toast, chime, confetti, keyWatcher, consoleHello } from './eggs.js';
 import { nameHtml, badgeOf, frameCls, bannerCls, bubbleCls, openShop, ownerCardHtml, isOwner } from './cosmetics.js';
 import { initEffects, transformOutgoing, EFFECTS } from './troll.js';

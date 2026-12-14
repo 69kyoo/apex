@@ -260,12 +260,61 @@ body.night,.cc{--rc-ring:rgba(24,14,36,.95)}
 .dmp-m.me .rc-line{display:flex;justify-content:flex-end;padding:1px 0 0}
 .nc-panel:not([hidden]) ~ .nc-toasts{opacity:0;pointer-events:none}
 
-/* ---------- profilkártya nagyítása (js/pczoom.js) ---------- */
+/* ---------- profilkártya nagy nézete (js/pczoom.js) ---------- */
 .pc-zoom-btn{position:absolute;top:8px;right:8px;z-index:4;width:30px;height:30px;display:grid;place-items:center;border:0;border-radius:50%;
   background:rgba(0,0,0,.42);color:#fff;font-size:16px;line-height:1;cursor:pointer;backdrop-filter:blur(4px);transition:background .15s,transform .15s}
 .pc-zoom-btn:hover{background:rgba(0,0,0,.65);transform:scale(1.08)}
-.pcz-ov{position:fixed;inset:0;z-index:96;display:flex;overflow:auto;padding:16px;background:rgba(6,10,14,.66);backdrop-filter:blur(5px);animation:pczin .2s ease}
-.pcz-ov .pcard{position:relative!important;left:auto!important;top:auto!important;margin:auto;flex:none}
-.pcz-ov .pcard.zoomed .pc-zoom-btn{width:26px;height:26px;font-size:14px}
+.pcz-ov{position:fixed;inset:0;z-index:96;display:flex;overflow:auto;padding:24px;background:rgba(6,10,14,.7);backdrop-filter:blur(6px);animation:pczin .22s ease}
+.pcz-ov .pcard.zoomed{position:relative!important;left:auto!important;top:auto!important;margin:auto;flex:none;width:min(900px,100%)!important;border-radius:22px;animation:pczpop .3s cubic-bezier(.2,.9,.3,1.15)}
+.pcard.zoomed .pc-zoom-btn{top:14px;right:14px;width:38px;height:38px;font-size:18px}
+.pcard.zoomed .pc-banner{height:170px}
+.pcard.zoomed .pc-body{padding:0 32px 30px}
+/* fejléc: nagy avatar | név, beosztás, státusz | gombok */
+.pcz-head{display:grid;grid-template-columns:auto 1fr;gap:18px 26px;align-items:end}
+.pcard.zoomed .pc-av{width:150px;height:150px;font-size:54px;margin-top:-78px;border-width:6px}
+.pcz-id{min-width:0;padding-bottom:4px;position:relative}
+.pcard.zoomed .pc-name{font-size:32px;line-height:1.15;margin-top:0}
+.pcard.zoomed .pc-handle{font-size:15px;margin-top:2px}
+.pcard.zoomed .pc-tags{margin-top:10px;gap:6px}
+.pcard.zoomed .pc-tags>*{font-size:13px;padding:3px 10px}
+.pcard.zoomed .pc-status{margin-top:12px;font-size:15px;padding:10px 14px;display:inline-block;max-width:100%}
+.pcard.zoomed .pc-on{position:static;display:inline-block;margin-bottom:8px;font-size:12.5px}
+.pcard.zoomed .pc-act{grid-column:1/-1;flex-direction:row;flex-wrap:wrap;gap:10px;margin:2px 0 0}
+.pcard.zoomed .pc-act button,.pcard.zoomed .pc-act a{flex:1 1 0!important;width:auto;height:auto;min-height:44px;padding:10px 14px;font-size:15px;display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+.pcz-lbl{font-size:13.5px;font-weight:600}
+/* két oszlop: bemutatkozás, szint, tagság | statisztika */
+.pcz-cols{display:grid;grid-template-columns:1fr 1.1fr;gap:28px;margin-top:26px;padding-top:22px;border-top:1px solid rgba(127,127,127,.22)}
+.pcz-cols>:only-child{grid-column:1/-1}
+.pcz-left .pc-sec:first-child{margin-top:0;padding-top:0;border-top:0}
+.pcard.zoomed .pc-sec h5{font-size:12.5px;letter-spacing:.08em;margin-bottom:6px}
+.pcard.zoomed .pc-sec p{font-size:15.5px;line-height:1.55}
+.pcard.zoomed .lv-sec{padding:14px 16px;border-radius:14px;border-top:0;margin-top:16px;background:rgba(127,127,127,.08);box-shadow:inset 0 0 0 1px rgba(127,127,127,.15)}
+.pcard.zoomed .lv-emb{transform:scale(1.25);transform-origin:left center;margin-right:8px}
+.pcard.zoomed .lv-txt b{font-size:16px}
+.pcard.zoomed .lv-bar{height:10px;margin-top:12px}
+.pcz-right .pst{margin:0}
+.pcz-right .pst-grid{grid-template-columns:1fr 1fr;gap:12px}
+.pcz-right .pst-card{padding:16px 16px 14px;border-radius:16px}
+.pcz-right .pst-card.act{grid-column:1/-1}
+.pcz-right .pst-card i{font-size:24px}
+.pcz-right .pst-card b{font-size:24px}
+.pcz-right .pst-card small{font-size:13px}
+.pcz-right:only-child .pst-grid{grid-template-columns:repeat(3,1fr)}
+.pcz-right:only-child .pst-card.act{grid-column:auto}
+.pcz-right .pst-cmp{margin-top:12px;padding:13px;font-size:15px;border-radius:14px}
 @keyframes pczin{from{opacity:0}}
-@media (prefers-reduced-motion:reduce){.pcz-ov{animation:none}}
+@keyframes pczpop{from{opacity:0;transform:scale(.94) translateY(12px)}}
+/* keskenyebb képernyőn egymás alá */
+@media (max-width:760px){
+  .pcz-ov{padding:10px}
+  .pcard.zoomed .pc-banner{height:120px}
+  .pcard.zoomed .pc-body{padding:0 18px 20px}
+  .pcard.zoomed .pc-av{width:110px;height:110px;font-size:40px;margin-top:-60px}
+  .pcard.zoomed .pc-name{font-size:25px}
+  .pcz-head{grid-template-columns:1fr}
+  .pcard.zoomed .pc-act button,.pcard.zoomed .pc-act a{flex:1 1 140px!important}
+  .pcz-cols{grid-template-columns:1fr;gap:18px}
+  .pcz-right:only-child .pst-grid{grid-template-columns:1fr 1fr}
+  .pcz-right:only-child .pst-card.act{grid-column:1/-1}
+}
+@media (prefers-reduced-motion:reduce){.pcz-ov,.pcz-ov .pcard.zoomed{animation:none}}
