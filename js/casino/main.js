@@ -322,6 +322,47 @@ function syncBacsi() {
 }
 syncBacsi();
 S.on((s, prev) => { if (s.bacsi !== prev.bacsi) syncBacsi(); });
+// ---------------------------------------------------------------- átjáró a Csarnokba (3D-s társalgó)
+// cuki képeslap-gomb: kis csarnok-épület füzérrel, integető figurák, pattogó nyíl
+function hallGoHtml() {
+  const kid = (x, c, hair, d) => `<g transform="translate(${x} 96)"><g class="hg-kid" style="--d:${d}s">
+      <ellipse cx="0" cy="30" rx="13" ry="3.5" fill="rgba(0,0,0,.25)"/>
+      <path d="M-11 28 Q-12 8 0 8 Q12 8 11 28Z" fill="${c}" stroke="#16323a" stroke-width="2.2"/>
+      <g class="hg-wave"><path d="M10 14 Q19 6 21 -3" stroke="#16323a" stroke-width="6.5" stroke-linecap="round" fill="none"/><path d="M10 14 Q19 6 21 -3" stroke="#ffd6b8" stroke-width="3.8" stroke-linecap="round" fill="none"/></g>
+      <circle cx="0" cy="-6" r="15" fill="#ffd6b8" stroke="#16323a" stroke-width="2.2"/>
+      <path d="M-15 -8 Q-14 -23 0 -22 Q14 -23 15 -8 Q8 -15 0 -13 Q-8 -15 -15 -8Z" fill="${hair}" stroke="#16323a" stroke-width="2"/>
+      <ellipse cx="-5.5" cy="-5" rx="2.6" ry="3.4" fill="#16323a"/><ellipse cx="5.5" cy="-5" rx="2.6" ry="3.4" fill="#16323a"/>
+      <circle cx="-4.6" cy="-6.3" r="1" fill="#fff"/><circle cx="6.4" cy="-6.3" r="1" fill="#fff"/>
+      <circle cx="-9" cy="0" r="2.6" fill="#ff8fa3" opacity=".7"/><circle cx="9" cy="0" r="2.6" fill="#ff8fa3" opacity=".7"/>
+      <path d="M-3.5 2 Q0 6 3.5 2" stroke="#16323a" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+    </g></g>`;
+  const flags = ['#ff6b9a', '#ffd23f', '#5be0c8', '#8f7bff', '#ff9f43', '#ff6b9a', '#5be0c8'];
+  const bulbs = Array.from({ length: 9 }, (_, i) => `<circle class="hg-bulb" style="--d:${(i % 3) * .35}s" cx="${22 + i * 18.5}" cy="${30 + Math.sin(i / 8 * Math.PI) * 9}" r="2.8" fill="${flags[i % flags.length]}"/>`).join('');
+  return `<a class="hallgo" href="hangout.html" aria-label="Irány a Csarnok: 3D-s társalgó a többiekkel">
+    <span class="hg-conf" aria-hidden="true">${['✦', '★', '♥', '✦', '●', '★'].map((c, i) => `<i style="--i:${i}">${c}</i>`).join('')}</span>
+    <svg class="hg-art" viewBox="0 0 200 140" aria-hidden="true">
+      <defs><linearGradient id="hgW" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bff6ea"/><stop offset="1" stop-color="#7fd9c6"/></linearGradient>
+        <radialGradient id="hgD" cx=".5" cy=".7" r=".8"><stop offset="0" stop-color="#fff6b0"/><stop offset=".6" stop-color="#ffc94d"/><stop offset="1" stop-color="#ff8a3d"/></radialGradient></defs>
+      <path d="M14 128 V46 Q14 30 30 26 L100 10 L170 26 Q186 30 186 46 V128Z" fill="url(#hgW)" stroke="#16323a" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M14 46 L100 24 L186 46" fill="none" stroke="#16323a" stroke-width="2" opacity=".35"/>
+      <path d="M22 30 Q100 52 178 30" fill="none" stroke="#16323a" stroke-width="1.4"/>
+      ${flags.map((c, i) => { const x = 30 + i * 22, y = 33 + Math.sin((i + .5) / 7 * Math.PI) * 9; return `<path class="hg-flag" style="--d:${i * .12}s" d="M${x} ${y} l9 1 l-4 11Z" fill="${c}" stroke="#16323a" stroke-width="1.2"/>`; }).join('')}
+      <rect x="74" y="62" width="52" height="66" rx="26" ry="24" fill="#16323a"/>
+      <rect class="hg-door" x="78" y="66" width="44" height="62" rx="22" ry="20" fill="url(#hgD)"/>
+      <rect x="28" y="70" width="30" height="24" rx="7" fill="#ffe9a8" stroke="#16323a" stroke-width="2.4"/><path d="M43 70 V94 M28 82 H58" stroke="#16323a" stroke-width="1.6"/>
+      <rect x="142" y="70" width="30" height="24" rx="7" fill="#ffe9a8" stroke="#16323a" stroke-width="2.4"/><path d="M157 70 V94 M142 82 H172" stroke="#16323a" stroke-width="1.6"/>
+      <g transform="translate(100 4)"><rect x="-30" y="-2" width="60" height="18" rx="9" fill="#ff6b9a" stroke="#16323a" stroke-width="2.4"/><text x="0" y="11.5" text-anchor="middle" font-family="Luckiest Guy, Outfit, sans-serif" font-size="11" fill="#fff" letter-spacing="1">CSARNOK</text></g>
+      ${bulbs}
+      ${kid(46, '#5be0c8', '#6b3d22', 0)}${kid(154, '#8f7bff', '#2a2230', .4)}
+    </svg>
+    <span class="hg-tx">
+      <span class="hg-live"><i></i>Most is buli van odaát</span>
+      <b>Irány a Csarnok!</b>
+      <small>Lógj a többiekkel 3D-ben: sétálj, táncolj, emote-olj, nyiss ládát, és mutasd meg az avatarod.</small>
+    </span>
+    <span class="hg-go" aria-hidden="true"><span>GYERE!</span><i>➜</i></span>
+  </a>`;
+}
 async function renderLobby() {
   const streak = state?.streak || 0, ready = state?.daily_ready;
   const ls = lv.state, pr = ls ? lvProgress(ls.xp) : null, tier = pr ? lvTier(pr.level) : null;
@@ -346,6 +387,7 @@ async function renderLobby() {
         </div>
       </div>
     </section>
+    ${hallGoHtml()}
     <section class="hero">
       <div>
         <span class="live"><i></i>${pr ? `${tier.icon} ${tier.name} rang · ${pr.level}. szint` : 'Seszták bácsi már ideges'}</span>
