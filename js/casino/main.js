@@ -6,16 +6,16 @@ import { $, call, setBalance, balance, onBalance, toast, sfx, coinBurst, fmt, fm
 import { mountXpPill, levelWatcher, openLadder, progress as lvProgress, tierOf as lvTier, reward as lvReward } from '../levels.js';
 import { payModal, transfersCard, checkInbox, freespinSection, freespinModal, startCountdowns } from './extras.js';
 import { questSections, questWatcher, ACH } from './quests.js';
-import { mountChat } from './chat.js?v=6';
+import { mountChat } from './chat.js?v=7';
 import { mountBigWins, bigWinsSection } from './bigwins.js';
-import { mountSocial, openCosmShop, openTrollShop, openProfileEditor, openMini, avatarHtml } from './social.js';
+import { mountSocial, openCosmShop, openTrollShop, openProfileEditor, avatarHtml } from './social.js?v=2';
 import * as S from './settings.js';
 import { mountThemes } from './themes.js';
 import { mountVault3D } from './vault3d.js';
 import { openThemeGallery, themeTeaserHtml } from './themegallery.js';
 import { mountClaudeMonitor } from './claudemonitor.js';
 import { mountNotifications, heartbeat, errorReporter } from '../notify.js';
-import { openCompare } from '../stats.js';
+import { openCompare } from '../stats.js?v=2';
 import { getFxLevel, burst } from '../ui/fx.js';
 import { mountBacsi, bacsiSvg, animateBacsi, QUIPS as BQ } from './bacsi.js?v=4';
 import { mountBacsi3D, preload as preloadBacsi3D } from './bacsi3d.js?v=1';
@@ -75,7 +75,7 @@ const notes = mountNotifications({
     if (k === 'dm') { chat.openDm(v); return true; }
     if (k === 'ch' && v === 'kaszino') { chat.openPub(); return true; }
     if (k === 'casino') { if (location.hash) location.hash = ''; else { await refresh(); renderLobby(); } return true; }
-    if (k === 'avatar') { openMini(); return true; }
+    if (k === 'avatar') { openCosmShop(); return true; }
     return false;
   },
 });
@@ -88,7 +88,6 @@ voice.mountAudioButton($('#tgOpen'));
 preloadBacsi3D();
 $('#csOpen').addEventListener('click', () => { sfx.tick(); S.openSettings(); });
 document.querySelector('[data-cmp]')?.addEventListener('click', e => { e.preventDefault(); openCompare({ api, me, toast, skin: 'casino' }); });
-document.querySelector('[data-mini]')?.addEventListener('click', e => { e.preventDefault(); openMini(); });
 // a lobbi Claude-monitora a beállítás szerint ki-be kapcsol
 S.on((n, o) => { if (n.claude !== o.claude && !unmount) renderLobby(); });
 
@@ -485,7 +484,7 @@ async function renderLobby() {
   try {
     const top = await call('casino_top');
     const rank = $('#rank'); if (!rank) return;
-    rank.innerHTML = top.length ? top.map(t => `<li class="${t.username === me.username ? 'me' : ''}"><span class="n ulink" data-uname="${esc(t.username)}">${t.mii?.use || t.avatar_url ? avatarHtml(t, 'rk-av') : `<i style="background:${esc(t.color || '#5bf0e0')}"></i>`}${esc(t.display_name || t.username)}</span><span class="v">${fmt(t.balance)}</span></li>`).join('') : '<li class="empty">Még senki nem játszott.</li>';
+    rank.innerHTML = top.length ? top.map(t => `<li class="${t.username === me.username ? 'me' : ''}"><span class="n ulink" data-uname="${esc(t.username)}">${t.avatar_url ? avatarHtml(t, 'rk-av') : `<i style="background:${esc(t.color || '#5bf0e0')}"></i>`}${esc(t.display_name || t.username)}</span><span class="v">${fmt(t.balance)}</span></li>`).join('') : '<li class="empty">Még senki nem játszott.</li>';
     const lt = await api.casino('level_top').catch(() => []);
     const wins = await loadLastWins();
     const achs = await api.casino('quest_recent_ach').catch(() => []);
@@ -538,7 +537,6 @@ const payTo = qs.get('pay');
 if ([...qs.keys()].length) history.replaceState(null, '', location.pathname + location.hash);
 if (qs.has('chat')) chat.openPub();
 if (qs.get('dm')) chat.openDm(qs.get('dm'));
-if (qs.has('mini')) openMini();
 if (qs.has('compare')) openCompare({ api, me, toast, target: qs.get('compare') || null, skin: 'casino' });
 if (qs.has('themes')) openThemeGallery();
 if (S.get('chatAuto') && !qs.has('chat') && !qs.get('dm')) chat.openPub({ focus: false });

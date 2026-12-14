@@ -128,7 +128,7 @@ async function makeSupabase() {
     },
     // Kaszinó: minden sorsolás az adatbázisban (supabase/migrations/005_casino.sql)
     async casino(fn, args = {}) { return ok(await sb.rpc(fn, args)); },
-    // Általános adatbázis-függvény hívás (025–027 migrációk: értesítések, statisztika, Mini-én, Vault)
+    // Általános adatbázis-függvény hívás (025–027 migrációk: értesítések, statisztika, Vault)
     async rpc(fn, args = {}) { return ok(await sb.rpc(fn, args)); },
     // Valós idejű táblafigyelés (RLS szerint csak azt kapod meg, amit láthatsz)
     realtime(table, cb, { event = '*', filter } = {}) {
@@ -339,7 +339,7 @@ function makeDemo() {
   const listeners = new Set();
   bus && (bus.onmessage = e => listeners.forEach(fn => fn(e.data)));
   const emit = ev => { bus?.postMessage(ev); listeners.forEach(fn => fn(ev)); };
-  // 025–027 demó megfelelői (értesítések, olvasottság, statisztika, Mini-én, Vault)
+  // 025–027 demó megfelelői (értesítések, olvasottság, statisztika, Vault)
   const extP = import('./demo-ext.js');
   const ext = async () => (await extP).bind({ load: () => load(), save: d => save(d), emit, meId: () => meId(), deco: u => deco(u), roles: DEFAULT_ROLES });
 

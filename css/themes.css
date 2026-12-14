@@ -288,7 +288,7 @@ body[data-theme]:not([data-theme=classic]) .cm{background:var(--t-card);box-shad
 .rank .rk-av svg{width:100%;height:100%}
 
 /* a felső menü nem csúszhat ki: szűkebb képernyőn a ritkább pontok a profil-menüben vannak */
-@media (max-width:1820px){.cz-nav [data-cmp],.cz-nav [data-mini],.cz-nav [data-shop=troll],.cz-nav [data-shop=profile]{display:none}}
+@media (max-width:1820px){.cz-nav [data-cmp],.cz-nav [data-shop=troll],.cz-nav [data-shop=profile]{display:none}}
 @media (max-width:560px){.tg-open,.cs-open{display:none}}
 @media (max-width:1760px){.fsbtn .lbl,.paybtn .lbl{display:none}.fsbtn,.paybtn{padding:0 13px}}
 @media (max-width:1640px){.cz-nav{display:none}.top-right{margin-left:auto}}

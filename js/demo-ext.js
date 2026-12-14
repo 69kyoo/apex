@@ -1,6 +1,6 @@
 // =====================================================================
 //  DEMÓ mód: a 025–027 migrációk függvényeinek böngészős megfelelője
-//  (értesítések, olvasottság, aktivitás, statisztika, Mini-én, Vault).
+//  (értesítések, olvasottság, aktivitás, statisztika, Vault).
 //  Csak akkor fut, ha nincs Supabase beállítva; élesben minden az
 //  adatbázisban dől el. Ugyanazokat a szabályokat követi.
 // =====================================================================
@@ -98,31 +98,14 @@ function stats(db, id) {
     (per[r.game] ||= { game: r.game, rounds: 0, net: 0 }).rounds++; per[r.game].net += dd;
   }
   const games = Object.values(per).sort((a, b) => b.rounds - a.rounds), deco = C.deco(u);
-  return { id, username: u.username, display_name: u.display_name || null, color: u.color, avatar_url: u.avatar_url || null, mii: u.mii || null,
+  return { id, username: u.username, display_name: u.display_name || null, color: u.color, avatar_url: u.avatar_url || null,
     level: deco.level || 1, xp: deco.xp || 0, balance: w?.balance ?? 1000, total_won: s.won, total_lost: s.lost, net: s.won - s.lost, wagered: s.wagered,
     rounds: s.rounds, wins: s.wins, losses: s.losses, pushes: s.pushes, win_rate: s.rounds ? Math.round(s.wins * 1000 / s.rounds) / 10 : 0,
     best_mult: s.best, biggest_win: bw, favorite_game: games[0]?.game || null, games, streak_days: w?.streak || 0,
     first_played: rs.at(-1)?.created_at || null, last_played: rs[0]?.created_at || null, activity: bucket(db, id) };
 }
 
-// ---------------------------------------------------------------- Mini-én tételek (ugyanaz a lista, mint a 026-ban)
-const MII = `face:round:Kerek:0 face:oval:Ovális:0 face:square:Szögletes:0 face:heart:Szív:0 face:long:Hosszúkás:0 face:bean:Babszem:0
-skin:s1:Porcelán:0 skin:s2:Világos:0 skin:s3:Barackos:0 skin:s4:Napbarnított:0 skin:s5:Olíva:0 skin:s6:Mogyoró:0 skin:s7:Kakaó:0 skin:s8:Ében:0 skin:alien:Földönkívüli:8000:rare skin:gold:Aranyszobor:90000:legendary
-eyes:dot:Pötty:0 eyes:round:Kerek:0 eyes:happy:Mosolygós:0 eyes:sleepy:Álmos:0 eyes:wink:Kacsintós:0 eyes:lashes:Pillás:0 eyes:star:Csillagszem:3000:rare eyes:heart:Szívszem:3000:rare eyes:cyber:Kiborg:12000:epic eyes:galaxy:Galaxis:40000:legendary
-brows:soft:Lágy:0 brows:bold:Vastag:0 brows:angry:Mérges:0 brows:raised:Csodálkozó:0 brows:none:Nincs:0 brows:uni:Összenőtt:1500
-nose:dot:Pici:0 nose:button:Pisze:0 nose:long:Hosszú:0 nose:wide:Széles:0 nose:pointy:Hegyes:0 nose:clown:Bohócorr:2500:rare
-mouth:smile:Mosoly:0 mouth:grin:Vigyor:0 mouth:open:Nevetés:0 mouth:flat:Komoly:0 mouth:smirk:Félmosoly:0 mouth:tongue:Nyelvöltő:0 mouth:fangs:Vámpírfog:4000:rare mouth:gold:Aranyfog:15000:epic
-hair:short:Rövid:0 hair:buzz:Gépi:0 hair:bob:Bubifrizura:0 hair:long:Hosszú:0 hair:ponytail:Lófarok:0 hair:curly:Göndör:0 hair:afro:Afró:0 hair:bald:Kopasz:0 hair:spiky:Tüskés:2000 hair:buns:Kontyok:3000:rare hair:swoop:Emo_frufru:4000:rare hair:mohawk:Irokéz:5000:rare hair:pompadour:Rockabilly:8000:epic hair:flame:Lánghaj:60000:legendary
-haircolor:black:Fekete:0 haircolor:brown:Barna:0 haircolor:chestnut:Gesztenye:0 haircolor:blonde:Szőke:0 haircolor:ginger:Vörös:0 haircolor:gray:Ősz:0 haircolor:white:Fehér:0 haircolor:pink:Rózsaszín:2000 haircolor:blue:Kék:2000 haircolor:purple:Lila:2000 haircolor:neon:Neonzöld:5000:rare haircolor:rainbow:Szivárvány:25000:epic haircolor:gold:Színarany:50000:legendary
-facial:none:Nincs:0 facial:stubble:Borosta:0 facial:mustache:Bajusz:0 facial:goatee:Kecskeszakáll:0 facial:beard:Szakáll:0 facial:handlebar:Pödrött_bajusz:3000:rare
-glasses:none:Nincs:0 glasses:round:Kerek_keret:0 glasses:square:Szögletes_keret:0 glasses:safety:Védőszemüveg:0 glasses:sun:Napszemüveg:2500 glasses:monocle:Monokli:6000:rare glasses:star:Sztárszemüveg:8000:epic glasses:vr:VR_szemüveg:15000:epic
-hat:none:Nincs:0 hat:hardhat:Védősisak:0 hat:cap:Baseball_sapka:1500 hat:beanie:Kötött_sapka:1500 hat:party:Partisapka:3000 hat:headphones:Fejhallgató:6000:rare hat:cowboy:Cowboy_kalap:8000:rare hat:tophat:Cilinder:10000:rare hat:wizard:Varázslósüveg:20000:epic hat:crown:Korona:150000:legendary
-outfit:tee:Póló:0 outfit:hoodie:Kapucnis:0 outfit:overall:Munkaruha:0 outfit:shirt:Galléros_ing:0 outfit:vest:Láthatósági_mellény:0 outfit:hawaii:Hawaii_ing:6000:rare outfit:suit:Öltöny:12000:rare outfit:tux:Szmoking:30000:epic outfit:cape:Szuperhős_köpeny:45000:epic outfit:armor:Lovagi_páncél:80000:legendary
-special:none:Nincs:0 special:sparkle:Csillámpor:10000:rare special:horns:Ördögszarv:20000:epic special:halo:Glória:25000:epic special:aura:Neon_aura:40000:epic special:fire:Lángoló_aura:120000:legendary special:coins:Keringő_coinok:250000:mythic
-bg:sky:Égkék:0 bg:mint:Menta:0 bg:peach:Barack:0 bg:night:Éjszaka:3000 bg:casino:Kaszinó:5000:rare bg:galaxy:Galaxis:20000:epic`
-  .split(/\s+/).map(s => { const [cat, k, name, price, rarity] = s.split(':'); return { id: `${cat}:${k}`, cat, name: name.replace(/_/g, ' '), price: +price, rarity: rarity || 'common' }; });
 
-// 3D avatar boltja (030_avatar3d.sql demó megfelelője)
 const AV3D = `hat:neonears:Neon cicafül:45000:rare hat:tophat:Mágnás cilinder:60000:epic hat:viking:Viking sisak:90000:epic hat:horns:Pokoli szarvak:180000:legendary
 hat:crown:Királyi korona:250000:legendary hat:halo:Glória:400000:mythic face:shades:Gengszter napszemüveg:30000:rare face:visor:Kiborg vizor:80000:epic
 face:mask:Arany álarc:200000:legendary neck:chain:Arany lánc:120000:epic back:katana:Szamurájkard:70000:epic back:cape:Királyi palást:150000:legendary
@@ -139,7 +122,6 @@ dance:floss:Floss:120000:legendary dance:jacks:Terpeszugrás:40000:rare`
 AV3D.push(...WEAPON_ITEMS.map(w => ({ ...w, owner_only: false, tradable: true })));
 const AV3D_DEFAULT = () => ({ gender: 'm', skin: '#e2ad8a', hair: 'short', hairColor: '#6b4a2f', facial: 'none', hat: null, face: null, neck: null, back: null, hand: null, feet: null, aura: null, pet: null, look: null });
 const isOwnerU = u => !!(u?.is_owner || u?.username === 'R');
-const MII_DEFAULT = c => ({ face: 'round', skin: 's3', eyes: 'round', eyeColor: '#2b2b33', brows: 'soft', nose: 'button', mouth: 'smile', hair: 'short', haircolor: 'brown', facial: 'none', glasses: 'none', hat: 'none', outfit: 'tee', outfitColor: c || '#7c5cff', special: 'none', bg: 'sky', use: false });
 
 // ---------------------------------------------------------------- Vault
 const SINGLE = { casino_plinko: 'plinko', casino_roulette: 'roulette', casino_wheel: 'wheel', casino_avia: 'avia', casino_slot: 'slot', casino_heist: 'heist',
@@ -201,33 +183,8 @@ const API = {
       case 'chat_unread': { const r = {}; for (const c of db.channels) { if (c.min_rank > rankOf(db, me)) continue; const lr = x.reads[`${me}|${c.id}`]?.last_read_id ?? Infinity; const n = db.messages.filter(m => m.channel_id === c.id && m.user_id && m.user_id !== me && m.id > lr).length; if (n) r[c.id] = Math.min(99, n); } return r; }
       // ---- statisztika
       case 'player_stats': return out(stats(db, a.p_user), true);
-      case 'player_list': { seedBots(db); const q = (a.p_query || '').trim().toLowerCase(), d = cz(); return out(db.users.filter(u => !hidden(db, u.id) && (!q || u.username.toLowerCase().includes(q) || (u.display_name || '').toLowerCase().includes(q))).map(u => ({ id: u.id, username: u.username, display_name: u.display_name || null, color: u.color, avatar_url: u.avatar_url || null, mii: u.mii || null, level: C.deco(u).level || 1, balance: d.w?.[u.id]?.balance ?? 1000, rounds: (d.rounds || []).filter(r => r.uid === u.id && isGame(r.game)).length })).sort((p, q2) => q2.balance - p.balance).slice(0, a.p_limit || 50)); }
+      case 'player_list': { seedBots(db); const q = (a.p_query || '').trim().toLowerCase(), d = cz(); return out(db.users.filter(u => !hidden(db, u.id) && (!q || u.username.toLowerCase().includes(q) || (u.display_name || '').toLowerCase().includes(q))).map(u => ({ id: u.id, username: u.username, display_name: u.display_name || null, color: u.color, avatar_url: u.avatar_url || null, level: C.deco(u).level || 1, balance: d.w?.[u.id]?.balance ?? 1000, rounds: (d.rounds || []).filter(r => r.uid === u.id && isGame(r.game)).length })).sort((p, q2) => q2.balance - p.balance).slice(0, a.p_limit || 50)); }
       case 'profile_extra': { seedBots(db); if (hidden(db, a.p_user)) return { hidden: true, activity: bucket(db, a.p_user) }; const s = stats(db, a.p_user); return out({ activity: s.activity, balance: s.balance, rounds: s.rounds, biggest_win: s.biggest_win }); }
-      // ---- Mini-én
-      case 'mii_shop': { const u = db.users.find(v => v.id === me), d = cz(); return out({ balance: d.w?.[me]?.balance ?? 1000, admin: isAdmin(db), items: MII, owned: x.owned[me] || [], mii: u.mii || MII_DEFAULT(u.color), history: x.purchases.filter(p => p.user_id === me).slice(0, 30).map(p => ({ item: p.item_id, price: p.price, at: p.created_at })) }); }
-      case 'mii_buy': {
-        if (!a.p_idem) fail('Hiányzó vásárlás-azonosító.');
-        const prev = x.purchases.find(p => p.user_id === me && p.idem === a.p_idem); const d = cz(); d.w ||= {}; const w = d.w[me] ||= { balance: 1000, streak: 0, won_total: 0 };
-        if (prev) return { balance: w.balance, item: prev.item_id, price: prev.price, repeat: true };
-        const it = MII.find(i => i.id === a.p_item); if (!it) fail('Ilyen tétel nincs a boltban.'); if (!it.price) fail('Ez ingyenes, csak válaszd ki.');
-        if (isAdmin(db)) fail('Adminisztrátorként minden rész ingyen a tiéd, csak válaszd ki. 👑');
-        const own = x.owned[me] ||= []; if (own.includes(it.id)) fail('Ez már a tiéd.');
-        if (w.balance < it.price) fail(`Nincs elég coinod. Ez ${it.price} coinba kerül.`);
-        w.balance -= it.price; d.rounds ||= []; d.rounds.unshift({ uid: me, game: 'mii', bet: it.price, payout: 0, created_at: now() }); czSave(d);
-        own.push(it.id); x.purchases.unshift({ user_id: me, item_id: it.id, price: it.price, idem: a.p_idem, created_at: now() });
-        return out({ balance: w.balance, item: it.id, price: it.price, repeat: false }, true);
-      }
-      case 'mii_save': {
-        const m = a.p_mii, clean = {}, adm = isAdmin(db), own = x.owned[me] || [];
-        for (const c of ['face', 'skin', 'eyes', 'brows', 'nose', 'mouth', 'hair', 'haircolor', 'facial', 'glasses', 'hat', 'outfit', 'special', 'bg']) {
-          const it = MII.find(i => i.id === `${c}:${m[c]}`); if (!it) fail('Ismeretlen rész: ' + c);
-          if (it.price && !adm && !own.includes(it.id)) fail('Ezt még meg kell venned: ' + it.name);
-          clean[c] = m[c];
-        }
-        for (const k of ['eyeColor', 'outfitColor']) { if (!/^#[0-9a-f]{6}$/i.test(m[k] || '')) fail('Érvénytelen szín.'); clean[k] = m[k].toLowerCase(); }
-        clean.use = !!m.use; db.users.find(u => u.id === me).mii = clean;
-        return out(clean, true);
-      }
       case 'log_client_error': x.errors.unshift({ id: Date.now(), user_id: me, page: a.p_page, message: a.p_message, created_at: now() }); x.errors = x.errors.slice(0, 50); return out(null, true);
       // ---- Vault
       case 'vault_overview': {

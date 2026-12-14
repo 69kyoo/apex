@@ -7,7 +7,6 @@
 //  Minden szám az adatbázisból jön, semmi nincs beégetve.
 // =====================================================================
 import { countUp, activityText, esc, fmtN, elastic, swipe, burst } from './ui/fx.js';
-import { miiSvg, miiOf } from './mii.js';
 
 export const GAME_LABEL = { plinko: 'Vagyon-Plinko', wheel: 'Káosz Kerék', crash: 'Kassza Crash', avia: 'Jacht Pilóta', roulette: 'Közös Rulett', blackjack: 'Blackjack', mines: 'Aknamező', stocks: 'Seszták Tőzsde', chicken: 'Csirke a sztrádán', slot: 'Arany Hetes', heist: 'Kasszafúró' };
 const GAME_COLOR = { plinko: '#ff4fa3', wheel: '#ffc93c', crash: '#3ef0c8', avia: '#4fc3ff', roulette: '#ff5b6e', blackjack: '#c77dff', mines: '#2dd4bf', stocks: '#b6f24a', chicken: '#ff8a3d', slot: '#fbbf24', heist: '#60a5fa' };
@@ -16,8 +15,6 @@ const notReady = err => /player_stats|player_list|profile_extra|does not exist|c
 
 // ---------------------------------------------------------------- kis avatar (figura > fotó > monogram)
 export function faceHtml(p, size = 44, cls = 'st-face') {
-  const m = miiOf(p);
-  if (m) return `<span class="${cls} mii-av" style="--s:${size}px">${miiSvg(m, { size })}</span>`;
   if (p?.avatar_url) return `<span class="${cls}" style="--s:${size}px"><img src="${esc(p.avatar_url)}" alt="" loading="lazy"></span>`;
   const n = p?.display_name || p?.username || '?';
   return `<span class="${cls}" style="--s:${size}px;background:${esc(p?.color || '#7c5cff')}">${esc(Array.from(n)[0].toUpperCase())}</span>`;

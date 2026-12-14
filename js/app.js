@@ -14,8 +14,7 @@ import { parseImg, imgHtml, imgContent, previewText, sendImageFlow, wireImageInp
 import { cropImage } from './cropper.js';
 import { mountNotifications, heartbeat, errorReporter } from './notify.js';
 import { channelReceipts, watchBottom, reallyVisible, atBottom } from './receipts.js?v=6';
-import { profileStats, openCompare } from './stats.js';
-import { miiInner, openMiiStudio } from './mii.js';
+import { profileStats, openCompare } from './stats.js?v=2';
 
 let adminMod;
 async function openAdminPanel() {
@@ -35,8 +34,6 @@ const dname = p => p?.display_name || p?.username || 'Törölt felhasználó';
 function avatarHtml(p, cls = 'av') {
   const n = dname(p), uid = p?.id ? ` data-uid="${esc(p.id)}"` : '';
   const fx = frameCls(p), uc = `--uc:${esc(p?.color || '#3a9d5d')}`;
-  const mi = miiInner(p);   // Mini-én figura profilképként (026)
-  if (mi) return `<span class="${cls} has-mii${fx}"${uid} style="${uc}" title="${esc(n)}">${mi}</span>`;
   if (p?.avatar_url) return `<span class="${cls} has-img${fx}"${uid} style="${uc}" title="${esc(n)}"><img src="${esc(p.avatar_url)}" alt="" loading="lazy" decoding="async"></span>`;
   return `<span class="${cls}${fx}"${uid} style="background:${esc(p?.color || '#888')};${uc}" title="${esc(n)}">${initials(n)}</span>`;
 }
@@ -132,7 +129,6 @@ umenu.addEventListener('click', async e => {
   if (act === 'casino') nav('casino.html');
   if (act === 'avatar3d') location.href = 'avatar.html';
   if (act === 'hangout') nav('hangout.html');
-  if (act === 'mini') openMini();
   if (act === 'compare') openCompare({ api, me, toast: (h, k) => toast(h, 3200, k || ''), skin: 'app', onProfile: showCard });
   if (act === 'vault') location.href = 'vault.html';
 });
@@ -911,7 +907,7 @@ ${ownerCardHtml(p)}
       ${preview ? '' : `<div class="pc-stats" data-pst="${esc(p.id)}"></div>`}
       ${since ? `<div class="pc-sec"><h5>Apex tag</h5><p>${since} óta</p></div>` : ''}
       ${preview ? '' : `<div class="pc-act">${self
-        ? '<button data-pc="edit">✏️ Profil szerkesztése</button><button data-pc="mini" title="Mini-én stúdió">🧑‍🎨</button><button data-pc="shop" title="Kozmetika bolt">✨</button>'
+        ? '<button data-pc="edit">✏️ Profil szerkesztése</button><button data-pc="shop" title="Kozmetika bolt">✨</button>'
         : `<button data-pc="dm" title="Privát üzenet">💬 Üzenet</button><button data-pc="mention" title="Megemlítés">@</button><button data-pc="buzz" title="Megbökés">📳</button><button data-pc="pay" title="Coin küldése">🪙</button><button data-pc="troll" title="Trollkodás coinért">😈</button>`}</div>`}
     </div>`;
 }
@@ -937,7 +933,6 @@ pcard.addEventListener('click', async e => {
   hideCard();
   if (a === 'edit') openProfileEditor();
   if (a === 'shop') openCosmShop();
-  if (a === 'mini') openMini();
   if (a === 'mention') { input.value = (input.value && !input.value.endsWith(' ') ? input.value + ' ' : input.value) + '@' + p.username + ' '; input.focus(); autosize(); }
   if (a === 'buzz') send('/buzz @' + p.username);
   if (a === 'dm') dm.open(p.id);
@@ -969,12 +964,6 @@ heartbeat(api, 'app');
 errorReporter(api, 'app');
 // olvasatlan számok a szerverről (a csatorna-lista jelvényeihez)
 api.rpc?.('chat_unread').then(u => { for (const [k, n] of Object.entries(u || {})) if (k !== state.channel) state.unread[k] = n; renderChanList(); }).catch(() => {});
-function openMini() {
-  umenu.hidden = true; hideCard();
-  openMiiStudio({ api, me, theme: 'app', toast: (h, k) => toast(h, 3400, k === 'win' ? '' : k || ''),
-    onSaved: async m => { me.mii = m; api.forget(me.id); state.profiles.set(me.id, me); paintUser(); renderMsgs(true); room?.signal({ type: 'profile', id: me.id }); },
-    onBalance: b => { $('#czBal').textContent = Math.floor(b).toLocaleString('hu-HU'); } });
-}
 
 // =====================================================================
 //  TROLL BOLT: coinért trollkodás (adminnak ingyen)
@@ -1345,7 +1334,6 @@ setTimeout(fitZoom, 60);
   const qs = new URLSearchParams(location.search);
   if (qs.get('ch') && state.channels.some(c => c.id === qs.get('ch'))) await switchChannel(qs.get('ch'));
   if (qs.get('dm')) setTimeout(() => dm.open(qs.get('dm')), 200);
-  if (qs.has('mini')) setTimeout(openMini, 300);
   if (qs.has('compare')) setTimeout(() => openCompare({ api, me, toast: (h, k) => toast(h, 3200, k || ''), skin: 'app', target: qs.get('compare') || null, onProfile: showCard }), 300);
   if (['ch', 'dm', 'mini', 'compare'].some(k => qs.has(k))) history.replaceState(null, '', location.pathname + location.hash);
 }

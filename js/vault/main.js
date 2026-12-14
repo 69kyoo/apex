@@ -7,8 +7,7 @@
 import { api, huError } from '../backend.js';
 import { createScene } from './scene.js';
 import { holdToConfirm, countUp, burst, esc, fmtN, ago, elastic } from '../ui/fx.js';
-import { miiSvg, miiOf } from '../mii.js';
-import { GAME_LABEL } from '../stats.js';
+import { GAME_LABEL } from '../stats.js?v=2';
 import { mountNotifications } from '../notify.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -20,8 +19,6 @@ const hm = iso => new Date(iso).toLocaleTimeString('hu-HU', { hour: '2-digit', m
 const dt = iso => iso ? new Date(iso).toLocaleString('hu-HU', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '–';
 const sign = n => (n > 0 ? '+' : n < 0 ? '−' : '') + fmtN(Math.abs(n));
 function avatar(p, size = 28) {
-  const m = miiOf(p);
-  if (m) return `<span class="v-av" style="width:${size}px;height:${size}px">${miiSvg(m, { size })}</span>`;
   if (p?.avatar_url) return `<span class="v-av" style="width:${size}px;height:${size}px"><img src="${esc(p.avatar_url)}" alt=""></span>`;
   return `<span class="v-av" style="width:${size}px;height:${size}px;background:${esc(p?.color || '#00ffd0')}">${esc(Array.from(p?.display_name || p?.username || '?')[0].toUpperCase())}</span>`;
 }
@@ -186,7 +183,7 @@ async function openUser(id) {
   const p = d.profile, s = d.stats, roles = await api.roles();
   const banned = p.casino_banned_until && new Date(p.casino_banned_until) > new Date();
   drawer.innerHTML = `
-    <header class="v-dh">${avatar({ ...p, mii: p.mii }, 56)}<div><b>${esc(p.display_name || p.username)}</b><small>@${esc(p.username)} · ${esc(roles.find(r => r.key === p.role)?.label || p.role)} · ${s.level || 1}. szint · tag ${dt(p.created_at)} óta</small></div><button type="button" class="v-x" aria-label="Bezárás">×</button></header>
+    <header class="v-dh">${avatar(p, 56)}<div><b>${esc(p.display_name || p.username)}</b><small>@${esc(p.username)} · ${esc(roles.find(r => r.key === p.role)?.label || p.role)} · ${s.level || 1}. szint · tag ${dt(p.created_at)} óta</small></div><button type="button" class="v-x" aria-label="Bezárás">×</button></header>
     <div class="v-db">
       <div class="v-grid v-g4">
         <div class="v-kpi"><small>Egyenleg</small><b>${fmtN(s.balance)}</b></div>
@@ -205,9 +202,8 @@ async function openUser(id) {
       </div>
       <div><h4>Tárca-előzmények (utolsó ${d.history.length})</h4><div class="v-scroll" style="max-height:300px"><table class="v-tbl"><thead><tr><th>Idő</th><th>Típus</th><th class="num">Tét / ki</th><th class="num">Be</th><th class="num">Változás</th></tr></thead><tbody>
         ${d.history.map(h => `<tr><td class="v-note">${dt(h.created_at)}</td><td>${esc(gname(h.game))}</td><td class="num">${fmtN(h.bet)}</td><td class="num">${fmtN(h.payout)}</td><td class="num ${h.delta >= 0 ? 'pos' : 'neg'}">${sign(h.delta)}</td></tr>`).join('') || '<tr><td colspan="5" class="v-empty">Nincs előzmény.</td></tr>'}</tbody></table></div></div>
-      <div class="v-grid v-g2">
+      <div>
         <div><h4>Utalások</h4><ul class="v-feed">${(d.transfers || []).slice(0, 12).map(t => `<li><time>${dt(t.created_at).split(' ').slice(-1)}</time><span>${t.outgoing ? '→' : '←'} ${esc(t.peer || '?')}${t.note ? ` · „${esc(t.note)}”` : ''}</span><b class="${t.outgoing ? 'neg' : 'pos'}">${t.outgoing ? '−' : '+'}${fmtN(t.amount)}</b></li>`).join('') || '<li><span></span><span class="v-note">Nincs utalás.</span></li>'}</ul></div>
-        <div><h4>Mini-én vásárlások</h4><ul class="v-feed">${(d.purchases || []).slice(0, 12).map(x => `<li><time>${dt(x.created_at).split(' ').slice(-1)}</time><span>${esc(x.item_id)}</span><b>−${fmtN(x.price)}</b></li>`).join('') || '<li><span></span><span class="v-note">Nincs vásárlás.</span></li>'}</ul></div>
       </div>
       <div><h4>Admin napló róla</h4><ul class="v-feed">${(d.log || []).map(l => `<li><time>${hm(l.created_at)}</time><span>${esc(l.action)} · ${esc(l.detail || '')}</span><span class="v-tag">${esc(l.actor || '?')}</span></li>`).join('') || '<li><span></span><span class="v-note">Nincs bejegyzés.</span></li>'}</ul></div>
     </div>`;
@@ -244,11 +240,9 @@ async function economy() {
         ${e.flows.map(f => `<tr><td>${esc(gname(f.kind))}</td><td class="num">${fmtN(f.n)}</td><td class="num pos">${fmtN(f.inflow)}</td><td class="num neg">${fmtN(f.outflow)}</td><td class="num ${f.net >= 0 ? 'pos' : 'neg'}">${sign(f.net)}</td></tr>`).join('') || '<tr><td colspan="5" class="v-empty">Nincs mozgás.</td></tr>'}</tbody></table></div>
     </div>
     <div class="v-grid v-g2">
-      <div class="v-panel"><h3>Kozmetikai gazdaság</h3><div class="v-grid v-g3">
-        <div class="v-kpi"><small>Mini-én eladás</small><b>${fmtN(e.cosmetics.mii_sold)}</b><em>${fmtN(e.cosmetics.mii_revenue)} coin</em></div>
+      <div class="v-panel"><h3>Kozmetikai gazdaság</h3><div class="v-grid">
         <div class="v-kpi"><small>Avatar bolt</small><b>${fmtN(e.cosmetics.cosm_sold)}</b><em>${fmtN(e.cosmetics.cosm_revenue)} coin</em></div>
-        <div class="v-kpi"><small>Figurát használ</small><b>${fmtN(e.cosmetics.mii_users)}</b><em>játékos</em></div></div>
-        <ul class="v-feed" style="margin-top:12px">${(e.cosmetics.mii_top || []).map(t => `<li><time>${esc(t.rarity)}</time><span>${esc(t.name)}</span><b>${fmtN(t.n)} db</b></li>`).join('')}</ul></div>
+        </div></div>
       <div class="v-panel"><h3>Gyanús duplikált tranzakciók <small>azonos utalás 10 mp-en belül · azonos nem-játék kör 1 mp-en belül</small></h3>
         ${dupN ? `<ul class="v-feed">${(e.duplicates.transfers || []).map(x => `<li><time>${hm(x.last_at)}</time><span>${esc(x.from_user)} → ${esc(x.to_user)} · ${fmtN(x.amount)}</span><span class="v-tag red">${x.n + 1}×</span></li>`).join('')}${(e.duplicates.rounds || []).map(x => `<li><time>${hm(x.last_at)}</time><span>${esc(x.username)} · ${esc(gname(x.game))} · ${sign(x.payout - x.bet)}</span><span class="v-tag red">${x.n + 1}×</span></li>`).join('')}</ul>` : '<div class="v-empty">✓ Nem találtunk duplikált tranzakciót.</div>'}</div>
     </div>

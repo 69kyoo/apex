@@ -8,8 +8,7 @@ import { nameHtml, badgeOf, frameCls, bannerCls, openShop, ownerCardHtml, isOwne
 import { cardTierCls, cardTierStyle, cardLevelHtml } from '../levels.js';
 import { EFFECTS } from '../troll.js';
 import { cropImage } from '../cropper.js';
-import { miiInner, openMiiStudio } from '../mii.js';
-import { profileStats, openCompare } from '../stats.js';
+import { profileStats, openCompare } from '../stats.js?v=2';
 import { openSettings } from './settings.js';
 
 export const dname = p => p?.display_name || p?.username || 'Törölt felhasználó';
@@ -19,8 +18,6 @@ const coin = n => Math.floor(Number(n) || 0).toLocaleString('hu-HU');
 // avatar a saját keretével (kozmetika)
 export function avatarHtml(p, cls = 'av') {
   const n = dname(p), fx = frameCls(p), uc = `--uc:${esc(p?.color || '#7c5cff')}`;
-  const mi = miiInner(p);   // Mini-én figura, ha profilképként be van kapcsolva (026)
-  if (mi) return `<span class="${cls} has-mii${fx}" style="${uc}" title="${esc(n)}">${mi}</span>`;
   if (p?.avatar_url) return `<span class="${cls} has-img${fx}" style="${uc}" title="${esc(n)}"><img src="${esc(p.avatar_url)}" alt="" loading="lazy" decoding="async"></span>`;
   return `<span class="${cls}${fx}" style="background:${esc(p?.color || '#7c5cff')};${uc}" title="${esc(n)}">${esc(initials(n))}</span>`;
 }
@@ -88,7 +85,7 @@ ${ownerCardHtml(p)}
       ${preview ? '' : `<div class="pc-stats" data-pst="${esc(p.id)}"></div>`}
       ${since ? `<div class="pc-sec"><h5>Apex tag</h5><p>${since} óta</p></div>` : ''}
       ${preview ? '' : `<div class="pc-act">${self
-        ? '<button data-pc="edit" class="pri">✏️ Profilom</button><button data-pc="mini" title="Mini-én stúdió">🧑‍🎨</button><button data-pc="shop" title="Avatar bolt">✨</button>'
+        ? '<button data-pc="edit" class="pri">✏️ Profilom</button><button data-pc="shop" title="Avatar bolt">✨</button>'
         : '<button data-pc="dm" class="pri">💬 Üzenet</button><button data-pc="pay" title="Coin küldése">🪙</button><button data-pc="troll" title="Trollkodás coinért">😈</button>'}</div>`}
     </div>`;
 }
@@ -114,7 +111,6 @@ pcard.addEventListener('click', e => {
   const id = pcard.dataset.uid;
   hideCard();
   if (a === 'shop') openCosmShop();
-  if (a === 'mini') openMini();
   if (a === 'edit') openProfileEditor();
   if (a === 'dm') ctx.openDm(id);
   if (a === 'pay') ctx.openPay(id);
@@ -373,7 +369,6 @@ function openMeMenu() {
     <button role="menuitem" data-mm="edit"><i>✏️</i>Profilom szerkesztése</button>
     <button role="menuitem" data-mm="card"><i>🪪</i>Profilkártyám</button>
     ${document.querySelector('.top-right>.lv-pill:not([hidden])') ? `<button role="menuitem" data-mm="lv"><i>🏅</i>Szintek és rangok<span class="mm-lv">${esc(document.querySelector('.lv-pill-n b')?.textContent || '')}</span></button>` : ''}
-    <button role="menuitem" data-mm="mini"><i>🧑‍🎨</i>Mini-én stúdió</button>
     <a role="menuitem" class="mm-in" href="avatar.html"><i>🧍</i>3D avatarom</a>
     <div class="mm-sec">Boltok és közösség</div>
     <button role="menuitem" data-mm="cosm"><i>✨</i>Avatar bolt</button>
@@ -399,7 +394,6 @@ meMenu.addEventListener('click', e => {
   if (a === 'lv') document.querySelector('.top-right>.lv-pill')?.click();
   if (a === 'cosm') openCosmShop();
   if (a === 'troll') openTrollShop();
-  if (a === 'mini') openMini();
   if (a === 'cmp') openCompare({ api, me: ctx.me, toast, skin: 'casino' });
   if (a === 'settings') openSettings();
   if (a === 'pay') document.getElementById('payBtn')?.click();
@@ -408,16 +402,6 @@ meMenu.addEventListener('click', e => {
 document.addEventListener('click', e => { if (!e.target.closest('.me-menu,#meBtn')) closeMeMenu(); });
 addEventListener('keydown', e => { if (e.key === 'Escape') closeMeMenu(); });
 addEventListener('resize', closeMeMenu);
-
-// =====================================================================
-//  MINI-ÉN STÚDIÓ (026)
-// =====================================================================
-export function openMini() {
-  hideCard(); closeMeMenu();
-  openMiiStudio({ api, me: ctx.me, toast: (h, k) => toast(h, k || ''), theme: 'casino',
-    onBalance: b => setBalance(b),
-    onSaved: m => { ctx.me.mii = m; api.forget(ctx.me.id); cache.delete(ctx.me.id); usersP = null; paintMe(); ctx.onProfile?.(); } });
-}
 
 export function mountSocial(c) {
   ctx = c; allUsers();
