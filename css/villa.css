@@ -190,3 +190,23 @@ body[data-theme="villa"]:not(#_) .cz-toast{border-radius:14px;box-shadow:0 0 0 3
   .vh-sign b,.vh-h1 em,.vh-bulbs,body[data-theme="villa"]:not(#_) .cz-top::after{animation:none!important}
 }
 body.still :is(.vh-sign b,.vh-h1 em,.vh-bulbs){animation:none!important}
+
+/* ---------- átláthatóbb lobbi: kisebb nyitókép, hogy a játékok gyorsan elérhetők legyenek ---------- */
+body[data-theme="villa"]:not(#_) .vhero{margin:0 0 26px}
+.vh-sign{width:min(600px,100%);padding:12px 22px 11px;margin-bottom:12px}
+.vh-sign b{font-size:clamp(28px,4.2vw,46px)}
+.vh-sign>span:not(.vh-bulbs){font-size:clamp(15px,1.9vw,21px)}
+.vh-sign small{display:none}
+.vh-stage{grid-template-columns:minmax(200px,260px) 1fr;gap:clamp(16px,3vw,40px)}
+.vh-fig .bc-svg{width:min(200px,50vw)}
+.vh-host .vh-3d{width:min(240px,60vw);height:min(300px,75vw)}
+.vh-podium{height:36px}
+.vh-h1{margin:10px 0 8px;font-size:clamp(38px,5.2vw,68px)}
+.vh-lead{font-size:16px}
+.vh-cta{margin:16px 0 10px}
+.vh-bub{font-size:14px;max-width:260px}
+@media (max-width:820px){
+  .vh-stage{grid-template-columns:1fr;justify-items:center;text-align:center}
+  .vh-h1{font-size:clamp(34px,10vw,52px)}
+  .vh-host .vh-3d{width:min(200px,55vw);height:min(250px,68vw)}
+}

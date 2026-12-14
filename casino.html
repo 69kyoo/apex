@@ -7,13 +7,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Luckiest+Guy&family=Playfair+Display:ital,wght@1,700;1,900&family=Outfit:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/casino.css?v=20261214a">
+<link rel="stylesheet" href="css/casino.css?v=20261214d">
 <link rel="stylesheet" href="css/levels.css?v=20261212p">
 <link rel="stylesheet" href="css/cosmetics.css?v=20261212p">
 <link rel="stylesheet" href="css/media.css?v=20261211a">
 <link rel="stylesheet" href="css/ui.css?v=20261214w">
 <link rel="stylesheet" href="css/themes.css?v=20261213v">
-<link rel="stylesheet" href="css/villa.css?v=3">
+<link rel="stylesheet" href="css/villa.css?v=5">
 <script src="js/ui/transition.js?v=1"></script>
 <script src="js/ui/intro.js?v=1" defer></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
@@ -33,14 +33,8 @@
     <a href="#" data-jump="jatekok">Játékok</a>
     <a href="#" data-jump="kuldetesek">Küldetések</a>
     <a href="#" data-jump="ranglista">Ranglista</a>
-    <a href="#" data-cmp>⚔️ Összehasonlítás</a>
-    <a href="avatar.html">🧍 3D Avatar</a>
-    <a href="hangout.html">🏭 Csarnok</a>
-    <a href="#" data-mini>🧑‍🎨 Mini-én</a>
-    <a href="#" data-shop="cosm">✨ Avatar bolt</a>
-    <a href="#" data-shop="troll">😈 Troll bolt</a>
-    <a href="#" data-shop="profile">✏️ Profilom</a>
-    <a href="app.html" class="nav-back">← Apex</a>
+    <a href="#" data-shop="cosm">Avatar bolt</a>
+    <a href="hangout.html">Csarnok</a>
   </nav>
   <div class="top-right">
     <button class="daily" id="dailyBtn" type="button" hidden>
@@ -60,7 +54,7 @@
       <output class="led" id="balance" aria-live="polite">0</output>
     </div>
     <button class="tg-open" id="tgOpen" type="button" title="Téma-galéria" aria-label="Téma-galéria">🎨</button>
-    <button class="cs-open" id="csOpen" type="button" title="Beállítások" aria-label="Kaszinó beállítások">⚙</button>
+    <button class="cs-open" id="csOpen" type="button" title="Beállítások" aria-label="Kaszinó beállítások"><span class="cs-ic" aria-hidden="true">⚙</span><span class="lbl">Beállítások</span></button>
     <button class="mebtn" id="meBtn" type="button" aria-haspopup="menu" aria-expanded="false" title="Profilom"></button>
   </div>
 </header>
@@ -70,6 +64,6 @@
 <div class="cz-toasts" id="toasts" aria-live="polite"></div>
 <div class="fx" id="fx" aria-hidden="true"></div>
 
-<script type="module" src="js/casino/main.js?v=20261214h"></script>
+<script type="module" src="js/casino/main.js?v=20261214j"></script>
 </body>
 </html>

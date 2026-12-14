@@ -369,16 +369,21 @@ function paintMe() {
 function openMeMenu() {
   const me = ctx.me;
   meMenu.innerHTML = `<div class="mm-head">${avatarHtml(me, 'av-m')}<span><b>${nameHtml(me, dname(me))}</b><small>@${esc(me.username)}</small>${me.status_text || me.status_emoji ? `<em>${esc(me.status_emoji || '💬')} ${esc(me.status_text || '')}</em>` : ''}</span></div>
+    <div class="mm-sec">Profil</div>
     <button role="menuitem" data-mm="edit"><i>✏️</i>Profilom szerkesztése</button>
     <button role="menuitem" data-mm="card"><i>🪪</i>Profilkártyám</button>
     ${document.querySelector('.top-right>.lv-pill:not([hidden])') ? `<button role="menuitem" data-mm="lv"><i>🏅</i>Szintek és rangok<span class="mm-lv">${esc(document.querySelector('.lv-pill-n b')?.textContent || '')}</span></button>` : ''}
     <button role="menuitem" data-mm="mini"><i>🧑‍🎨</i>Mini-én stúdió</button>
-    <button role="menuitem" data-mm="cmp"><i>⚔️</i>Összehasonlítás</button>
+    <a role="menuitem" class="mm-in" href="avatar.html"><i>🧍</i>3D avatarom</a>
+    <div class="mm-sec">Boltok és közösség</div>
     <button role="menuitem" data-mm="cosm"><i>✨</i>Avatar bolt</button>
     <button role="menuitem" data-mm="troll"><i>😈</i>Troll bolt</button>
+    <button role="menuitem" data-mm="pay"><i>💸</i>Coin küldése valakinek</button>
+    <button role="menuitem" data-mm="cmp"><i>⚔️</i>Összehasonlítás</button>
+    <div class="mm-sec">Kinézet és beállítások</div>
     <button role="menuitem" data-mm="themes"><i>🎨</i>Téma-galéria</button>
     <button role="menuitem" data-mm="settings"><i>⚙</i>Beállítások</button>
-    ${me.rank >= 9 ? '<a role="menuitem" href="vault.html"><i>🛡️</i>Admin Vault</a>' : ''}
+    ${me.rank >= 9 ? '<a role="menuitem" class="mm-in" href="vault.html"><i>🛡️</i>Admin Vault</a>' : ''}
     <a role="menuitem" href="app.html"><i>←</i>Vissza az Apexbe</a>`;
   meMenu.hidden = false; meBtn.setAttribute('aria-expanded', 'true');
   const r = meBtn.getBoundingClientRect();
@@ -397,6 +402,7 @@ meMenu.addEventListener('click', e => {
   if (a === 'mini') openMini();
   if (a === 'cmp') openCompare({ api, me: ctx.me, toast, skin: 'casino' });
   if (a === 'settings') openSettings();
+  if (a === 'pay') document.getElementById('payBtn')?.click();
   if (a === 'themes') import('./themegallery.js').then(m => m.openThemeGallery());
 });
 document.addEventListener('click', e => { if (!e.target.closest('.me-menu,#meBtn')) closeMeMenu(); });

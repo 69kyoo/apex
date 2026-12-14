@@ -387,7 +387,10 @@ async function renderLobby() {
         </div>
       </div>
     </section>
-    ${hallGoHtml()}
+    <h2 class="sec-h" id="jatekok">Játékok <small>${Object.keys(GAMES).length} játék, egy közös kassza. Válassz, és már pörög is.</small></h2>
+    <section class="games" aria-label="Játékok">
+      ${Object.entries(GAMES).map(([id, g]) => `<button class="chip" data-game="${id}" style="--gc:${GAME_COLOR[id]}">${GAME_TAG[id] || ''}<span class="art">${ART[id]}</span><span class="txt"><b>${g.title}</b><span>${g.sub}</span></span></button>`).join('')}
+    </section>
     <section class="hero">
       <div>
         <span class="live"><i></i>${pr ? `${tier.icon} ${tier.name} rang · ${pr.level}. szint` : 'Seszták bácsi már ideges'}</span>
@@ -410,6 +413,7 @@ async function renderLobby() {
         <div class="vlast" id="vlast"><span class="vl-k">🏆 Legutóbb nyert a közösből</span><div class="vl-v">Betöltés…</div></div>
       </aside>
     </section>
+    ${hallGoHtml()}
     <section class="pv3d" id="pv3d" aria-label="Seszták-páncélterem (3D)">
       <canvas aria-hidden="true"></canvas>
       <div class="pv-txt">
@@ -423,10 +427,6 @@ async function renderLobby() {
     </section>
     <section class="fs" id="fsSec" aria-label="Ingyen pörgetések"></section>
     ${themeTeaserHtml()}
-    <h2 class="sec-h" id="jatekok">Játékok <small>Tizenegy játék, egy közös kassza.</small></h2>
-    <section class="games" aria-label="Játékok">
-      ${Object.entries(GAMES).map(([id, g]) => `<button class="chip" data-game="${id}" style="--gc:${GAME_COLOR[id]}">${GAME_TAG[id] || ''}<span class="art">${ART[id]}</span><span class="txt"><b>${g.title}</b><span>${g.sub}</span></span></button>`).join('')}
-    </section>
     <section class="bw" id="bwSec" aria-label="Kimagasló nyeremények élőben"></section>
     <h2 class="sec-h" id="napi">Napi toplista <small>A mai legjobb nyerésed és legnagyobb bukásod – a nap bajnokához mérve.</small><button type="button" class="cmp-cta" data-cmp2>⚔️ Hasonlíts össze bárkivel</button></h2>
     <section class="dtop" id="dSec" aria-label="Napi toplista"><div class="dpanel"><p class="empty">Betöltés…</p></div></section>

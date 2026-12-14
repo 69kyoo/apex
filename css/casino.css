@@ -1431,3 +1431,27 @@ main{max-width:1280px}
 }
 @media (prefers-reduced-motion:reduce){.hallgo *,.hallgo::before{animation:none!important}}
 body.still .hallgo *,body.still .hallgo::before{animation:none!important}
+
+/* =====================================================================
+   ÁTLÁTHATÓ FEJLÉC — kevesebb, de felirattal ellátott elem.
+   Bal: logó + 5 fő menüpont · Jobb: (jutalom, ha van) egyenleg, értesítés,
+   hang, ⚙ Beállítások, profil-menü (minden más ott van, csoportosítva).
+   ===================================================================== */
+.cz-top{gap:16px}
+.cz-nav{display:flex!important;margin:0 auto 0 6px}
+.cz-nav a,.cz-nav .brand{padding:8px 12px;font-size:15px}
+#tgOpen,#payBtn,.top-right>.lv-pill{display:none!important}
+.top-right{gap:10px}
+.top-right .cs-open{display:inline-flex!important;align-items:center;gap:7px;width:auto;height:42px;padding:0 15px 0 12px;border-radius:21px;font:700 14px var(--body);white-space:nowrap}
+.top-right .cs-open:hover{transform:none}
+.cs-open .cs-ic{display:inline-block;font-size:17px;transition:transform .4s}
+.cs-open:hover .cs-ic{transform:rotate(90deg)}
+.me-menu{width:280px;max-height:calc(100vh - 90px);overflow:auto}
+.me-menu .mm-sec{padding:12px 10px 4px;font:800 10.5px/1 var(--body);letter-spacing:.14em;text-transform:uppercase;opacity:.5}
+.me-menu a.mm-in{color:inherit;margin-top:0;border-top:0;border-radius:11px}
+@media (max-width:1240px){.cs-open .lbl{display:none}.top-right .cs-open{width:42px;padding:0;justify-content:center}}
+@media (max-width:1080px){.cz-nav a[data-shop],.logo-tx small{display:none}}
+@media (max-width:900px){.cz-nav{display:none!important}}
+@media (max-width:560px){.top-right .cs-open{display:none!important}}
+@media (max-width:1500px){.mebtn .me-n{display:none}.mebtn{padding-right:10px}}
+.cz-top{min-width:0}.top-right{flex:none}
