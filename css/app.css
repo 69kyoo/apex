@@ -587,3 +587,29 @@ body.night .ts-buy{color:var(--copper)}
 .sh-card span{color:var(--muted);font-size:12.5px;line-height:1.35}
 .menu .shops-item{margin:6px 0 2px;background:rgba(227,161,94,.12);font-weight:600}
 .menu .shops-item:hover{background:rgba(227,161,94,.22)}
+
+/* ---------- chat: saját üzenet jobbra, zöld buborékban; másoké balra, szürkében ---------- */
+:root{--other:#eef1ef}
+body.night{--other:#1b2f26}
+body.hacker{--other:#001a07}
+.msg:not(.mine){padding-right:30px}
+.msg:not(.mine):not(.bbl):not(.own-bbl) .bubble{background:var(--other);padding:5px 10px;border-radius:4px 12px 12px 12px;line-height:1.4}
+.msg:not(.mine).cont:not(.bbl):not(.own-bbl) .bubble{border-radius:12px}
+/* saját: nincs avatar és név, csak az idő; jobbra igazítva */
+.msg.mine{grid-template-columns:1fr;padding-left:34px}
+.msg.mine>.av{display:none}
+.msg.mine .mh{justify-content:flex-end}
+.msg.mine .mh>:not(time){display:none}
+.msg.mine .mh time::before{content:"Te · ";font-weight:600}
+.msg.mine .mb,.msg.mine.cont .mb{grid-column:1;display:flex;flex-direction:column;align-items:flex-end;min-width:0}
+.msg.mine .reacts{justify-content:flex-end}
+.msg.mine .bubble{text-align:left}
+.msg.mine:not(.bbl):not(.own-bbl) .mb .bubble{background:var(--green);color:#fff;padding:5px 10px;border-radius:12px 4px 12px 12px;line-height:1.4;box-shadow:0 3px 8px -5px rgba(20,80,40,.6)}
+.msg.mine.cont:not(.bbl):not(.own-bbl) .mb .bubble{border-radius:12px}
+body.night .msg.mine:not(.bbl):not(.own-bbl) .mb .bubble{background:#2c7a4b}
+.msg.mine:not(.bbl):not(.own-bbl) .bubble :is(a,.at){color:#fff;text-decoration:underline}
+.msg.mine:not(.bbl):not(.own-bbl) .bubble .at.me{background:none}
+.msg.mine:not(.bbl):not(.own-bbl) .bubble :is(.rf,.jb,code){background:rgba(255,255,255,.22);color:#fff}
+.msg.mine:not(.bbl):not(.own-bbl) .bubble .me-act{color:rgba(255,255,255,.85)}
+.msg.mine:not(.bbl):not(.own-bbl) .bubble .rq{background:rgba(255,255,255,.18);border-left-color:#fff}
+.msg.mine .tools{right:auto;left:4px}
