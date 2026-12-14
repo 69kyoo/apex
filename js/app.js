@@ -571,7 +571,7 @@ watchBottom(msgsEl, tryRead);
 function sysMsg(content) { appendMsg({ id: 'l' + Date.now() + Math.random(), local: true, user_id: null, content, created_at: new Date().toISOString(), reactions: [] }); }
 
 async function loadChannels() {
-  state.channels = (await api.channels()).filter(c => c.id !== 'kaszino'); // a kaszinó chat csak a kaszinó oldalon él
+  state.channels = await api.channels(); // a #kaszinó csatorna is látszik: innen is lehet írni a kaszinó chatjébe
   if (!state.channels.find(c => c.id === state.channel)) state.channel = state.channels[0]?.id;
   renderChanList();
 }
@@ -961,14 +961,14 @@ var notes = mountNotifications({
   navigate: async link => {
     const [k, v] = (link || '').split(':');
     if (k === 'dm') { dm.open(v); return true; }
-    if (k === 'ch' && v !== 'kaszino' && state.channels.some(c => c.id === v)) { if (state.channel !== v) await switchChannel(v); $('#chat')?.classList.add('open'); return true; }
+    if (k === 'ch' && state.channels.some(c => c.id === v)) { if (state.channel !== v) await switchChannel(v); $('#chat')?.classList.add('open'); return true; }
     return false;
   },
 });
 heartbeat(api, 'app');
 errorReporter(api, 'app');
 // olvasatlan számok a szerverről (a csatorna-lista jelvényeihez)
-api.rpc?.('chat_unread').then(u => { for (const [k, n] of Object.entries(u || {})) if (k !== state.channel && k !== 'kaszino') state.unread[k] = n; renderChanList(); }).catch(() => {});
+api.rpc?.('chat_unread').then(u => { for (const [k, n] of Object.entries(u || {})) if (k !== state.channel) state.unread[k] = n; renderChanList(); }).catch(() => {});
 function openMini() {
   umenu.hidden = true; hideCard();
   openMiiStudio({ api, me, theme: 'app', toast: (h, k) => toast(h, 3400, k === 'win' ? '' : k || ''),
