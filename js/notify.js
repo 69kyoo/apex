@@ -10,6 +10,7 @@
 //     ugrik fel, és ott sem, ahol épp azt a beszélgetést nézed
 //   · húzással: jobbra = olvasott, balra = elrejtés (nem törlés)
 // =====================================================================
+import { blinkTab, setRealTitle } from './tabblink.js';
 import { swipe, elastic, burst, ago, esc } from './ui/fx.js';
 
 const ICON = { dm: '✉️', chat: '💬', mention: '@', pay: '🪙', coins: '👑', system: '📣', avatar: '🧑‍🎨' };
@@ -65,7 +66,7 @@ export function mountNotifications({ api, me, host, before = null, skin = 'app',
     bell.classList.toggle('has', !!unread);
     bell.setAttribute('aria-label', unread ? `Értesítések, ${unread} olvasatlan` : 'Értesítések');
     if (unread && String(unread) !== was) { bell.classList.remove('ring'); void bell.offsetWidth; bell.classList.add('ring'); }
-    document.title = (unread ? `(${unread > 99 ? '99+' : unread}) ` : '') + baseTitle.replace(/^\(\d+\+?\) /, '');
+    setRealTitle((unread ? `(${unread > 99 ? '99+' : unread}) ` : '') + baseTitle.replace(/^\(\d+\+?\) /, ''));
     sub.textContent = unread ? `${unread} olvasatlan` : 'Minden olvasva ✨';
     listeners.forEach(f => f(unread));
   }
@@ -263,6 +264,7 @@ export function mountNotifications({ api, me, host, before = null, skin = 'app',
     if (isNew) {
       // a szereplő neve a listához (egyszer lekérjük)
       if (row.actor && !merged.actor_name) api.profile?.(row.actor).then(p => { if (!p) return; Object.assign(merged, { actor_name: p.display_name || p.username, actor_color: p.color, actor_avatar: p.avatar_url }); if (open) render(); }).catch(() => {});
+      blinkTab();
       if (isViewing?.(row.link)) return;
       toast(merged);
     }

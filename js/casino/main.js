@@ -6,7 +6,7 @@ import { $, call, setBalance, balance, onBalance, toast, sfx, coinBurst, fmt, fm
 import { mountXpPill, levelWatcher, openLadder, progress as lvProgress, tierOf as lvTier, reward as lvReward } from '../levels.js';
 import { payModal, transfersCard, checkInbox, freespinSection, freespinModal, startCountdowns } from './extras.js';
 import { questSections, questWatcher, ACH } from './quests.js';
-import { mountChat } from './chat.js?v=7';
+import { mountChat } from './chat.js?v=8';
 import { mountBigWins, bigWinsSection } from './bigwins.js';
 import { mountSocial, openCosmShop, openTrollShop, openProfileEditor, avatarHtml } from './social.js?v=2';
 import * as S from './settings.js';
@@ -14,7 +14,7 @@ import { mountThemes } from './themes.js';
 import { mountVault3D } from './vault3d.js';
 import { openThemeGallery, themeTeaserHtml } from './themegallery.js';
 import { mountClaudeMonitor } from './claudemonitor.js';
-import { mountNotifications, heartbeat, errorReporter } from '../notify.js';
+import { mountNotifications, heartbeat, errorReporter } from '../notify.js?v=2';
 import { openCompare } from '../stats.js?v=2';
 import { getFxLevel, burst } from '../ui/fx.js';
 import { mountBacsi, bacsiSvg, animateBacsi, QUIPS as BQ } from './bacsi.js?v=4';

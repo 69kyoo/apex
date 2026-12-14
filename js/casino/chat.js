@@ -4,6 +4,7 @@
 //   · Privát: kétszemélyes üzenetek (022_direct_messages.sql)
 // =====================================================================
 import { api } from '../backend.js';
+import { blinkTab } from '../tabblink.js';
 import { esc, toast, sfx, reduce } from './core.js';
 import { nameHtml, badgeOf } from '../cosmetics.js';
 import { avatarHtml, dname, allUsers, profileOf } from './social.js?v=2';
@@ -218,7 +219,7 @@ export function mountChat(me, { getOnline } = {}) {
     }
   })();
   api.live({
-    onMessage: m => { if (m.channel_id === CH) addPub(m); },
+    onMessage: m => { if (m.channel_id === CH) { addPub(m); if (m.user_id !== me.id) blinkTab(); } },
     onDelete: id => { const li = list.querySelector(`[data-id="${CSS.escape(String(id))}"]`); if (li) { li.classList.add('gone'); setTimeout(() => li.remove(), 320); } },
   });
 
@@ -335,6 +336,7 @@ export function mountChat(me, { getOnline } = {}) {
     if (peer === other) { addDmRow(m, true); if (viewing && !mine) markRead(other); }
     else if (tab === 'dm' && !peer) renderThreads();
     counts();
+    if (!mine) blinkTab();
     if (!mine && !viewing) {
       const p = await profileOf(other);
       nudge(); if (!hasCenter() && (!open || tab !== 'dm')) showPeek(p, m.content, true);

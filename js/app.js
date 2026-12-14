@@ -12,7 +12,8 @@ import { levelChip, cardTierCls, cardTierStyle, cardLevelHtml, levelWatcher, ope
 import { mountDm } from './dm.js?v=6';
 import { parseImg, imgHtml, imgContent, previewText, sendImageFlow, wireImageInput } from './media.js';
 import { cropImage } from './cropper.js';
-import { mountNotifications, heartbeat, errorReporter } from './notify.js';
+import { mountNotifications, heartbeat, errorReporter } from './notify.js?v=2';
+import { blinkTab } from './tabblink.js';
 import { channelReceipts, watchBottom, reallyVisible, atBottom } from './receipts.js?v=6';
 import { profileStats, openCompare } from './stats.js?v=2';
 
@@ -744,6 +745,7 @@ api.live({
     if (m.channel_id === state.channel) appendMsg(m);
     else if (state.channels.some(c => c.id === m.channel_id)) { state.unread[m.channel_id] = (state.unread[m.channel_id] || 0) + 1; renderChanList(); }
     if (m.user_id !== me.id) {
+      blinkTab();
       // @említésről a központi értesítés szól (025); ha nincs még beállítva, a régi jelzés marad
       if (!notes && !parseImg(m.content) && mentionsMe(m.content)) { chime([988, 1319]); toast(`💬 <b>${esc(m.profile ? dname(m.profile) : 'Valaki')}</b> megemlített a #${esc(m.channel_id)} csatornán.`, 4500); }
       else if (m.channel_id === state.channel && document.hidden) chime([660], .06);
