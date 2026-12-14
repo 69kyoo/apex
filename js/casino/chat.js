@@ -358,7 +358,7 @@ export function mountChat(me, { getOnline } = {}) {
     if (!dmMsgs.has(m.id)) return;
     dmMsgs.set(m.id, { ...dmMsgs.get(m.id), read_at: m.read_at });
     paintDmReceipts();
-    dmList.querySelector('.rc-line .rc-sum')?.classList.add('pop');
+    dmList.querySelector('.rc-line .rc-sum')?.classList.add('rc-bump');
   }
   q('#ccDmForm').addEventListener('submit', async e => {
     e.preventDefault();

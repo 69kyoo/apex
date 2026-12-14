@@ -10,7 +10,7 @@ import { unlock, toast, chime, confetti, keyWatcher, consoleHello } from './eggs
 import { nameHtml, badgeOf, frameCls, bannerCls, bubbleCls, openShop, ownerCardHtml, isOwner } from './cosmetics.js';
 import { initEffects, transformOutgoing, EFFECTS } from './troll.js';
 import { levelChip, cardTierCls, cardTierStyle, cardLevelHtml, levelWatcher, openLadder } from './levels.js';
-import { mountDm } from './dm.js?v=7';
+import { mountDm } from './dm.js?v=8';
 import { parseImg, imgHtml, imgContent, previewText, sendImageFlow, wireImageInput } from './media.js';
 import { cropImage } from './cropper.js';
 import { mountNotifications, heartbeat, errorReporter } from './notify.js?v=4';

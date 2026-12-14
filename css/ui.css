@@ -146,7 +146,7 @@ body:not(.night) .msg .rc.seen{color:#16a3b0}
 body.night,.cc{--rc-ring:rgba(24,14,36,.95)}
 @media (hover:none){.rc-seen{cursor:pointer}}
 @media (prefers-reduced-motion:reduce){.rc-sd,.rc-d,.rc-pop,.rc-pr{transition:none!important;animation:none!important}}
-.rc.pop,.rc-sum.pop{animation:rcpop .35s var(--ui-pop)}
+.rc.rc-bump,.rc-sum.rc-bump{animation:rcpop .35s var(--ui-pop)}
 
 /* ---------- profil statisztika-kártyák ---------- */
 .pst{margin:10px 0 2px}

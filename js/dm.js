@@ -187,7 +187,7 @@ export function mountDm(ctx) {
   wireImageInput({ button: q('.dmp-form .att-btn'), paste: [input], onFile: sendImage });
 
   loadThreads();
-  api.dm.live(onDm, m => { if (msgById.has(m.id)) { msgById.set(m.id, { ...msgById.get(m.id), read_at: m.read_at }); paintTicks(); msgs.querySelector('.rc-line .rc-sum')?.classList.add('pop'); } });
+  api.dm.live(onDm, m => { if (msgById.has(m.id)) { msgById.set(m.id, { ...msgById.get(m.id), read_at: m.read_at }); paintTicks(); msgs.querySelector('.rc-line .rc-sum')?.classList.add('rc-bump'); } });
 
   return {
     isOpen: () => open,
