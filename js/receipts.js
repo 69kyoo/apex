@@ -13,6 +13,27 @@ import { esc } from './ui/fx.js';
 
 const hhmm = t => new Date(t).toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' });
 const whenFull = t => new Date(t).toLocaleString('hu-HU', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+// Ki látta: alapból rejtve, az üzenetre vitt egérrel (érintőn koppintásra) nyílik le,
+// a nevek egymás után, kis késleltetéssel úsznak be.
+const HUES = [168, 200, 262, 320, 24, 46, 140, 290];
+const hueOf = n => HUES[[...String(n)].reduce((a, c) => a + c.charCodeAt(0), 0) % HUES.length];
+function reveal(people, label = 'Látta') {
+  if (!people.length) return '';
+  const chips = people.slice(0, 12).map((p, i) => `<span class="rc-p" style="--i:${i};--h:${hueOf(p.name)}"><i aria-hidden="true">${esc(String(p.name || '?').trim().charAt(0).toUpperCase() || '?')}</i><b>${esc(p.name)}</b>${p.at ? `<small>${hhmm(p.at)}</small>` : ''}</span>`).join('');
+  const more = people.length > 12 ? `<span class="rc-p rc-more" style="--i:12">+${people.length - 12}</span>` : '';
+  return `<span class="rc-rev" role="note"><span class="rc-in"><span class="rc-lbl">${TICK2}${label}</span>${chips}${more}</span></span>`;
+}
+// érintős eszközön koppintásra nyit/zár
+if (typeof document !== 'undefined' && !window.__rcTap) {
+  window.__rcTap = true;
+  document.addEventListener('click', e => {
+    const t = e.target.closest?.('.rc, .rc-sum'); if (!t) return;
+    const host = t.closest('.msg, .cc-msg, .dmp-m'); if (!host) return;
+    document.querySelectorAll('.rc-open').forEach(x => { if (x !== host) x.classList.remove('rc-open'); });
+    host.classList.toggle('rc-open');
+  });
+}
 export const TICK1 = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 export const TICK2 = '<svg viewBox="0 0 20 16" aria-hidden="true"><path d="M1.5 8.5l3 3 7-7M7.5 11.5l1 1 8-8.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
@@ -71,16 +92,14 @@ export function channelReceipts({ api, me, nameOf, onChange, onRead }) {
   // pipa a saját üzenet mellé
   function html(channel, msgId) {
     const s = seen(channel, msgId);
-    const title = s.length ? `Látta: ${s.map(r => `${nameOf(r.user_id)} (${hhmm(r.read_at)})`).join(', ')}` : 'Elküldve';
-    return `<span class="rc ${s.length ? 'seen' : 'sent'}" title="${esc(title)}" aria-label="${esc(title)}">${s.length ? TICK2 : TICK1}</span>`;
+    const title = s.length ? `Látta ${s.length} ember` : 'Elküldve';
+    return `<span class="rc ${s.length ? 'seen' : 'sent'}" aria-label="${esc(title)}">${s.length ? TICK2 : TICK1}</span>${reveal(s.map(r => ({ name: nameOf(r.user_id), at: r.read_at })))}`;
   }
   // összefoglaló sor a legutolsó saját üzenet alá
   function summary(channel, msgId) {
     const s = seen(channel, msgId);
-    if (!s.length) return `<span class="rc-sum">${TICK1} Elküldve</span>`;
-    const names = s.map(r => nameOf(r.user_id));
-    const txt = names.length <= 3 ? names.join(', ') : `${names.slice(0, 2).join(', ')} és még ${names.length - 2}`;
-    return `<span class="rc-sum seen" title="${esc(s.map(r => `${nameOf(r.user_id)} · ${whenFull(r.read_at)}`).join('\n'))}">${TICK2} Látta: ${esc(txt)}</span>`;
+    if (!s.length) return `<span class="rc-sum" aria-label="Elküldve">${TICK1}</span>`;
+    return `<span class="rc-sum seen" aria-label="Látta ${s.length} ember">${TICK2}<span class="rc-n">${s.length}</span></span>${reveal(s.map(r => ({ name: nameOf(r.user_id), at: r.read_at })))}`;
   }
   return { load, seen, mark, html, summary };
 }
@@ -89,11 +108,11 @@ export function channelReceipts({ api, me, nameOf, onChange, onRead }) {
 export function dmTick(m) {
   if (!m) return '';
   const t = m.read_at ? `Látta: ${whenFull(m.read_at)}` : 'Elküldve';
-  return `<span class="rc ${m.read_at ? 'seen' : 'sent'}" title="${esc(t)}" aria-label="${esc(t)}">${m.read_at ? TICK2 : TICK1}</span>`;
+  return `<span class="rc ${m.read_at ? 'seen' : 'sent'}" aria-label="${esc(t)}">${m.read_at ? TICK2 : TICK1}</span>${m.read_at ? reveal([{ name: 'Látta', at: m.read_at }], 'Olvasva') : ''}`;
 }
 export function dmSummary(m) {
   if (!m) return '';
-  return m.read_at ? `<span class="rc-sum seen">${TICK2} Látta ${hhmm(m.read_at)}</span>` : `<span class="rc-sum">${TICK1} Elküldve</span>`;
+  return m.read_at ? `<span class="rc-sum seen" aria-label="Látta">${TICK2}</span>${reveal([{ name: 'Látta', at: m.read_at }], 'Olvasva')}` : `<span class="rc-sum" aria-label="Elküldve">${TICK1}</span>`;
 }
 
 /**

@@ -13,7 +13,7 @@ import { mountDm } from './dm.js';
 import { parseImg, imgHtml, imgContent, previewText, sendImageFlow, wireImageInput } from './media.js';
 import { cropImage } from './cropper.js';
 import { mountNotifications, heartbeat, errorReporter } from './notify.js';
-import { channelReceipts, watchBottom, reallyVisible, atBottom } from './receipts.js';
+import { channelReceipts, watchBottom, reallyVisible, atBottom } from './receipts.js?v=2';
 import { profileStats, openCompare } from './stats.js';
 import { miiInner, openMiiStudio } from './mii.js';
 
