@@ -8,20 +8,22 @@ import { payModal, transfersCard, checkInbox, freespinSection, freespinModal, st
 import { questSections, questWatcher, ACH } from './quests.js';
 import { mountChat } from './chat.js?v=11';
 import { mountBigWins, bigWinsSection } from './bigwins.js';
-import { mountSocial, openCosmShop, openTrollShop, openProfileEditor, avatarHtml } from './social.js?v=4';
+import { mountSocial, openCosmShop, openTrollShop, openProfileEditor, avatarHtml, showCard } from './social.js?v=5';
 import * as S from './settings.js';
 import { mountThemes } from './themes.js';
 import { mountVault3D } from './vault3d.js';
 import { openThemeGallery, themeTeaserHtml } from './themegallery.js';
 import { mountClaudeMonitor } from './claudemonitor.js';
-import { mountNotifications, heartbeat, errorReporter } from '../notify.js?v=3';
+import { mountNotifications, heartbeat, errorReporter } from '../notify.js?v=4';
 import { openCompare } from '../stats.js?v=2';
 import { getFxLevel, burst } from '../ui/fx.js';
 import { mountBacsi, bacsiSvg, animateBacsi, QUIPS as BQ } from './bacsi.js?v=4';
 import { mountBacsi3D, preload as preloadBacsi3D } from './bacsi3d.js?v=1';
 import * as voice from './voice.js?v=1';
+import { initCommunity, openHub, lobbyStrip, openGuestbook } from '../community/hub.js?v=1';
 
 const GAMES = {
+  asztal:    { title: 'Közös Blackjack', sub: 'Ülj le a többiekkel egy asztalhoz, és játsszatok egyszerre, élőben.', load: () => import('./games/bjtable.js?v=1') },
   battle:    { title: 'Case Battle',     sub: 'Nyiss ládákat a többiek ellen — aki a legtöbbet nyitja, mindent visz!', load: () => import('./games/battle.js') },
   coinflip:  { title: 'Coinflip',        sub: 'Fej vagy írás egy igazi 100 forintossal. Coin vagy tárgy a tét — a győztes visz mindent.', load: () => import('./games/coinflip.js') },
   upgrader:  { title: 'Upgrader',        sub: 'Tedd fel a coinod vagy tárgyaidat, és upgradeld valami nagyobbra!', load: () => import('./games/upgrader.js') },
@@ -39,6 +41,7 @@ const GAMES = {
 };
 
 const ART = {
+  asztal: `<svg viewBox="0 0 260 150"><defs><radialGradient id="bjtF" cx=".5" cy=".2" r=".9"><stop offset="0" stop-color="#1f8a5b"/><stop offset="1" stop-color="#0b3d27"/></radialGradient></defs><path d="M18 40 Q130 -6 242 40 L222 136 Q130 150 38 136Z" fill="url(#bjtF)" stroke="#c99a3c" stroke-width="5"/><path d="M48 58 Q130 26 212 58" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="1.6" stroke-dasharray="4 4"/>${[[62, 104, -14], [98, 114, -6], [134, 118, 2], [170, 114, 8], [204, 104, 14]].map(([x, y, r], i) => `<g transform="translate(${x} ${y}) rotate(${r})"><rect x="-11" y="-15" width="22" height="30" rx="3" fill="#f8f6ee" stroke="#16201c" stroke-width="1"/><text x="0" y="5" font-size="13" text-anchor="middle" fill="${i % 2 ? '#c0322a' : '#16201c'}" font-family="sans-serif">${['♠', '♥', '♣', '♦', '♠'][i]}</text><circle cy="22" r="6" fill="${['#ffc93c', '#ff5b6e', '#4fc3ff', '#c77dff', '#3ddc97'][i]}" stroke="#fff" stroke-width="1.5"/></g>`).join('')}<g transform="translate(130 46)"><rect x="-26" y="-16" width="22" height="30" rx="3" fill="#f8f6ee"/><text x="-15" y="4" font-size="13" text-anchor="middle" fill="#16201c" font-family="sans-serif">A</text><rect x="4" y="-16" width="22" height="30" rx="3" fill="#a8672b" stroke="#f8f6ee" stroke-width="2"/></g></svg>`,
   battle: `<svg viewBox="0 0 260 150"><g transform="translate(70 80)"><rect x="-34" y="-20" width="68" height="48" rx="8" fill="#e8344e"/><rect x="-38" y="-30" width="76" height="16" rx="6" fill="#ff6b84"/><rect x="-5" y="-30" width="10" height="58" fill="#ffe27a"/><animateTransform attributeName="transform" type="translate" values="70 80;70 74;70 80" dur="1.6s" repeatCount="indefinite"/></g><text x="130" y="88" text-anchor="middle" font-family="Outfit" font-weight="900" font-size="26" fill="#ffc93c">VS</text><g transform="translate(190 80)"><rect x="-34" y="-20" width="68" height="48" rx="8" fill="#1fa463"/><rect x="-38" y="-30" width="76" height="16" rx="6" fill="#3ef08a"/><rect x="-5" y="-30" width="10" height="58" fill="#ffe27a"/><animateTransform attributeName="transform" type="translate" values="190 80;190 74;190 80" dur="1.6s" begin=".8s" repeatCount="indefinite"/></g><text x="40" y="36" font-size="22">❄</text><text x="210" y="138" font-size="20">🎁</text></svg>`,
   coinflip: `<svg viewBox="0 0 260 150"><defs><radialGradient id="cfg" cx=".4" cy=".35"><stop offset="0" stop-color="#fff0b8"/><stop offset=".55" stop-color="#e2b54a"/><stop offset=".62" stop-color="#a87a1e"/><stop offset=".64" stop-color="#e3e7ec"/><stop offset="1" stop-color="#8a9099"/></radialGradient></defs><ellipse cx="130" cy="134" rx="40" ry="6" fill="rgba(0,0,0,.35)"/><g transform="translate(130 70)"><ellipse rx="46" ry="46" fill="url(#cfg)"><animate attributeName="ry" values="46;4;46;4;46" dur="1.4s" repeatCount="indefinite"/></ellipse><animateTransform attributeName="transform" type="translate" values="130 78;130 40;130 78" dur="1.4s" repeatCount="indefinite"/></g><text x="34" y="60" font-family="Outfit" font-weight="900" font-size="18" fill="#ffe27a">FEJ</text><text x="186" y="60" font-family="Outfit" font-weight="900" font-size="18" fill="#7dffcf">ÍRÁS</text></svg>`,
   upgrader: `<svg viewBox="0 0 260 150"><g transform="translate(130 76)"><circle r="56" fill="#140b2e" stroke="rgba(255,79,109,.35)" stroke-width="12"/><circle r="56" fill="none" stroke="#3ef0c8" stroke-width="12" stroke-dasharray="120 400" transform="rotate(-90)"/><g><animateTransform attributeName="transform" type="rotate" values="0;700;720" keyTimes="0;.8;1" dur="3.2s" repeatCount="indefinite"/><path d="M0 -66 l7 18 -7 -4 -7 4z" fill="#ffc93c"/></g><text y="9" text-anchor="middle" fill="#fff" font-family="Outfit" font-weight="900" font-size="24">32%</text></g><text x="28" y="56" font-size="30">🎅</text><text x="200" y="56" font-size="30">🎁</text><text x="30" y="128" font-size="22">❄</text><text x="208" y="130" font-size="22">❄</text></svg>`,
@@ -76,6 +79,8 @@ const notes = mountNotifications({
     if (k === 'ch' && v === 'kaszino') { chat.openPub(); return true; }
     if (k === 'casino') { if (location.hash) location.hash = ''; else { await refresh(); renderLobby(); } return true; }
     if (k === 'avatar') { openCosmShop(); return true; }
+    if (k === 'gb') { openGuestbook(v); return true; }
+    if (k === 'cm') { openHub('home'); return true; }
     return false;
   },
 });
@@ -203,6 +208,9 @@ const openPay = to => payModal({ me, to, onDone: async () => { await refresh(); 
 $('#payBtn').addEventListener('click', () => openPay());
 mountBigWins({ me });
 mountSocial({ me, openPay, openDm: id => chat.openDm(id), getOnline: () => online, onProfile: () => room.retrack() });
+// Közösségi tér (033): heti cél, jackpot, verseny, csapatok, aukció, szülinap, bemutató
+initCommunity({ api, me, skin: 'casino', toast: (h, k) => toast(h, k || '', 4200), setBalance: v => setBalance(v), showCard, goTable: () => { location.hash = 'asztal'; } });
+document.querySelectorAll('[data-cm-open]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); openHub(b.dataset.cmOpen || 'home'); }));
 document.querySelectorAll('[data-shop]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); b.dataset.shop === 'troll' ? openTrollShop() : b.dataset.shop === 'profile' ? openProfileEditor() : openCosmShop(); }));
 function openSpin(kind) {
   if (!state?.freespins) return;
@@ -214,12 +222,12 @@ $('#fsBtn').addEventListener('click', () => {
 });
 
 // ---------------------------------------------------------------- lobbi
-const GAME_LABEL = { battle: 'Case Battle', case: 'Ládanyitás', coinflip: 'Coinflip', upgrader: 'Upgrader', trade: 'Csere', plinko: 'Vagyon-Plinko', wheel: 'Káosz Kerék', crash: 'Kassza Crash', avia: 'Jacht Pilóta', roulette: 'Közös Rulett', blackjack: 'Blackjack', mines: 'Aknamező', stocks: 'Seszták Tőzsde', chicken: 'Csirke a sztrádán', slot: 'Arany Hetes', heist: 'Kasszafúró', daily: 'Napi bónusz', admin: 'Admin jóváírás', gift: 'Ajándék', freespin: 'Ingyen pörgetés', pay_in: 'Kapott utalás', pay_out: 'Küldött utalás', troll: 'Troll bolt', cosm: 'Kozmetika bolt', levelup: 'Szintlépés jutalom', quest: 'Küldetés jutalom', ach: 'Achievement jutalom', vault: 'Seszták-páncélterem' };
+const GAME_LABEL = { asztal: 'Közös Blackjack', bjtable: 'Közös Blackjack', battle: 'Case Battle', case: 'Ládanyitás', coinflip: 'Coinflip', upgrader: 'Upgrader', trade: 'Csere', plinko: 'Vagyon-Plinko', wheel: 'Káosz Kerék', crash: 'Kassza Crash', avia: 'Jacht Pilóta', roulette: 'Közös Rulett', blackjack: 'Blackjack', mines: 'Aknamező', stocks: 'Seszták Tőzsde', chicken: 'Csirke a sztrádán', slot: 'Arany Hetes', heist: 'Kasszafúró', daily: 'Napi bónusz', admin: 'Admin jóváírás', gift: 'Ajándék', freespin: 'Ingyen pörgetés', pay_in: 'Kapott utalás', pay_out: 'Küldött utalás', troll: 'Troll bolt', cosm: 'Kozmetika bolt', levelup: 'Szintlépés jutalom', quest: 'Küldetés jutalom', ach: 'Achievement jutalom', vault: 'Seszták-páncélterem' };
 const ago = iso => { const s = (Date.now() - new Date(iso)) / 1000; return s < 60 ? 'most' : s < 3600 ? `${Math.floor(s / 60)} perce` : s < 86400 ? `${Math.floor(s / 3600)} órája` : new Date(iso).toLocaleDateString('hu-HU'); };
 
-const GAME_COLOR = { battle: '#e8344e', coinflip: '#ffc93c', upgrader: '#ff4f6d', plinko: '#ff4fa3', wheel: '#ffc93c', crash: '#3ef0c8', avia: '#4fc3ff', roulette: '#ff5b6e', blackjack: '#c77dff', mines: '#3ef0c8', stocks: '#b6f24a', chicken: '#ff8a3d', slot: '#ffc93c', heist: '#4fc3ff' };
-const GAME_TAG = { battle: '<span class="tag new">ÚJ ⚔️</span>', coinflip: '<span class="tag new">ÚJ 🪙</span>', upgrader: '<span class="tag hot">HOT 🎄</span>', plinko: '<span class="tag hot">HOT</span>', mines: '<span class="tag new">ÚJ</span>', stocks: '<span class="tag new">ÚJ</span>', chicken: '<span class="tag new">ÚJ</span>', slot: '<span class="tag new">ÚJ</span>', heist: '<span class="tag new">ÚJ</span>' };
-const GAME_ON = { battle: 'a Case Battle-ben', coinflip: 'a Coinflipen', upgrader: 'az Upgraderen', plinko: 'a Vagyon-Plinkón', wheel: 'a Káosz Keréken', crash: 'a Kassza Crashen', avia: 'a Jacht Pilótán', roulette: 'a Közös Ruletten', blackjack: 'a Blackjacken', mines: 'az Aknamezőn', stocks: 'a Seszták Tőzsdén', chicken: 'a sztrádán', slot: 'az Arany Hetesen', heist: 'a Kasszafúrón' };
+const GAME_COLOR = { asztal: '#3ddc97', battle: '#e8344e', coinflip: '#ffc93c', upgrader: '#ff4f6d', plinko: '#ff4fa3', wheel: '#ffc93c', crash: '#3ef0c8', avia: '#4fc3ff', roulette: '#ff5b6e', blackjack: '#c77dff', mines: '#3ef0c8', stocks: '#b6f24a', chicken: '#ff8a3d', slot: '#ffc93c', heist: '#4fc3ff' };
+const GAME_TAG = { asztal: '<span class="tag new">ÚJ 👥 ÉLŐ</span>', battle: '<span class="tag new">ÚJ ⚔️</span>', coinflip: '<span class="tag new">ÚJ 🪙</span>', upgrader: '<span class="tag hot">HOT 🎄</span>', plinko: '<span class="tag hot">HOT</span>', mines: '<span class="tag new">ÚJ</span>', stocks: '<span class="tag new">ÚJ</span>', chicken: '<span class="tag new">ÚJ</span>', slot: '<span class="tag new">ÚJ</span>', heist: '<span class="tag new">ÚJ</span>' };
+const GAME_ON = { asztal: 'a Közös Blackjacken', bjtable: 'a Közös Blackjacken', battle: 'a Case Battle-ben', coinflip: 'a Coinflipen', upgrader: 'az Upgraderen', plinko: 'a Vagyon-Plinkón', wheel: 'a Káosz Keréken', crash: 'a Kassza Crashen', avia: 'a Jacht Pilótán', roulette: 'a Közös Ruletten', blackjack: 'a Blackjacken', mines: 'az Aknamezőn', stocks: 'a Seszták Tőzsdén', chicken: 'a sztrádán', slot: 'az Arany Hetesen', heist: 'a Kasszafúrón' };
 const winName = w => `<span class="ulink" data-uname="${esc(w.username || '')}">${esc(w.display_name || w.username || 'Valaki')}</span>`;
 // a kassza-kártya "Legutóbb nyert" sora
 let lastWinKey = '', lastWinTimer = 0;
@@ -390,6 +398,7 @@ async function renderLobby() {
     <section class="games" aria-label="Játékok">
       ${Object.entries(GAMES).map(([id, g]) => `<button class="chip" data-game="${id}" style="--gc:${GAME_COLOR[id]}">${GAME_TAG[id] || ''}<span class="art">${ART[id]}</span><span class="txt"><b>${g.title}</b><span>${g.sub}</span></span></button>`).join('')}
     </section>
+    <section class="cm-strip" id="cmStrip" aria-label="Közösség: heti cél, jackpot, heti verseny"></section>
     <section class="hero">
       <div>
         <span class="live"><i></i>${pr ? `${tier.icon} ${tier.name} rang · ${pr.level}. szint` : 'Seszták bácsi már ideges'}</span>
@@ -450,6 +459,7 @@ async function renderLobby() {
   bigWinsSection($('#bwSec'));
   startCountdowns(async () => { await refresh(); if (!unmount) renderLobby(); });
   transfersCard($('#trCard'), { me, onPay: () => openPay() });
+  lobbyStrip($('#cmStrip'));
   magnet(view);
   view.querySelector('[data-jump2]')?.addEventListener('click', e => { e.preventDefault(); $('#jatekok').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   view.querySelector('[data-shop2]')?.addEventListener('click', e => { e.preventDefault(); openCosmShop(); });
@@ -539,6 +549,8 @@ if (qs.has('chat')) chat.openPub();
 if (qs.get('dm')) chat.openDm(qs.get('dm'));
 if (qs.has('compare')) openCompare({ api, me, toast, target: qs.get('compare') || null, skin: 'casino' });
 if (qs.has('themes')) openThemeGallery();
+if (qs.has('cm')) openHub(qs.get('cm') || 'home');
+if (qs.get('gb')) openGuestbook(qs.get('gb'));
 if (S.get('chatAuto') && !qs.has('chat') && !qs.get('dm')) chat.openPub({ focus: false });
 if (payTo) openPay(payTo);
 else if (state?.daily_ready) { await sleep(500); dailyModal(); }

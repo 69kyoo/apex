@@ -8,7 +8,7 @@ import { api, huError } from '../backend.js';
 import { createScene } from './scene.js';
 import { holdToConfirm, countUp, burst, esc, fmtN, ago, elastic } from '../ui/fx.js';
 import { GAME_LABEL } from '../stats.js?v=2';
-import { mountNotifications } from '../notify.js?v=3';
+import { mountNotifications } from '../notify.js?v=4';
 
 const $ = (s, el = document) => el.querySelector(s);
 const sleep = ms => new Promise(r => setTimeout(r, ms));

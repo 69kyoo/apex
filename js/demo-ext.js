@@ -5,12 +5,13 @@
 //  adatbázisban dől el. Ugyanazokat a szabályokat követi.
 // =====================================================================
 const CZ = 'apex-casino-demo';
-const GAMES = ['plinko', 'roulette', 'wheel', 'crash', 'avia', 'blackjack', 'mines', 'stocks', 'chicken', 'slot', 'heist'];
+const GAMES = ['plinko', 'roulette', 'wheel', 'crash', 'avia', 'blackjack', 'mines', 'stocks', 'chicken', 'slot', 'heist', 'bjtable'];
 const isGame = g => GAMES.includes(g);
 const cz = () => { try { return JSON.parse(localStorage.getItem(CZ)) || {}; } catch { return {}; } };
 const czSave = d => localStorage.setItem(CZ, JSON.stringify(d));
 const now = () => new Date().toISOString();
 import { invRpc, migrateOwned } from './inv-demo.js';
+import { cmRpc, cmAfterRounds } from './community/demo.js?v=1';
 import { WEAPON_ITEMS } from './avatar3d/arsenal.js';
 const fail = m => { throw new Error(m); };
 const pv = c => String(c || '').startsWith('[img]') ? (c.includes('\n') ? '📷 ' + c.split('\n')[1].slice(0, 100) : '📷 Kép') : String(c || '').replace(/\s+/g, ' ').trim().slice(0, 140);
@@ -152,6 +153,7 @@ const API = {
     if (g.max_bet && bet > g.max_bet) fail(`Ennél a játéknál a maximális tét ${g.max_bet} coin.`);
   },
   afterCasino(fn, args) {
+    { const db = C.load(); cmAfterRounds({ db, x: X(db), cz, czSave }); C.save(db); }
     if (fn === 'casino_pay') { const db = C.load(); notify(db, args.p_to, 'pay', 'casino', `🪙 ${uname(db, C.meId())} coint küldött neked`, `${Number(args.p_amount).toLocaleString('hu-HU')} coin${args.p_note ? ` · „${args.p_note}”` : ''}`, 'casino', C.meId()); C.save(db); }
   },
   async rpc(fn, a = {}) {
@@ -283,6 +285,7 @@ const API = {
       case 'av3d_get': return out(db.users.filter(u => (a.p_ids || []).includes(u.id)).map(u => ({ id: u.id, username: u.username, display_name: u.display_name || null, color: u.color, owner: isOwnerU(u), av: u.av3d || AV3D_DEFAULT() })));
       case 'is_admin': return isAdmin(db);
     }
+    if (/^(cm_|bjt_)/.test(fn)) { const r = cmRpc(fn, a, { db, x, me, cz, czSave, isAdmin, notify, seedBots, deco: C.deco }); if (r !== undefined) { C.save(db); return r; } }
     if (/^(inv_|gift_|upg_|trade_|case_|battle_|cf_)/.test(fn)) { migrateOwned(x); const r = invRpc(fn, a, { db, x, me, cz, czSave, AV3D, isAdmin }); if (r !== undefined) { C.save(db); return r; } }
     fail(`Ismeretlen függvény (demó): ${fn}`);
   },

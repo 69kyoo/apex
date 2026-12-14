@@ -1,0 +1,352 @@
+/* =====================================================================
+   Közösségi tér (033) – közös stílus az Apexnek és a kaszinónak.
+   Saját sötét üveg-panel, hogy mindkét oldalon ugyanúgy nézzen ki.
+   ===================================================================== */
+.cm-ov,.cm-tour{--cm-bg:#10151d;--cm-card:#161d28;--cm-line:rgba(255,255,255,.09);--cm-ink:#eef2f7;--cm-mut:#9aa6b6;--cm-gold:#ffc93c;--cm-green:#3ddc97;--cm-red:#ff5b6e;--cm-blue:#4fc3ff;
+  font-family:"Plus Jakarta Sans","IBM Plex Sans",system-ui,sans-serif;color:var(--cm-ink)}
+.cm-ov{position:fixed;inset:0;z-index:9000;display:grid;place-items:center;padding:18px;background:rgba(5,8,12,.62);backdrop-filter:blur(6px);opacity:0;transition:opacity .2s}
+.cm-ov.in{opacity:1}
+.cm-box{position:relative;width:min(1080px,100%);max-height:calc(100vh - 36px);display:flex;flex-direction:column;border-radius:20px;background:radial-gradient(120% 60% at 0% 0%,rgba(255,201,60,.09),transparent 60%),radial-gradient(90% 60% at 100% 0%,rgba(79,195,255,.08),transparent 55%),var(--cm-bg);box-shadow:0 30px 80px rgba(0,0,0,.55),inset 0 0 0 1px var(--cm-line);transform:translateY(12px) scale(.985);transition:transform .25s cubic-bezier(.2,.9,.3,1.2)}
+.cm-ov.in .cm-box{transform:none}
+.cm-box.cm-gbox{width:min(620px,100%)}
+.cm-box.cm-cel{width:min(480px,100%)}
+.cm-x{position:absolute;right:12px;top:12px;z-index:2;width:34px;height:34px;border:0;border-radius:50%;background:rgba(255,255,255,.07);color:var(--cm-ink);font-size:15px;cursor:pointer}
+.cm-x:hover{background:rgba(255,255,255,.16)}
+.cm-hd{padding:20px 60px 6px 24px}
+.cm-hd h2{margin:0;font:800 24px/1.15 "Outfit","Chakra Petch",system-ui,sans-serif;letter-spacing:-.01em}
+.cm-hd p{margin:4px 0 0;color:var(--cm-mut);font-size:13.5px}
+.cm-tabs{display:flex;gap:6px;padding:12px 20px 12px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--cm-line)}
+.cm-tabs button{flex:none;display:flex;align-items:center;gap:7px;padding:8px 13px;border:0;border-radius:999px;background:rgba(255,255,255,.05);color:var(--cm-mut);font:700 13px "Outfit",system-ui,sans-serif;cursor:pointer;transition:background .15s,color .15s}
+.cm-tabs button:hover{background:rgba(255,255,255,.1);color:var(--cm-ink)}
+.cm-tabs button.on{background:linear-gradient(135deg,#ffd36b,#f0a92c);color:#2a1a00;box-shadow:0 4px 14px rgba(255,180,40,.3)}
+.cm-body{padding:16px 20px 22px;overflow:auto;display:grid;gap:14px;align-content:start}
+.cm-gbox .cm-body,.cm-gbox>.cm-gb{padding:0 20px}
+.cm-grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.cm-grid2.wide-l{grid-template-columns:1.3fr 1fr}
+.cm-grid2.wide-r{grid-template-columns:1.3fr 1fr}
+@media (max-width:820px){.cm-grid2,.cm-grid2.wide-l,.cm-grid2.wide-r{grid-template-columns:1fr}}
+.cm-card{background:var(--cm-card);border-radius:16px;padding:16px 18px;box-shadow:inset 0 0 0 1px var(--cm-line);min-width:0}
+.cm-card h3{margin:0 0 8px;font:800 17px/1.25 "Outfit",system-ui,sans-serif;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+.cm-card h3 small{font:500 12px "Plus Jakarta Sans",system-ui,sans-serif;color:var(--cm-mut)}
+.cm-card h4{margin:14px 0 6px;font:700 13px "Outfit",system-ui,sans-serif;color:var(--cm-mut);text-transform:uppercase;letter-spacing:.06em}
+.cm-sub{margin:0 0 10px;color:#c3ccd8;font-size:13.5px;line-height:1.5}
+.cm-meta{display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 0;color:var(--cm-mut);font-size:12.5px}
+.cm-meta b{color:var(--cm-ink)}
+.cm-note{color:var(--cm-mut);font-size:12.5px;margin:8px 0 0}
+.cm-ok{color:var(--cm-green);font-weight:600;margin:10px 0 0}
+.cm-err{color:var(--cm-red);font-weight:600}
+.cm-load,.cm-empty{color:var(--cm-mut);font-size:13px;margin:8px 0}
+.pos{color:var(--cm-green)!important}.neg{color:var(--cm-red)!important}
+.cm-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 16px;border:0;border-radius:11px;background:rgba(255,255,255,.1);color:var(--cm-ink);font:700 13.5px "Outfit",system-ui,sans-serif;cursor:pointer;transition:transform .12s,filter .15s,background .15s;white-space:nowrap}
+.cm-btn:hover{background:rgba(255,255,255,.17)}
+.cm-btn:active{transform:scale(.97)}
+.cm-btn:disabled{opacity:.5;cursor:default}
+.cm-btn.gold{background:linear-gradient(135deg,#ffd76e,#f2a52a);color:#2a1a00;box-shadow:0 6px 18px rgba(255,170,30,.28)}
+.cm-btn.gold:hover{filter:brightness(1.07)}
+.cm-btn.sm{padding:6px 11px;font-size:12.5px;border-radius:9px}
+.cm-btn.big{padding:13px 22px;font-size:16px;border-radius:14px}
+.cm-goal .cm-btn,.cm-tour .cm-btn,.cm-bdform .cm-btn.gold{margin-top:10px}
+.cm-link{border:0;background:none;color:var(--cm-mut);font-size:12.5px;cursor:pointer;padding:4px;margin-top:6px}
+.cm-link:hover{color:var(--cm-red)}
+.cm-u{cursor:pointer}
+.cm-u:hover{text-decoration:underline}
+.cm-av{flex:none;width:24px;height:24px;border-radius:50%;object-fit:cover;display:inline-grid;place-items:center;font:700 11px/1 "Outfit",system-ui,sans-serif;color:#fff;font-style:normal;vertical-align:middle}
+/* haladásjelző */
+.cm-bar{position:relative;display:block;height:10px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+.cm-bar i{position:absolute;inset:0 auto 0 0;border-radius:inherit;background:linear-gradient(90deg,#3ddc97,#ffc93c);box-shadow:0 0 14px rgba(255,201,60,.4);transition:width .8s cubic-bezier(.2,.9,.3,1)}
+.cm-bar.big{height:26px;margin:10px 0 6px}
+.cm-bar span{position:absolute;inset:0;display:grid;place-items:center;font:800 13px "Outfit",system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7)}
+/* listák */
+.cm-mini,.cm-list{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}
+.cm-mini li,.cm-list li{display:flex;align-items:center;gap:8px;font-size:13px}
+.cm-mini li span,.cm-list li span{margin-left:auto;color:var(--cm-mut);font-variant-numeric:tabular-nums}
+.cm-mini{counter-reset:n}
+.cm-mini li::before{counter-increment:n;content:counter(n) ".";width:18px;color:var(--cm-mut);font-size:12px}
+.cm-ic{font-size:18px}
+/* jackpot */
+.cm-jp{background:radial-gradient(120% 90% at 50% 0%,rgba(255,201,60,.18),transparent 65%),var(--cm-card);text-align:center}
+.cm-jp h3{justify-content:center}
+.cm-jp-n{display:block;font:900 clamp(34px,5vw,50px)/1 "Outfit",system-ui,sans-serif;color:var(--cm-gold);text-shadow:0 0 28px rgba(255,201,60,.45);font-variant-numeric:tabular-nums;margin:6px 0 2px;animation:cmGlow 2.4s ease-in-out infinite}
+.cm-jp small{display:block;color:var(--cm-mut);margin-bottom:10px}
+.cm-jp .cm-meta{justify-content:center}
+@keyframes cmGlow{50%{text-shadow:0 0 44px rgba(255,201,60,.75)}}
+/* születésnap */
+.cm-party{margin:0 0 8px;padding:10px 12px;border-radius:12px;background:linear-gradient(135deg,rgba(255,91,110,.18),rgba(199,125,255,.18));font-weight:600}
+.cm-bdform{margin-top:12px;display:grid;gap:6px}
+.cm-bdform label{font-weight:700;font-size:13px}
+.cm-bdform label small{font-weight:500;color:var(--cm-mut)}
+.cm-row{display:flex;gap:8px;flex-wrap:wrap}
+.cm-ov select,.cm-ov input:not([type=radio]):not([type=color]),.cm-ov textarea{min-width:0;padding:9px 11px;border-radius:10px;border:1px solid var(--cm-line);background:#0c1118;color:var(--cm-ink);font:500 13.5px "Plus Jakarta Sans",system-ui,sans-serif}
+.cm-ov select:focus,.cm-ov input:focus,.cm-ov textarea:focus{outline:2px solid rgba(255,201,60,.6);outline-offset:1px}
+.cm-ov input[type=color]{width:52px;height:36px;padding:2px;border-radius:10px;border:1px solid var(--cm-line);background:#0c1118;vertical-align:middle;margin-left:8px}
+/* hírfolyam */
+.cm-feedc{max-height:440px;display:flex;flex-direction:column}
+.cm-feed{list-style:none;margin:0;padding:0 4px 0 0;overflow:auto;display:grid;gap:2px}
+.cm-feed li{display:grid;grid-template-columns:30px 1fr auto;align-items:start;gap:8px;padding:8px 6px;border-radius:10px;font-size:13px;line-height:1.45}
+.cm-feed li:hover{background:rgba(255,255,255,.04)}
+.cm-feed p{margin:0}
+.cm-fi{display:grid;place-items:center;width:28px;height:28px;border-radius:9px;background:rgba(255,255,255,.06);font-size:15px}
+.cm-feed time{color:var(--cm-mut);font-size:11.5px;white-space:nowrap;padding-top:2px}
+/* verseny */
+.cm-prizes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:6px 0 10px}
+.cm-prizes div{text-align:center;padding:12px 8px;border-radius:14px;background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 1px var(--cm-line)}
+.cm-prizes .p1{background:linear-gradient(160deg,rgba(255,201,60,.22),rgba(255,201,60,.04));box-shadow:inset 0 0 0 1px rgba(255,201,60,.4)}
+.cm-prizes span{font-size:26px;display:block}
+.cm-prizes b{font:900 20px "Outfit",system-ui,sans-serif;display:block}
+.cm-prizes small{color:var(--cm-mut)}
+.cm-tbl{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.cm-tbl th{text-align:left;color:var(--cm-mut);font:700 11.5px "Outfit",system-ui,sans-serif;text-transform:uppercase;letter-spacing:.05em;padding:6px 8px;border-bottom:1px solid var(--cm-line)}
+.cm-tbl td{padding:7px 8px;border-bottom:1px solid rgba(255,255,255,.04)}
+.cm-tbl td:first-child{width:34px}
+.cm-tbl td .cm-av{margin-right:7px}
+.cm-tbl tr.me td{background:rgba(255,201,60,.08)}
+.cm-podium{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.cm-podium li{display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:12px;background:rgba(255,255,255,.04)}
+.cm-podium li span{margin-left:auto;font-weight:700}
+.cm-podium li em{color:var(--cm-green);font-size:11.5px;font-style:normal}
+/* csapatok */
+.cm-teams{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.cm-teams li{display:grid;grid-template-columns:30px 40px 1fr auto auto;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:linear-gradient(90deg,color-mix(in srgb,var(--tc) 22%,transparent),transparent 70%),rgba(255,255,255,.03);box-shadow:inset 3px 0 0 var(--tc)}
+.cm-teams li.mine{box-shadow:inset 3px 0 0 var(--tc),inset 0 0 0 1px rgba(255,201,60,.45)}
+.cm-tm-rank{font:800 14px "Outfit",system-ui,sans-serif;text-align:center}
+.cm-tm-flag{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:color-mix(in srgb,var(--tc) 35%,#0c1118);font-size:20px}
+.cm-tm-info{min-width:0}
+.cm-tm-info b{display:block;font:800 15px "Outfit",system-ui,sans-serif}
+.cm-tm-info small{color:var(--cm-mut);font-size:12px}
+.cm-tm-score{text-align:right}
+.cm-tm-score b{display:block;font:900 18px "Outfit",system-ui,sans-serif}
+.cm-tm-score small{color:var(--cm-mut);font-size:11px}
+.cm-tm-n{color:var(--cm-mut);font-size:12px}
+@media (max-width:560px){.cm-teams li{grid-template-columns:26px 34px 1fr auto}.cm-teams li>.cm-btn,.cm-teams li>.cm-tm-n{grid-column:3/-1;justify-self:start}}
+.cm-newteam{display:grid;gap:10px}
+.cm-newteam>label{display:grid;gap:5px;font-weight:700;font-size:13px}
+.cm-emos{display:flex;flex-wrap:wrap;gap:6px}
+.cm-emos label{cursor:pointer}
+.cm-emos input{position:absolute;opacity:0;pointer-events:none}
+.cm-emos span{display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:rgba(255,255,255,.06);font-size:19px;transition:transform .12s}
+.cm-emos input:checked+span{background:rgba(255,201,60,.25);box-shadow:inset 0 0 0 2px var(--cm-gold);transform:scale(1.08)}
+.cm-tchat{display:flex;flex-direction:column;min-height:420px;box-shadow:inset 0 3px 0 var(--tc),inset 0 0 0 1px var(--cm-line)}
+.cm-tmsgs{flex:1;min-height:260px;max-height:46vh;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:6px 2px}
+.cm-tm{display:flex;gap:8px;align-items:flex-start;max-width:85%}
+.cm-tm>div{background:rgba(255,255,255,.06);padding:7px 11px;border-radius:4px 12px 12px 12px}
+.cm-tm b{font-size:12px}
+.cm-tm p{margin:2px 0 0;font-size:13.5px;white-space:pre-wrap;word-break:break-word}
+.cm-tm time{display:block;font-size:10.5px;color:var(--cm-mut);margin-top:2px}
+.cm-tm.mine{align-self:flex-end;flex-direction:row-reverse}
+.cm-tm.mine>div{background:#2c7a4b;border-radius:12px 4px 12px 12px}
+.cm-tm.mine time{color:rgba(255,255,255,.7)}
+.cm-tsys{align-self:center;margin:2px 0;color:var(--cm-mut);font-size:12px}
+.cm-tform{display:flex;gap:8px;margin-top:8px}
+.cm-tform input{flex:1}
+/* aukció, ritkaságok */
+.cm-auction{background:radial-gradient(100% 120% at 0% 0%,rgba(199,125,255,.16),transparent 60%),var(--cm-card)}
+.cm-au-item{display:flex;gap:16px;align-items:center}
+.cm-au-ic{flex:none;display:grid;place-items:center;width:88px;height:88px;border-radius:24px;font-size:52px;background:radial-gradient(circle at 50% 40%,rgba(255,255,255,.18),rgba(199,125,255,.15) 60%,transparent);box-shadow:0 0 40px rgba(199,125,255,.35),inset 0 0 0 1px rgba(255,255,255,.12);animation:cmFloat 3s ease-in-out infinite}
+@keyframes cmFloat{50%{transform:translateY(-5px) rotate(-3deg)}}
+.cm-au-item small{color:#d9b8ff;font:800 11px "Outfit",system-ui,sans-serif;letter-spacing:.08em}
+.cm-au-item h3{font-size:22px;margin:2px 0 4px}
+.cm-au-state{display:grid;grid-template-columns:1fr auto;gap:12px;margin:12px 0;padding:12px 14px;border-radius:14px;background:rgba(0,0,0,.25)}
+.cm-au-state small{display:block;color:var(--cm-mut);font-size:11.5px}
+.cm-au-state b{display:block;font:900 24px "Outfit",system-ui,sans-serif;color:var(--cm-gold);font-variant-numeric:tabular-nums}
+.cm-au-state span{font-size:12.5px;color:var(--cm-mut)}
+.cm-au-state>div:last-child{text-align:right}
+.cm-bid{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.cm-bid input{width:160px}
+.cm-bid small{color:var(--cm-mut);font-size:12px}
+.cm-rares{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.cm-rare{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;padding:14px 10px 12px;border-radius:14px;background:rgba(255,255,255,.035);box-shadow:inset 0 0 0 1px var(--cm-line);transition:transform .15s}
+.cm-rare:hover{transform:translateY(-2px)}
+.cm-rare.own{background:linear-gradient(160deg,rgba(61,220,151,.14),rgba(61,220,151,.02));box-shadow:inset 0 0 0 1px rgba(61,220,151,.4)}
+.cm-rare.auc{opacity:.75}
+.cm-rare-ic{font-size:38px;filter:drop-shadow(0 6px 10px rgba(0,0,0,.4))}
+.cm-rare b{font:800 14px "Outfit",system-ui,sans-serif}
+.cm-rare small{color:var(--cm-mut);font-size:11.5px;line-height:1.35;flex:1}
+.cm-rare em{font-size:11px;color:#8090a4;font-style:normal}
+.cm-tag{display:inline-block;margin-top:4px;padding:4px 9px;border-radius:99px;background:rgba(255,255,255,.08);font-size:11.5px;font-weight:700}
+.cm-tag.ok{background:rgba(61,220,151,.2);color:var(--cm-green)}
+/* hírességek fala */
+.cm-fform{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.cm-fform input[name=t]{flex:1 1 260px}
+.cm-fform input[name=a]{width:130px}
+.cm-wall{columns:3 240px;column-gap:12px}
+.cm-fame{position:relative;break-inside:avoid;margin:0 0 12px;padding:14px 16px 12px;border-radius:16px;background:linear-gradient(160deg,rgba(255,201,60,.12),rgba(255,91,110,.06));box-shadow:inset 0 0 0 1px rgba(255,201,60,.25)}
+.cm-fame blockquote{margin:0 0 10px;font:800 calc(15px*var(--s,1))/1.3 "Outfit",system-ui,sans-serif;word-break:break-word}
+.cm-fame figcaption{display:flex;align-items:center;gap:6px;font-size:12.5px;flex-wrap:wrap}
+.cm-fame figcaption span{color:var(--cm-mut);font-size:11.5px;width:100%}
+.cm-crown{position:absolute;top:-12px;right:10px;font-size:24px;font-style:normal;filter:drop-shadow(0 3px 6px rgba(0,0,0,.5))}
+/* statisztika */
+.cm-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+@media (max-width:720px){.cm-kpis{grid-template-columns:repeat(2,1fr)}}
+.cm-kpis div{padding:11px 13px;border-radius:13px;background:rgba(255,255,255,.04)}
+.cm-kpis small{display:block;color:var(--cm-mut);font-size:11.5px}
+.cm-kpis b{display:block;font:900 22px "Outfit",system-ui,sans-serif;font-variant-numeric:tabular-nums;margin-top:2px}
+.cm-kpis b.sm{font-size:16px}
+.cm-kpis span{font-size:11.5px;color:var(--cm-mut)}
+.cm-chart{width:100%;height:auto;display:block}
+.cm-chart .ax{stroke:rgba(255,255,255,.18);stroke-width:1}
+.cm-chart rect.up{fill:#3ddc97}.cm-chart rect.dn{fill:#ff5b6e}
+.cm-chart rect:hover{opacity:.75}
+.cm-chart .cum{fill:none;stroke:#ffc93c;stroke-width:2.2;stroke-linejoin:round}
+.cm-chart .lb{fill:var(--cm-mut);font:600 11px "Plus Jakarta Sans",system-ui,sans-serif}
+.cm-hours{display:grid;grid-template-columns:repeat(24,1fr);align-items:end;gap:3px;height:130px;padding-bottom:16px}
+.cm-hours i{position:relative;height:var(--h);min-height:2px;border-radius:4px 4px 1px 1px;background:linear-gradient(#4fc3ff,#3d7bff)}
+.cm-hours span{position:absolute;bottom:-16px;left:50%;transform:translateX(-50%);font-size:10px;color:var(--cm-mut);font-style:normal}
+/* asztalok */
+.cm-tblist{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:620px){.cm-tblist{grid-template-columns:1fr}}
+.cm-tb{display:grid;gap:8px;padding:16px;border-radius:16px;background:radial-gradient(120% 120% at 50% 0%,#1f8a5b,#0b3d27);box-shadow:inset 0 0 0 3px #c99a3c}
+.cm-tb.vip{background:radial-gradient(120% 120% at 50% 0%,#5b2a8a,#1d0b3d)}
+.cm-tb b{font:900 18px "Outfit",system-ui,sans-serif}
+.cm-tb small{color:rgba(255,255,255,.75)}
+.cm-tb-pl{display:flex;align-items:center;gap:4px;min-height:28px;font-size:12.5px}
+.cm-tb-pl span{margin-left:6px;color:rgba(255,255,255,.8)}
+/* vendégkönyv */
+.cm-gbform{display:flex;gap:8px;padding:6px 20px 12px;align-items:flex-end}
+.cm-gbform textarea{flex:1;resize:vertical}
+.cm-gb{list-style:none;margin:0;padding:0 20px 20px;overflow:auto;display:grid;gap:8px}
+.cm-gb li{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.04)}
+.cm-gb li .cm-av{width:32px;height:32px;font-size:13px}
+.cm-gb li>div{flex:1;min-width:0}
+.cm-gb time{margin-left:8px;color:var(--cm-mut);font-size:11.5px}
+.cm-gb p{margin:3px 0 0;font-size:13.5px;white-space:pre-wrap;word-break:break-word}
+/* ünneplés */
+.cm-celebrate{text-align:center;padding:30px 26px 26px}
+.cm-big{display:block;font-size:76px;animation:cmPop .7s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes cmPop{from{transform:scale(.2) rotate(-20deg);opacity:0}}
+.cm-celebrate h2{margin:8px 0;font:900 26px "Outfit",system-ui,sans-serif}
+.cm-celebrate p{color:#c3ccd8;margin:0 0 16px}
+.cm-jp-win{display:block;font:900 40px "Outfit",system-ui,sans-serif;color:var(--cm-gold);text-shadow:0 0 30px rgba(255,201,60,.6);margin-bottom:16px}
+.cm-confetti{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:9500}
+
+/* ---------------------------------------------------------------- profilkártya kiegészítés */
+.pcard .cm-cx h5{margin-bottom:6px}
+.cm-chips{display:flex;flex-wrap:wrap;gap:5px}
+.cm-chip{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:99px;background:rgba(127,127,127,.15);font-size:12px;font-weight:600;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tc,transparent) 70%,transparent)}
+.cm-chip.gold{background:rgba(255,201,60,.2)}
+.cm-chip.hot{background:linear-gradient(135deg,rgba(255,91,110,.3),rgba(199,125,255,.3));animation:cmGlow 2s infinite}
+.cm-cx-row{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:12px}
+.cm-cx-row small{opacity:.7;white-space:nowrap}
+.cm-cx-rare i,.cm-cx-ach i{font-style:normal;font-size:17px;margin-right:2px;cursor:help}
+.cm-cx-ach em{opacity:.6;font-size:12px}
+.cm-cx-act{display:flex;gap:6px;margin-top:8px}
+.cm-cx-act button{flex:1;padding:6px 8px;border-radius:9px;border:0;background:rgba(127,127,127,.16);font:700 12px inherit;cursor:pointer;color:inherit}
+.cm-cx-act button:hover:not(:disabled){background:rgba(127,127,127,.28)}
+.cm-cx-act button:disabled{opacity:.55;cursor:default}
+.cm-cx-act [data-cmk]:not(:disabled){background:linear-gradient(135deg,#ffd76e,#f2a52a);color:#2a1a00}
+
+/* ---------------------------------------------------------------- szavazás a chatben */
+.bubble:has(>.cm-poll),.bubble:has(.cm-poll){width:100%;max-width:400px;box-sizing:border-box}
+.cm-poll{box-sizing:border-box;width:100%;min-width:0;max-width:400px;margin:2px 0;padding:10px 12px;border-radius:12px;background:#fff;color:#16201c;box-shadow:0 2px 10px rgba(0,0,0,.12),inset 0 0 0 1px rgba(0,0,0,.08);text-align:left}
+body.night .cm-poll,.cz-chat .cm-poll,[data-theme] .cm-poll{background:#1b2431;color:#eef2f7;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}
+.cm-pq{display:block;font-weight:800;font-size:14px;margin-bottom:8px}
+.cm-pl{display:grid;gap:6px}
+.cm-pl>small{opacity:.65;font-size:11.5px}
+.cm-po{position:relative;display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px;border:0;border-radius:9px;background:rgba(127,127,127,.12);color:inherit;font:600 13px inherit;cursor:pointer;overflow:hidden;text-align:left}
+.cm-po:hover:not(:disabled){background:rgba(127,127,127,.2)}
+.cm-po i{position:absolute;inset:0 auto 0 0;background:rgba(61,220,151,.28);transition:width .5s cubic-bezier(.2,.9,.3,1)}
+.cm-po.lead i{background:rgba(255,201,60,.38)}
+.cm-po.on{box-shadow:inset 0 0 0 2px #2f9e6a}
+.cm-po span,.cm-po em{position:relative}
+.cm-po em{margin-left:auto;font-style:normal;font-size:12px;opacity:.75;font-variant-numeric:tabular-nums}
+.cm-po:disabled{cursor:default}
+
+/* ---------------------------------------------------------------- Apex menü */
+.cm-menu-item{background:linear-gradient(90deg,rgba(255,201,60,.16),transparent)!important;font-weight:700}
+
+/* ---------------------------------------------------------------- kaszinó lobby sáv */
+.cm-strip{display:grid;grid-template-columns:1.2fr 1fr 1.1fr 1fr;gap:12px;margin:18px 0 8px}
+@media (max-width:980px){.cm-strip{grid-template-columns:1fr 1fr}}
+@media (max-width:520px){.cm-strip{grid-template-columns:1fr}}
+.cms-card{display:flex;flex-direction:column;gap:6px;align-items:flex-start;text-align:left;padding:14px 16px;border:0;border-radius:18px;background:linear-gradient(160deg,rgba(255,255,255,.08),rgba(255,255,255,.02));box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);color:inherit;font:inherit;cursor:pointer;transition:transform .15s,box-shadow .15s;min-width:0}
+.cms-card:hover{transform:translateY(-3px);box-shadow:inset 0 0 0 1px rgba(255,201,60,.45),0 12px 30px rgba(0,0,0,.3)}
+.cms-card small{font:800 11px "Outfit",system-ui,sans-serif;letter-spacing:.08em;opacity:.75}
+.cms-card b{font:800 18px "Outfit",system-ui,sans-serif}
+.cms-card em{font-style:normal;font-size:12px;opacity:.75}
+.cms-card .cm-bar{width:100%}
+.cms-jp{background:radial-gradient(120% 100% at 50% 0%,rgba(255,201,60,.25),rgba(255,255,255,.02))}
+.cms-jpn{font:900 30px "Outfit",system-ui,sans-serif!important;color:#ffc93c;text-shadow:0 0 22px rgba(255,201,60,.5);animation:cmGlow 2.4s infinite;font-variant-numeric:tabular-nums}
+.cms-tour ol{list-style:none;margin:0;padding:0;width:100%;display:grid;gap:2px;font-size:13px}
+.cms-tour ol li{display:flex;gap:6px}
+.cms-tour ol li span{margin-left:auto;font-weight:700}
+.cms-more{background:linear-gradient(160deg,rgba(61,220,151,.18),rgba(79,195,255,.08))}
+.cms-more b{font-size:15px}
+.cm-navlink{color:#ffc93c!important;font-weight:800!important}
+
+/* ---------------------------------------------------------------- közös blackjack-asztal */
+.bjt{display:grid;gap:10px;width:100%}
+.bjt-tabs{display:flex;gap:8px;justify-content:center}
+.bjt-tabs button{padding:7px 14px;border:0;border-radius:99px;background:rgba(255,255,255,.08);color:inherit;font:700 13px "Outfit",system-ui,sans-serif;cursor:pointer}
+.bjt-tabs button.on{background:linear-gradient(135deg,#ffd76e,#f2a52a);color:#2a1a00}
+.bjt-felt{position:relative;display:grid;gap:12px;padding:18px 14px 20px;border-radius:44% 44% 24px 24px / 26% 26% 24px 24px;background:radial-gradient(120% 90% at 50% 0%,#23925f,#0c4a30 70%,#08321f);box-shadow:inset 0 0 0 6px #c99a3c,inset 0 0 0 9px #6b4a16,0 20px 50px rgba(0,0,0,.45)}
+.bjt-dealer{text-align:center}
+.bjt-dealer h4{margin:0 0 6px;font:800 13px "Outfit",system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:rgba(255,255,255,.8)}
+.bjt-dealer h4 b{display:inline-block;min-width:28px;padding:1px 8px;margin-left:4px;border-radius:99px;background:rgba(0,0,0,.35);color:#fff}
+.bjt-cards{display:flex;justify-content:center;min-height:80px;padding-left:24px}
+.bjt .pc{width:54px;height:78px;margin-left:-24px}
+.bjt .pc .f{padding:4px 5px}
+.bjt .pc .f .c1,.bjt .pc .f .c3{font-size:13px}
+.bjt .pc .f .c2{font-size:24px}
+.bjt-msg{justify-self:center;padding:6px 16px;border-radius:99px;background:rgba(0,0,0,.35);font:700 13.5px "Outfit",system-ui,sans-serif;color:#fff;text-align:center;transition:background .2s}
+.bjt-msg.hot{background:linear-gradient(135deg,#ffd76e,#f2a52a);color:#2a1a00;animation:cmGlow 1.2s infinite}
+.bjt-seats{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;align-items:end}
+.bjt-seat{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;min-height:150px;padding:8px 4px;border-radius:16px;background:rgba(0,0,0,.18);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);transition:box-shadow .2s,transform .2s}
+.bjt-seat:nth-child(1),.bjt-seat:nth-child(5){transform:translateY(-22px)}
+.bjt-seat:nth-child(2),.bjt-seat:nth-child(4){transform:translateY(-6px)}
+.bjt-seat.turn{box-shadow:inset 0 0 0 2px #ffc93c,0 0 24px rgba(255,201,60,.45)}
+.bjt-seat.me{background:rgba(255,201,60,.1)}
+.bjt-seat.empty{justify-content:center}
+.bjt-sit{padding:9px 10px;border:2px dashed rgba(255,255,255,.4);border-radius:12px;background:rgba(255,255,255,.06);color:#fff;font:700 12.5px "Outfit",system-ui,sans-serif;cursor:pointer}
+.bjt-sit:hover{border-color:#ffc93c;color:#ffc93c}
+.bjt-free{font-size:11.5px;color:rgba(255,255,255,.4)}
+.bjt-seat .bjt-cards{min-height:78px}
+.bjt-tot{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:34px;font-size:12px}
+.bjt-tot b{padding:0 8px;border-radius:99px;background:rgba(0,0,0,.4);color:#fff;font:800 13px "Outfit",system-ui,sans-serif}
+.bjt-res{font-weight:700;color:rgba(255,255,255,.75)}
+.bjt-res.ok{color:#7dffc4}.bjt-res.bad{color:#ff9aa6}
+.bjt-who{display:flex;align-items:center;gap:5px;max-width:100%;font-size:12px}
+.bjt-who img,.bjt-who i{flex:none;width:22px;height:22px;border-radius:50%;object-fit:cover;display:grid;place-items:center;font:700 10px/1 "Outfit",sans-serif;color:#fff;font-style:normal}
+.bjt-who b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.bjt-chip{flex:none;padding:1px 7px;border-radius:99px;background:#ffc93c;color:#2a1a00;font:800 11px "Outfit",sans-serif}
+.bjt-bar{width:80%;height:4px;border-radius:9px;background:rgba(0,0,0,.3);overflow:hidden;visibility:hidden}
+.bjt-seat.turn .bjt-bar{visibility:visible}
+.bjt-bar i{display:block;height:100%;background:#ffc93c;transition:width .25s linear}
+.bjt-cancel{width:100%;margin-top:6px}
+@media (max-width:700px){.bjt-seats{grid-template-columns:repeat(3,1fr)}.bjt-seat:nth-child(n){transform:none}.bjt .pc{width:44px;height:64px;margin-left:-20px}}
+
+/* ---------------------------------------------------------------- bemutató (egyszeri) */
+.cm-tour{position:fixed;inset:0;z-index:9600;display:grid;place-items:center;padding:16px;background:radial-gradient(80% 70% at 50% 40%,rgba(30,20,60,.55),rgba(4,6,10,.82));backdrop-filter:blur(8px);opacity:0;transition:opacity .25s}
+.cm-tour.in{opacity:1}
+.ct-box{position:relative;width:min(560px,100%);padding:30px 30px 22px;border-radius:26px;text-align:center;overflow:hidden;
+  background:radial-gradient(120% 70% at 50% 0%,rgba(255,201,60,.16),transparent 60%),radial-gradient(90% 60% at 100% 100%,rgba(79,195,255,.12),transparent 60%),#10151d;
+  box-shadow:0 40px 100px rgba(0,0,0,.6),inset 0 0 0 1px rgba(255,255,255,.1);transform:translateY(16px) scale(.97);transition:transform .35s cubic-bezier(.2,1.3,.4,1)}
+.cm-tour.in .ct-box{transform:none}
+.ct-skip{position:absolute;right:14px;top:12px;border:0;background:none;color:var(--cm-mut);font:600 12.5px inherit;cursor:pointer;padding:6px}
+.ct-skip:hover{color:var(--cm-ink)}
+.ct-stage{min-height:300px;display:grid}
+.ct-slide{display:flex;flex-direction:column;align-items:center;animation:ctIn .4s cubic-bezier(.2,.9,.3,1) both}
+.ct-slide.back{animation-name:ctBack}
+@keyframes ctIn{from{opacity:0;transform:translateX(40px)}}
+@keyframes ctBack{from{opacity:0;transform:translateX(-40px)}}
+.ct-ic{position:relative;display:grid;place-items:center;width:112px;height:112px;margin:4px 0 10px;border-radius:50%;background:radial-gradient(circle at 50% 35%,rgba(255,255,255,.16),rgba(255,201,60,.12) 55%,transparent 72%)}
+.ct-ic::before{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px dashed rgba(255,201,60,.35);animation:ctSpin 14s linear infinite}
+.ct-ic span{font-size:60px;animation:cmPop .6s cubic-bezier(.2,1.6,.4,1) both,cmFloat 3s 0.6s ease-in-out infinite;filter:drop-shadow(0 10px 18px rgba(0,0,0,.45))}
+@keyframes ctSpin{to{transform:rotate(360deg)}}
+.ct-step{color:var(--cm-gold);font:800 11.5px "Outfit",system-ui,sans-serif;letter-spacing:.12em}
+.ct-slide h2{margin:6px 0 8px;font:900 26px/1.15 "Outfit",system-ui,sans-serif}
+.ct-slide p{margin:0 0 14px;color:#c9d2de;font-size:15px;line-height:1.55;max-width:440px}
+.ct-slide code{display:inline-block;margin-top:6px;padding:4px 8px;border-radius:8px;background:rgba(255,255,255,.08);font-size:12.5px;color:#ffe08a}
+.ct-where{display:inline-block;padding:5px 12px;border-radius:99px;background:rgba(255,255,255,.07);color:var(--cm-mut);font-size:12.5px;font-weight:600}
+.ct-dots{display:flex;justify-content:center;gap:6px;margin:16px 0 14px}
+.ct-dots i{width:7px;height:7px;border-radius:99px;background:rgba(255,255,255,.2);cursor:pointer;transition:width .25s,background .25s}
+.ct-dots i.on{width:22px;background:var(--cm-gold)}
+.ct-nav{display:flex;gap:8px;justify-content:space-between}
+.ct-nav button{padding:11px 16px;border:0;border-radius:12px;background:rgba(255,255,255,.08);color:var(--cm-ink);font:700 14px "Outfit",system-ui,sans-serif;cursor:pointer}
+.ct-nav button:disabled{opacity:.3;cursor:default}
+.ct-nav .ct-next{background:linear-gradient(135deg,#ffd76e,#f2a52a);color:#2a1a00;box-shadow:0 8px 20px rgba(255,170,30,.3);margin-left:auto}
+.ct-nav .ct-try{background:rgba(61,220,151,.18);color:#7dffc4}
+@media (prefers-reduced-motion:reduce){.cm-ov *,.cm-tour *,.cm-strip *{animation:none!important;transition:none!important}}
+/* keskeny chatben se törjön szét a szavazás */
+.cm-poll .cm-po{flex-wrap:wrap;row-gap:0}
+.cm-poll .cm-po span{flex:1 1 auto;min-width:0;word-break:normal;overflow-wrap:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cm-poll .cm-po em{white-space:nowrap}
+.cm-poll .cm-pq,.cm-poll .cm-pl>small{word-break:normal;overflow-wrap:break-word}

@@ -13,10 +13,11 @@ import { levelChip, cardTierCls, cardTierStyle, cardLevelHtml, levelWatcher, ope
 import { mountDm } from './dm.js?v=7';
 import { parseImg, imgHtml, imgContent, previewText, sendImageFlow, wireImageInput } from './media.js';
 import { cropImage } from './cropper.js';
-import { mountNotifications, heartbeat, errorReporter } from './notify.js?v=3';
+import { mountNotifications, heartbeat, errorReporter } from './notify.js?v=4';
 import { blinkTab } from './tabblink.js';
 import { channelReceipts, watchBottom, reallyVisible, atBottom } from './receipts.js?v=6';
 import { profileStats, openCompare } from './stats.js?v=2';
+import { initCommunity, openHub, cardExtras, openGuestbook, parsePoll, pollHtml, createPoll } from './community/hub.js?v=1';
 
 let adminMod;
 async function openAdminPanel() {
@@ -131,6 +132,7 @@ umenu.addEventListener('click', async e => {
   if (act === 'casino') nav('casino.html');
   if (act === 'avatar3d') location.href = 'avatar.html';
   if (act === 'hangout') nav('hangout.html');
+  if (act === 'community') openHub('home');
   if (act === 'compare') openCompare({ api, me, toast: (h, k) => toast(h, 3200, k || ''), skin: 'app', onProfile: showCard });
   if (act === 'vault') location.href = 'vault.html';
 });
@@ -504,7 +506,9 @@ function msgHtml(m, prev) {
   let body;
   const rp = parseReply(m.content), txt = rp ? rp.rest : m.content;
   const im = parseImg(txt);
+  const pl = !im && parsePoll(txt);
   if (im) body = imgHtml(im.url) + (im.caption ? `<span class="mcap">${format(im.caption)}</span>` : '');
+  else if (pl) body = pollHtml(pl);
   else if (txt.startsWith('/me ')) body = `<span class="me-act">${esc(dname(p))} ${format(txt.slice(4))}</span>`;
   else body = format(txt);
   if (rp) body = quoteHtml(rp) + body;
@@ -626,6 +630,7 @@ function removeMsg(id) {
 
 // ---- küldés, parancsok ----
 const COMMANDS = [
+  ['/szavazas', 'szavazás indítása (/szavazas Kérdés? | A | B)'],
   ['/help', 'parancsok listája'], ['/me', 'cselekvés harmadik személyben'], ['/roll', 'kockadobás (pl. /roll 20)'],
   ['/flip', 'pénzfeldobás'], ['/kave', 'kávészünet'], ['/party', 'ünneplés'], ['/shrug', '¯\\_(ツ)_/¯'],
   ['/muszak', 'mennyi van hátra a műszakból'], ['/buzz', 'megböksz valakit (/buzz @név)'], ['/troll', 'troll bolt: coinért trollkodás (/troll @név)'], ['/tagok', 'mindenki profilja'], ['/profil', 'valaki profilja (/profil @név)'], ['/clear', 'nézet ürítése (csak nálad)'],
@@ -658,6 +663,9 @@ async function send(text) {
       if (!who) { sysMsg('Használat: `/buzz @felhasználónév`'); return; }
       room?.signal({ type: 'buzz', to: who.toLowerCase() });
       text = `📳 megbökte @${who}-t`;
+    }
+    else if (c === '/szavazas' || c === '/szavazás' || c === '/poll') {
+      try { text = await createPoll(arg); } catch (err) { sysMsg(err.message || String(err)); return; }
     }
     else if (c === '/me') { if (!arg) return; text = '/me ' + arg; }
     else { sysMsg(`Ismeretlen parancs: \`${esc(c)}\`. Írd be: \`/help\``); return; }
@@ -927,6 +935,7 @@ async function showCard(id, anchor) {
   pcard.className = 'pcard' + cardTierCls(p); pcard.style.cssText = cardTierStyle(p);
   pcard.dataset.uid = id;
   pcard.querySelector('[data-pst]')?.append(profileStats(api, id, { onCompare: id === me.id ? null : uid => { hideCard(); openCompare({ api, me, target: uid, toast: (h, k) => toast(h, 3200, k || ''), skin: 'app', onProfile: showCard }); } }));
+  cardExtras(pcard, id);   // köszi, csapat, gyűjtemény, achievementek, vendégkönyv (033)
   const r = anchor.getBoundingClientRect();
   pcard.hidden = false;
   const w = pcard.offsetWidth, h = pcard.offsetHeight;
@@ -965,11 +974,15 @@ var notes = mountNotifications({
   navigate: async link => {
     const [k, v] = (link || '').split(':');
     if (k === 'dm') { dm.open(v); return true; }
+    if (k === 'gb') { openGuestbook(v); return true; }
+    if (k === 'cm') { openHub('home'); return true; }
     if (k === 'ch' && state.channels.some(c => c.id === v)) { if (state.channel !== v) await switchChannel(v); $('#chat')?.classList.add('open'); return true; }
     return false;
   },
 });
 heartbeat(api, 'app');
+// Közösségi tér (033): heti cél, hírfolyam, verseny, csapatok, aukció, szülinap, szavazás, bemutató
+initCommunity({ api, me, skin: 'app', toast: (h, k) => toast(h, 4200, k || ''), showCard });
 errorReporter(api, 'app');
 // olvasatlan számok a szerverről (a csatorna-lista jelvényeihez)
 api.rpc?.('chat_unread').then(u => { for (const [k, n] of Object.entries(u || {})) if (k !== state.channel) state.unread[k] = n; renderChanList(); }).catch(() => {});
@@ -1338,8 +1351,10 @@ setTimeout(fitZoom, 60);
   const qs = new URLSearchParams(location.search);
   if (qs.get('ch') && state.channels.some(c => c.id === qs.get('ch'))) await switchChannel(qs.get('ch'));
   if (qs.get('dm')) setTimeout(() => dm.open(qs.get('dm')), 200);
+  if (qs.has('cm')) setTimeout(() => openHub(qs.get('cm') || 'home'), 300);
+  if (qs.get('gb')) setTimeout(() => openGuestbook(qs.get('gb')), 300);
   if (qs.has('compare')) setTimeout(() => openCompare({ api, me, toast: (h, k) => toast(h, 3200, k || ''), skin: 'app', target: qs.get('compare') || null, onProfile: showCard }), 300);
-  if (['ch', 'dm', 'mini', 'compare'].some(k => qs.has(k))) history.replaceState(null, '', location.pathname + location.hash);
+  if (['ch', 'dm', 'mini', 'compare', 'cm', 'gb'].some(k => qs.has(k))) history.replaceState(null, '', location.pathname + location.hash);
 }
 consoleHello();
 const hr = new Date().getHours();

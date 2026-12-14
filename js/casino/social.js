@@ -11,6 +11,7 @@ import { cropImage } from '../cropper.js';
 import { profileStats, openCompare } from '../stats.js?v=2';
 import { openSettings } from './settings.js';
 import { zoomBtnHtml, zoomCard, unzoomCard } from '../pczoom.js?v=2';
+import { cardExtras } from '../community/hub.js?v=1';
 
 export const dname = p => p?.display_name || p?.username || 'Törölt felhasználó';
 const initials = n => (String(n || '').match(/[\p{L}\p{N}]+/gu) || ['?']).map(w => Array.from(w)[0]).slice(0, 2).join('').toUpperCase();
@@ -100,6 +101,7 @@ export async function showCard(id, anchor) {
   pcard.dataset.uid = id;
   // valódi statisztika: aktivitás, legnagyobb nyerés, egyenleg (025: profile_extra)
   pcard.querySelector('[data-pst]')?.append(profileStats(api, id, { onCompare: id === ctx.me.id ? null : uid => { hideCard(); openCompare({ api, me: ctx.me, target: uid, toast, skin: 'casino' }); } }));
+  cardExtras(pcard, id);   // köszi, csapat, gyűjtemény, achievementek, vendégkönyv (033)
   pcard.hidden = false;
   pcard.classList.remove('in'); void pcard.offsetWidth; pcard.classList.add('in');
   const r = anchor.getBoundingClientRect(), w = pcard.offsetWidth, h = pcard.offsetHeight;

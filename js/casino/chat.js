@@ -7,7 +7,7 @@ import { api } from '../backend.js';
 import { blinkTab } from '../tabblink.js';
 import { esc, toast, sfx, reduce } from './core.js';
 import { nameHtml, badgeOf } from '../cosmetics.js';
-import { avatarHtml, dname, allUsers, profileOf } from './social.js?v=4';
+import { avatarHtml, dname, allUsers, profileOf } from './social.js?v=5';
 import { parseImg, imgHtml, previewText, sendImageFlow, wireImageInput } from '../media.js';
 import { channelReceipts, dmTick, dmSummary, watchBottom, reallyVisible, atBottom } from '../receipts.js?v=6';
 import { parseReply, quoteHtml, jumpTo, replyBar } from '../reply.js?v=1';
