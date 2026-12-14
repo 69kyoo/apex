@@ -35,8 +35,8 @@ if (typeof document !== 'undefined' && !window.__rcFloat) {
   const place = host => {
     const f = box(), tpl = host.querySelector('.rc-pop'); if (!tpl) return;
     clearTimeout(hideT); cur = host; host.classList.add('rc-on');
-    f.innerHTML = tpl.outerHTML; f.className = 'rc-float' + (document.body.classList.contains('night') || host.closest('.cc') ? ' dark' : ' dark');
-    const p = f.firstElementChild, r = host.getBoundingClientRect(), w = p.offsetWidth, h = p.offsetHeight, m = 8;
+    f.innerHTML = tpl.outerHTML; f.className = 'rc-float' + (document.body.classList.contains('night') || host.closest('.cc, .cz-chat') || /casino|hangout/.test(location.pathname) ? ' dark' : '');
+    const r = host.getBoundingClientRect(), w = f.offsetWidth, h = f.offsetHeight, m = 8;
     const below = r.top - h - 10 < m;
     const left = Math.max(m, Math.min(innerWidth - w - m, r.right + 4 - w));
     f.style.left = left + 'px'; f.style.top = (below ? r.bottom + 10 : r.top - h - 10) + 'px';

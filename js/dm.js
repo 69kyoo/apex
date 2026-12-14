@@ -12,7 +12,7 @@ const when = t => {
 };
 
 import { parseImg, imgHtml, previewText, sendImageFlow, wireImageInput } from './media.js';
-import { dmTick, dmSummary, reallyVisible } from './receipts.js?v=4';
+import { dmTick, dmSummary, reallyVisible } from './receipts.js?v=6';
 
 // ctx: { api, me, host, button, avatarHtml, nameHtml, dname, showCard, getOnline, toast, chime }
 export function mountDm(ctx) {
